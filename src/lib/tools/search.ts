@@ -288,7 +288,7 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     description: "OpenAlex works search. Returns title, year, authors, venue, citation count, DOI and an open-access URL when one exists.",
     priceMicros: PRICE.basic,
     upstream: "OpenAlex",
-    requiresEnv: "OPENALEX_MAILTO",
+    requiresEnv: "OPENALEX_API_KEY",
     inputSchema: {
       type: "object",
       properties: {
@@ -302,7 +302,7 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     async run({ query, sort, limit }) {
       const sortParam = sort === "cited" ? "&sort=cited_by_count:desc" : sort === "recent" ? "&sort=publication_date:desc" : "";
       const r = await getJson<{ results: { display_name: string; publication_year: number; doi: string | null; cited_by_count: number; authorships: { author: { display_name: string } }[]; primary_location?: { source?: { display_name?: string } }; open_access?: { oa_url?: string | null } }[] }>(
-        `https://api.openalex.org/works?search=${q(String(query))}&per-page=${limit}${sortParam}&mailto=${q(process.env.OPENALEX_MAILTO ?? "")}`,
+        `https://api.openalex.org/works?search=${q(String(query))}&per-page=${limit}${sortParam}&api_key=${q(process.env.OPENALEX_API_KEY ?? "")}`,
       );
       return r.results.map((w) => ({
         title: w.display_name,
