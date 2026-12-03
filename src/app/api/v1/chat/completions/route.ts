@@ -9,6 +9,7 @@ import {
 } from "@/lib/anthropic-chat";
 import { ApiError, authenticate, charge, CORS_HEADERS, errorResponse, getBalance, recordFailure } from "@/lib/gateway";
 import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
+import { workersAiChat, WorkersAiError } from "@/lib/workers-ai";
 
 /** Minimum balance to start a model call; actual cost is billed from reported usage. */
 const MIN_BALANCE_MICROS = 1_000;
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
     const bill = (u: ChatUsage | undefined) => billTokens(model, base, u, Date.now() - started);
 
     if (model.provider === "anthropic") return await viaAnthropic(model, body, balance, base, started, bill);
+    if (model.provider === "workers-ai") return await viaWorkersAi(model, body, balance, base, started, bill);
     return await viaOpenAICompatible(model, body, base, started, bill);
   } catch (e) {
     return errorResponse(e);
@@ -83,6 +85,55 @@ async function viaAnthropic(
     }
     throw e;
   }
+}
+
+async function viaWorkersAi(
+  model: ModelDef,
+  body: Record<string, unknown>,
+  balance: number,
+  base: Base,
+  started: number,
+  bill: (u: ChatUsage | undefined) => Promise<number>,
+) {
+  const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? 4_096);
+  const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
+  if (affordable < 16) throw new ApiError(402, "insufficient_balance", "Balance too low for this prompt. Top up in the dashboard.");
+  const maxTokens = Math.max(1, Math.min(requested || 4_096, affordable, model.maxOutput));
+
+  let r;
+  try {
+    r = await workersAiChat(model, body, maxTokens);
+  } catch (e) {
+    if (e instanceof WorkersAiError) {
+      await recordFailure({ ...base, units: "0 tokens", error: e.message.slice(0, 300), latencyMs: Date.now() - started });
+      throw new ApiError(502, "upstream_error", `${e.message} (not charged)`);
+    }
+    throw e;
+  }
+  const cost = await bill(r.usage);
+  const id = `chatcmpl-${crypto.randomUUID()}`;
+  const created = Math.floor(Date.now() / 1000);
+  const usage = { prompt_tokens: r.usage.prompt_tokens, completion_tokens: r.usage.completion_tokens, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens };
+
+  if (body.stream === true) {
+    // Single-chunk stream: Workers AI streaming is not translated yet.
+    const chunk = (delta: object, finish: string | null, extra = {}) =>
+      `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: model.id, choices: [{ index: 0, delta, finish_reason: finish }], ...extra })}\n\n`;
+    const sse = chunk({ role: "assistant", content: r.text }, null) + chunk({}, r.finish, { usage }) + "data: [DONE]\n\n";
+    return new Response(sse, { headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" } });
+  }
+  return Response.json(
+    {
+      id,
+      object: "chat.completion",
+      created,
+      model: model.id,
+      choices: [{ index: 0, message: { role: "assistant", content: r.text }, finish_reason: r.finish }],
+      usage,
+      tollvex: { cost_usd_micros: cost, usage_estimated: r.usage.estimated },
+    },
+    { headers: CORS_HEADERS },
+  );
 }
 
 async function viaOpenAICompatible(

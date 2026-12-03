@@ -1,5 +1,21 @@
 import "server-only";
-import { findCountry, geocode, getJson, imfSeries, PRICE, q, UpstreamError, type BuiltinTool } from "./shared";
+import { sunTimes } from "../sun";
+import { findCountry, geocode, getJson, imfSeries, OSM_ATTRIBUTION, PRICE, q, searchPlaces, UpstreamError, type BuiltinTool } from "./shared";
+
+const MET_ATTRIBUTION = "Weather: based on data from MET Norway (CC BY 4.0)";
+
+type MetStep = {
+  time: string;
+  data: {
+    instant: { details: Record<string, number> & { air_temperature: number; wind_speed: number } };
+    next_1_hours?: { summary: { symbol_code: string }; details?: { precipitation_amount?: number } };
+    next_6_hours?: { summary: { symbol_code: string }; details?: { precipitation_amount?: number } };
+  };
+};
+
+/** MET Norway Locationforecast 2.0 (compact). Requires an identifying User-Agent, which getJson sends. */
+const metForecast = (lat: number, lon: number) =>
+  getJson<{ properties: { timeseries: MetStep[] } }>(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
 
 const city = { type: "string" as const, description: 'City or place name, e.g. "Lisbon"' };
 const lat = { type: "number" as const, minimum: -90, maximum: 90 };
@@ -11,51 +27,82 @@ export const GEO_TOOLS: BuiltinTool[] = [
     name: "Current weather",
     kind: "api",
     category: "geo",
-    summary: "Current conditions and a 3-day forecast for any city.",
-    description: "Geocodes a place name, then returns temperature, wind, precipitation and a short daily forecast. Units are metric.",
+    summary: "Current conditions and the next hours' outlook for any city.",
+    description: "Geocodes a place name (OpenStreetMap via Photon), then reads MET Norway's Locationforecast: temperature, wind, humidity, pressure, cloud cover and precipitation. Metric units, times in UTC.",
     priceMicros: PRICE.basic,
-    upstream: "Open-Meteo",
+    upstream: "MET Norway, Photon/OSM",
     inputSchema: { type: "object", properties: { city }, required: ["city"] },
     example: { city: "Lisbon" },
     async run({ city }) {
       const place = await geocode(String(city));
-      const wx = await getJson<Record<string, unknown>>(
-        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}` +
-          `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation,weather_code` +
-          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&forecast_days=3&timezone=auto`,
-      );
+      const f = await metForecast(place.latitude, place.longitude);
+      const now = f.properties.timeseries[0];
+      const d = now.data.instant.details;
       return {
         place: { name: place.name, country: place.country, latitude: place.latitude, longitude: place.longitude },
-        current: wx.current,
-        current_units: wx.current_units,
-        daily: wx.daily,
+        observed_for: now.time,
+        current: {
+          temperature_c: d.air_temperature,
+          humidity_pct: d.relative_humidity,
+          wind_speed_ms: d.wind_speed,
+          wind_from_deg: d.wind_from_direction,
+          pressure_hpa: d.air_pressure_at_sea_level,
+          cloud_cover_pct: d.cloud_area_fraction,
+          conditions: now.data.next_1_hours?.summary.symbol_code ?? now.data.next_6_hours?.summary.symbol_code ?? null,
+          precipitation_next_hour_mm: now.data.next_1_hours?.details?.precipitation_amount ?? null,
+        },
+        next_hours: f.properties.timeseries.slice(1, 7).map((t) => ({
+          time: t.time,
+          temperature_c: t.data.instant.details.air_temperature,
+          conditions: t.data.next_1_hours?.summary.symbol_code ?? null,
+          precipitation_mm: t.data.next_1_hours?.details?.precipitation_amount ?? null,
+        })),
+        attribution: [MET_ATTRIBUTION, OSM_ATTRIBUTION],
       };
     },
   },
   {
     slug: "weather.forecast",
-    name: "16-day weather forecast",
+    name: "Daily weather forecast",
     kind: "data",
     category: "geo",
-    summary: "Daily forecast up to 16 days: temperature range, rain, wind, UV, sunrise/sunset.",
-    description: "Open-Meteo daily forecast for a city.",
+    summary: "Daily min/max temperature, precipitation, max wind and conditions for up to 9 days.",
+    description: "MET Norway Locationforecast aggregated into UTC days: temperature range, precipitation total, strongest wind and the midday condition symbol.",
     priceMicros: PRICE.basic,
-    upstream: "Open-Meteo",
+    upstream: "MET Norway, Photon/OSM",
     inputSchema: {
       type: "object",
-      properties: { city, days: { type: "integer", default: 7, minimum: 1, maximum: 16 } },
+      properties: { city, days: { type: "integer", default: 7, minimum: 1, maximum: 9 } },
       required: ["city"],
     },
     example: { city: "Tokyo", days: 5 },
     async run({ city, days }) {
       const place = await geocode(String(city));
-      const wx = await getJson<{ daily: Record<string, unknown[]>; daily_units: Record<string, string> }>(
-        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&timezone=auto&forecast_days=${days}` +
-          `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset`,
-      );
-      const d = wx.daily;
-      const rows = (d.time as string[]).map((date, i) => Object.fromEntries(Object.keys(d).map((k) => [k === "time" ? "date" : k, k === "time" ? date : d[k][i]])));
-      return { place: { name: place.name, country: place.country, timezone: place.timezone }, units: wx.daily_units, days: rows };
+      const f = await metForecast(place.latitude, place.longitude);
+      const byDay = new Map<string, { temps: number[]; precip: number; wind: number; midday?: string; first?: string }>();
+      for (const t of f.properties.timeseries) {
+        const date = t.time.slice(0, 10);
+        const e = byDay.get(date) ?? { temps: [], precip: 0, wind: 0 };
+        e.temps.push(t.data.instant.details.air_temperature);
+        e.wind = Math.max(e.wind, t.data.instant.details.wind_speed);
+        const p1 = t.data.next_1_hours?.details?.precipitation_amount;
+        const p6 = t.data.next_6_hours?.details?.precipitation_amount;
+        // Hourly steps carry 1h totals; later 6-hourly steps carry 6h totals.
+        e.precip += p1 ?? (t.time.slice(11, 13) in { "00": 1, "06": 1, "12": 1, "18": 1 } ? (p6 ?? 0) : 0);
+        const sym = t.data.next_6_hours?.summary.symbol_code ?? t.data.next_1_hours?.summary.symbol_code;
+        e.first ??= sym;
+        if (t.time.slice(11, 13) === "12") e.midday = sym;
+        byDay.set(date, e);
+      }
+      const rows = [...byDay].slice(0, Number(days)).map(([date, e]) => ({
+        date,
+        temp_min_c: Math.min(...e.temps),
+        temp_max_c: Math.max(...e.temps),
+        precipitation_mm: Number(e.precip.toFixed(1)),
+        wind_max_ms: e.wind,
+        conditions: e.midday ?? e.first ?? null,
+      }));
+      return { place: { name: place.name, country: place.country }, timezone: "UTC", days: rows, attribution: [MET_ATTRIBUTION, OSM_ATTRIBUTION] };
     },
   },
   {
@@ -63,19 +110,28 @@ export const GEO_TOOLS: BuiltinTool[] = [
     name: "Air quality",
     kind: "api",
     category: "geo",
-    summary: "Current US/EU AQI, PM2.5, PM10, ozone and NO2 for a city.",
-    description: "Open-Meteo Air Quality API (CAMS data).",
+    summary: "Current air quality index plus PM2.5, PM10, O3, NO2 and CO for a city.",
+    description: "OpenWeather Air Pollution API. AQI is OpenWeather's 1 (good) to 5 (very poor) scale; concentrations in μg/m³.",
     priceMicros: PRICE.basic,
-    upstream: "Open-Meteo",
+    upstream: "OpenWeather, Photon/OSM",
+    requiresEnv: "OPENWEATHER_API_KEY",
     inputSchema: { type: "object", properties: { city }, required: ["city"] },
     example: { city: "Delhi" },
     async run({ city }) {
       const place = await geocode(String(city));
-      const r = await getJson<{ current: Record<string, unknown>; current_units: Record<string, string> }>(
-        `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${place.latitude}&longitude=${place.longitude}` +
-          `&current=us_aqi,european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,carbon_monoxide&timezone=auto`,
+      const r = await getJson<{ list: { main: { aqi: number }; components: Record<string, number>; dt: number }[] }>(
+        `https://api.openweathermap.org/data/2.5/air_pollution?lat=${place.latitude}&lon=${place.longitude}&appid=${q(process.env.OPENWEATHER_API_KEY ?? "")}`,
       );
-      return { place: { name: place.name, country: place.country }, current: r.current, units: r.current_units };
+      const a = r.list[0];
+      const labels = ["", "good", "fair", "moderate", "poor", "very poor"];
+      return {
+        place: { name: place.name, country: place.country },
+        at: new Date(a.dt * 1000).toISOString(),
+        aqi: a.main.aqi,
+        aqi_label: labels[a.main.aqi] ?? null,
+        components_ugm3: a.components,
+        attribution: ["Air quality: OpenWeather", OSM_ATTRIBUTION],
+      };
     },
   },
   {
@@ -83,30 +139,22 @@ export const GEO_TOOLS: BuiltinTool[] = [
     name: "Place search (geocoding)",
     kind: "api",
     category: "geo",
-    summary: "Coordinates, country, region, timezone and population for place names.",
-    description: "Open-Meteo geocoding over GeoNames data. Returns several candidates for ambiguous names.",
+    summary: "Coordinates, country and region for place names, with several candidates for ambiguous names.",
+    description: "Photon geocoder over OpenStreetMap. Set places_only=false to also match streets, buildings and points of interest.",
     priceMicros: PRICE.basic,
-    upstream: "Open-Meteo / GeoNames",
+    upstream: "Photon / OpenStreetMap",
     inputSchema: {
       type: "object",
-      properties: { name: { type: "string" }, limit: { type: "integer", default: 5, minimum: 1, maximum: 20 } },
+      properties: {
+        name: { type: "string" },
+        limit: { type: "integer", default: 5, minimum: 1, maximum: 20 },
+        places_only: { type: "boolean", default: true },
+      },
       required: ["name"],
     },
     example: { name: "Springfield", limit: 3 },
-    async run({ name, limit }) {
-      const r = await getJson<{ results?: Record<string, unknown>[] }>(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${q(String(name))}&count=${limit}&format=json`,
-      );
-      return (r.results ?? []).map((p) => ({
-        name: p.name,
-        country: p.country,
-        country_code: p.country_code,
-        region: p.admin1 ?? null,
-        latitude: p.latitude,
-        longitude: p.longitude,
-        timezone: p.timezone,
-        population: p.population ?? null,
-      }));
+    async run({ name, limit, places_only }) {
+      return { results: await searchPlaces(String(name), Number(limit), places_only !== false), attribution: OSM_ATTRIBUTION };
     },
   },
   {
@@ -250,23 +298,23 @@ export const GEO_TOOLS: BuiltinTool[] = [
     name: "Sunrise & sunset",
     kind: "api",
     category: "geo",
-    summary: "Sunrise, sunset, solar noon, day length and twilight times for a city and date.",
-    description: "sunrise-sunset.org API. Times are UTC ISO-8601.",
-    priceMicros: PRICE.basic,
-    upstream: "sunrise-sunset.org",
+    summary: "Sunrise, sunset, solar noon, day length and civil twilight for a city and date.",
+    description: "Computed with the standard sunrise equation (about a minute of accuracy at mid latitudes); polar day and night are reported. Times in UTC.",
+    priceMicros: PRICE.local,
+    upstream: "Computed, Photon/OSM",
     inputSchema: {
       type: "object",
-      properties: { city, date: { type: "string", description: "YYYY-MM-DD, default today" } },
+      properties: { city, date: { type: "string", description: "YYYY-MM-DD, default today (UTC)" } },
       required: ["city"],
     },
     example: { city: "Reykjavik" },
     async run({ city, date }) {
       const place = await geocode(String(city));
-      const r = await getJson<{ status: string; results: Record<string, string | number> }>(
-        `https://api.sunrise-sunset.org/json?lat=${place.latitude}&lng=${place.longitude}&formatted=0${date ? `&date=${q(String(date))}` : ""}`,
-      );
-      if (r.status !== "OK") throw new UpstreamError(r.status);
-      return { place: { name: place.name, country: place.country, timezone: place.timezone }, ...r.results, day_length_hours: Number((Number(r.results.day_length) / 3600).toFixed(2)) };
+      try {
+        return { place: { name: place.name, country: place.country, latitude: place.latitude, longitude: place.longitude }, ...sunTimes(place.latitude, place.longitude, date ? String(date) : undefined) };
+      } catch (e) {
+        throw new UpstreamError((e as Error).message);
+      }
     },
   },
   {
@@ -318,22 +366,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
         visibility: r.visibility,
         at: new Date(r.timestamp * 1000).toISOString(),
       };
-    },
-  },
-  {
-    slug: "elevation",
-    name: "Elevation",
-    kind: "api",
-    category: "geo",
-    summary: "Ground elevation in metres for one or more coordinates.",
-    description: "Open-Meteo elevation API (Copernicus DEM, 90 m resolution).",
-    priceMicros: PRICE.basic,
-    upstream: "Open-Meteo",
-    inputSchema: { type: "object", properties: { latitude: lat, longitude: lon }, required: ["latitude", "longitude"] },
-    example: { latitude: 27.9881, longitude: 86.925 },
-    async run({ latitude, longitude }) {
-      const r = await getJson<{ elevation: number[] }>(`https://api.open-meteo.com/v1/elevation?latitude=${latitude}&longitude=${longitude}`);
-      return { latitude, longitude, elevation_m: r.elevation[0] };
     },
   },
 ];

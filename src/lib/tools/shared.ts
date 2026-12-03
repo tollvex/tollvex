@@ -167,12 +167,30 @@ export async function imfSeries(indicator: string, iso3: string): Promise<{ labe
   return { label: m?.label ?? indicator, unit: m?.unit ?? "", values };
 }
 
-/** Open-Meteo geocoding, shared by several geo tools. */
-export async function geocode(city: string) {
-  const geo = await getJson<{
-    results?: { name: string; country: string; country_code: string; admin1?: string; latitude: number; longitude: number; timezone: string; population?: number }[];
-  }>(`https://geocoding-api.open-meteo.com/v1/search?name=${q(city)}&count=1&format=json`);
-  const place = geo.results?.[0];
+/** Geocoding shared by several geo tools. */
+export type Place = { name: string; country: string; country_code: string; region: string | null; type: string; latitude: number; longitude: number };
+
+export const OSM_ATTRIBUTION = "Geocoding: Photon, data © OpenStreetMap contributors (ODbL)";
+
+/** Photon (komoot) search over OpenStreetMap, restricted to populated places by default. */
+export async function searchPlaces(query: string, limit = 5, placesOnly = true): Promise<Place[]> {
+  const r = await getJson<{ features: { properties: Record<string, string>; geometry: { coordinates: [number, number] } }[] }>(
+    `https://photon.komoot.io/api/?q=${q(query)}&limit=${limit}&lang=en${placesOnly ? "&osm_tag=place" : ""}`,
+  );
+  return r.features.map((f) => ({
+    name: f.properties.name,
+    country: f.properties.country ?? null,
+    country_code: f.properties.countrycode ?? null,
+    region: f.properties.state ?? null,
+    type: f.properties.osm_value ?? f.properties.type,
+    // MET Norway rejects more than 4 decimals.
+    latitude: Number(f.geometry.coordinates[1].toFixed(4)),
+    longitude: Number(f.geometry.coordinates[0].toFixed(4)),
+  }));
+}
+
+export async function geocode(city: string): Promise<Place> {
+  const [place] = await searchPlaces(city, 1);
   if (!place) throw new UpstreamError(`no place found for "${city}"`);
   return place;
 }

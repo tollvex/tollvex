@@ -6,13 +6,15 @@ import "server-only";
  * price plus RESALE_MARKUP. Check https://platform.claude.com/docs/en/about-claude/pricing
  * before changing them.
  */
-export type ProviderId = "anthropic" | "openrouter";
+export type ProviderId = "anthropic" | "openrouter" | "workers-ai";
 
 type Provider = { keyEnv: string; label: string; baseUrl?: string };
 
 export const PROVIDERS: Record<ProviderId, Provider> = {
   anthropic: { keyEnv: "ANTHROPIC_API_KEY", label: "Anthropic" },
   openrouter: { keyEnv: "OPENROUTER_API_KEY", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1" },
+  // Workers AI uses the Worker binding; this var only switches the routes on (set in wrangler.jsonc).
+  "workers-ai": { keyEnv: "WORKERS_AI_ENABLED", label: "Cloudflare Workers AI" },
 };
 
 const RESALE_MARKUP = 1.1;
@@ -33,6 +35,51 @@ export type ModelDef = {
 };
 
 export const MODELS: ModelDef[] = [
+  // Workers AI prices: Cloudflare list price per 1M tokens (2026-12-03) plus RESALE_MARKUP.
+  {
+    id: "gpt-oss-120b",
+    name: "GPT-OSS 120B",
+    provider: "workers-ai",
+    upstreamId: "@cf/openai/gpt-oss-120b",
+    inputMicrosPer1M: usd(0.35),
+    outputMicrosPer1M: usd(0.75),
+    contextWindow: 128000,
+    maxOutput: 8_192,
+    summary: "OpenAI open-weight reasoning model, on Cloudflare Workers AI.",
+  },
+  {
+    id: "llama-3.3-70b",
+    name: "Llama 3.3 70B",
+    provider: "workers-ai",
+    upstreamId: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    inputMicrosPer1M: usd(0.293),
+    outputMicrosPer1M: usd(2.253),
+    contextWindow: 24000,
+    maxOutput: 8_192,
+    summary: "Meta Llama 3.3 70B (fp8, fast), on Cloudflare Workers AI.",
+  },
+  {
+    id: "gemma-4-26b",
+    name: "Gemma 4 26B",
+    provider: "workers-ai",
+    upstreamId: "@cf/google/gemma-4-26b-a4b-it",
+    inputMicrosPer1M: usd(0.1),
+    outputMicrosPer1M: usd(0.3),
+    contextWindow: 256000,
+    maxOutput: 8_192,
+    summary: "Google Gemma 4 MoE: cheapest general model here, on Cloudflare Workers AI.",
+  },
+  {
+    id: "deepseek-v4.1-flash",
+    name: "DeepSeek V4.1 Flash",
+    provider: "workers-ai",
+    upstreamId: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    inputMicrosPer1M: usd(0.3),
+    outputMicrosPer1M: usd(1.2),
+    contextWindow: 1048576,
+    maxOutput: 8_192,
+    summary: "DeepSeek V4.1 Flash with a 1M context, on Cloudflare Workers AI.",
+  },
   {
     id: "claude-haiku-5-5",
     name: "Claude Haiku 5.5",

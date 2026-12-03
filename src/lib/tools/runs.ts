@@ -154,11 +154,11 @@ export const RUN_TOOLS: BuiltinTool[] = [
     summary: "Weather outlook, air quality, daylight, country facts and upcoming holidays for a city.",
     description: "Runs weather.forecast, air.quality, sun.times, country.info and holidays.list in parallel.",
     priceMicros: 3_000,
-    upstream: "Open-Meteo, REST Countries, Nager.Date, sunrise-sunset.org",
+    upstream: "MET Norway, OpenStreetMap, IMF, Nager.Date",
     inputSchema: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
     example: { city: "Barcelona" },
     async run({ city }) {
-      const fc = await call<{ place: { name: string; country: string; timezone: string }; days: Record<string, unknown>[] }>("weather.forecast", { city, days: 3 });
+      const fc = await call<{ place: { name: string; country: string }; days: Record<string, unknown>[] }>("weather.forecast", { city, days: 3 });
       const [air, sun, country] = await Promise.all([
         settle(call<{ current: Record<string, unknown> }>("air.quality", { city })),
         settle(call<Record<string, unknown>>("sun.times", { city })),
@@ -173,7 +173,7 @@ export const RUN_TOOLS: BuiltinTool[] = [
       return {
         city: fc.place.name,
         country: fc.place.country,
-        timezone: fc.place.timezone,
+        times: "UTC",
         forecast: fc.days,
         air_quality: failed(air) ? air : air.current,
         daylight: failed(sun) ? sun : { sunrise: sun.sunrise, sunset: sun.sunset, day_length_hours: sun.day_length_hours },
