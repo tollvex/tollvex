@@ -98,8 +98,8 @@ async function viaWorkersAi(
   bill: (u: ChatUsage | undefined) => Promise<number>,
 ) {
   if (body.tools || body.functions) throw new ApiError(400, "invalid_request", "tool calling is not supported on Workers AI routes yet");
-  // These models reason before answering; below ~1k tokens they often return an empty answer.
-  const MIN_REASONING_BUDGET = 1_024;
+  // These models reason before answering; Gemma 4 sometimes spends 1k+ tokens thinking on a one-line answer.
+  const MIN_REASONING_BUDGET = 2_048;
   const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? 4_096);
   const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
   if (affordable < 16) throw new ApiError(429, "daily_limit_reached", `Prompt too large for what is left of today's free AI limit. Resets at ${resetsAt()}.`);
@@ -114,6 +114,11 @@ async function viaWorkersAi(
       throw new ApiError(502, "upstream_error", `${e.message}`);
     }
     throw e;
+  }
+  if (!r.text.trim()) {
+    // The whole budget went to hidden reasoning: no answer, so it does not count against the limit.
+    await recordFailure({ ...base, units: `${r.usage.completion_tokens} reasoning tokens`, error: "empty answer", latencyMs: Date.now() - started });
+    throw new ApiError(502, "empty_answer", `${model.id} used its ${maxTokens}-token budget on reasoning and gave no answer. Retry, or raise max_tokens.`);
   }
   const cost = await bill(r.usage);
   const id = `chatcmpl-${crypto.randomUUID()}`;
