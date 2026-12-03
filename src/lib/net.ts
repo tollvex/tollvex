@@ -38,6 +38,31 @@ export function isPrivateIp(ip: string): boolean {
 
 const allowPrivate = () => process.env.TOLLVEX_DEV_ALLOW_PRIVATE === "1";
 
+/**
+ * Resolves A/AAAA records. Uses the OS resolver on Node; on runtimes without a
+ * working node:dns (Cloudflare Workers) falls back to DNS-over-HTTPS.
+ */
+async function resolveAll(host: string): Promise<string[]> {
+  try {
+    return (await lookup(host, { all: true })).map((a) => a.address);
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === "ENOTFOUND" || code === "ENODATA") throw new Error("host not found");
+  }
+  const out: string[] = [];
+  for (const type of ["A", "AAAA"]) {
+    const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, {
+      headers: { accept: "application/dns-json" },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new Error("DNS lookup failed");
+    const j = (await res.json()) as { Answer?: { type: number; data: string }[] };
+    for (const a of j.Answer ?? []) if (a.type === 1 || a.type === 28) out.push(a.data);
+  }
+  if (out.length === 0) throw new Error("host not found");
+  return out;
+}
+
 export async function assertPublicUrl(raw: string, opts: { httpsOnly?: boolean } = {}): Promise<URL> {
   let url: URL;
   try {
@@ -54,8 +79,8 @@ export async function assertPublicUrl(raw: string, opts: { httpsOnly?: boolean }
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".internal")) {
     throw new Error("URL points to a private host");
   }
-  const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-  if (addrs.length === 0 || addrs.some((a) => isPrivateIp(a.address))) {
+  const addrs = isIP(host) ? [host] : await resolveAll(host);
+  if (addrs.length === 0 || addrs.some(isPrivateIp)) {
     throw new Error("URL points to a private network address");
   }
   return url;

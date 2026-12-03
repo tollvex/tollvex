@@ -1,10 +1,20 @@
+import Anthropic from "@anthropic-ai/sdk";
+import {
+  ChatInputError,
+  completeChat,
+  estimatePromptTokens,
+  streamChat,
+  toAnthropicParams,
+  type ChatUsage,
+} from "@/lib/anthropic-chat";
 import { ApiError, authenticate, charge, CORS_HEADERS, errorResponse, getBalance, recordFailure } from "@/lib/gateway";
-import { findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
+import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
 
 /** Minimum balance to start a model call; actual cost is billed from reported usage. */
 const MIN_BALANCE_MICROS = 1_000;
+const DEFAULT_MAX_TOKENS = 16_000;
 
-type Usage = { prompt_tokens?: number; completion_tokens?: number };
+type Base = { userId: string; apiKeyId: string | null; resource: string; kind: "model" };
 
 export async function POST(req: Request) {
   try {
@@ -17,54 +27,101 @@ export async function POST(req: Request) {
     }
     const model = findModel(String(body.model ?? ""));
     if (!model) throw new ApiError(404, "model_not_found", `Unknown model "${body.model}". See GET /api/v1/models`);
-    if ((await getBalance(caller.user.id)) < MIN_BALANCE_MICROS) {
+    const balance = await getBalance(caller.user.id);
+    if (balance < MIN_BALANCE_MICROS) {
       throw new ApiError(402, "insufficient_balance", "Balance too low. Top up in the dashboard.");
     }
 
-    const stream = body.stream === true;
-    const upstreamBody = {
-      ...body,
-      model: model.upstreamId,
-      ...(stream ? { stream_options: { include_usage: true } } : {}),
-    };
+    const base: Base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: model.id, kind: "model" };
     const started = Date.now();
-    const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: model.id, kind: "model" as const };
+    const bill = (u: ChatUsage | undefined) => billTokens(model, base, u, Date.now() - started);
 
-    const upstream = await fetch(`${PROVIDERS[model.provider].baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${providerKey(model)}` },
-      body: JSON.stringify(upstreamBody),
-      signal: AbortSignal.timeout(120_000),
-    });
-
-    if (!upstream.ok) {
-      const text = await upstream.text();
-      await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${upstream.status}`, latencyMs: Date.now() - started });
-      throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error (not charged): ${text.slice(0, 300)}`);
-    }
-
-    const bill = (u: Usage | undefined) => billTokens(model, base, u, Date.now() - started);
-
-    if (!stream) {
-      const json = (await upstream.json()) as Record<string, unknown> & { usage?: Usage };
-      const cost = await bill(json.usage);
-      return Response.json({ ...json, model: model.id, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
-    }
-
-    return new Response(upstream.body!.pipeThrough(usageTap(bill)), {
-      headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" },
-    });
+    if (model.provider === "anthropic") return await viaAnthropic(model, body, balance, base, started, bill);
+    return await viaOpenAICompatible(model, body, base, started, bill);
   } catch (e) {
     return errorResponse(e);
   }
 }
 
-async function billTokens(
+async function viaAnthropic(
   model: ModelDef,
-  base: { userId: string; apiKeyId: string | null; resource: string; kind: "model" },
-  usage: Usage | undefined,
-  latencyMs: number,
-): Promise<number> {
+  body: Record<string, unknown>,
+  balance: number,
+  base: Base,
+  started: number,
+  bill: (u: ChatUsage | undefined) => Promise<number>,
+) {
+  // Cap output so a single call cannot spend far beyond the balance.
+  const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? DEFAULT_MAX_TOKENS);
+  const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
+  if (affordable < 16) throw new ApiError(402, "insufficient_balance", "Balance too low for this prompt. Top up in the dashboard.");
+  const maxTokens = Math.max(1, Math.min(requested || DEFAULT_MAX_TOKENS, affordable, model.maxOutput));
+
+  let params;
+  try {
+    params = toAnthropicParams(model, body, maxTokens);
+  } catch (e) {
+    if (e instanceof ChatInputError) throw new ApiError(400, "invalid_request", e.message);
+    throw e;
+  }
+
+  if (body.stream === true) {
+    return new Response(streamChat(model.id, params, bill), {
+      headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" },
+    });
+  }
+
+  try {
+    const { usage, body: out } = await completeChat(model.id, params);
+    const cost = await bill(usage);
+    return Response.json({ ...out, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) {
+      await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${e.status}`, latencyMs: Date.now() - started });
+      const status = e.status === 400 ? 400 : e.status === 429 ? 429 : 502;
+      throw new ApiError(status, "upstream_error", `Model provider error ${e.status} (not charged)`);
+    }
+    throw e;
+  }
+}
+
+async function viaOpenAICompatible(
+  model: ModelDef,
+  body: Record<string, unknown>,
+  base: Base,
+  started: number,
+  bill: (u: ChatUsage | undefined) => Promise<number>,
+) {
+  const stream = body.stream === true;
+  const upstream = await fetch(`${PROVIDERS[model.provider].baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${providerKey(model)}` },
+    body: JSON.stringify({
+      ...body,
+      model: model.upstreamId,
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
+    }),
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  if (!upstream.ok) {
+    const text = await upstream.text();
+    await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${upstream.status}`, latencyMs: Date.now() - started });
+    throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error (not charged): ${text.slice(0, 300)}`);
+  }
+
+  if (!stream) {
+    const json = (await upstream.json()) as Record<string, unknown> & { usage?: ChatUsage };
+    const cost = await bill(json.usage);
+    return Response.json({ ...json, model: model.id, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
+  }
+
+  return new Response(upstream.body!.pipeThrough(usageTap(bill)), {
+    headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" },
+  });
+}
+
+async function billTokens(model: ModelDef, base: Base, usage: ChatUsage | undefined, latencyMs: number): Promise<number> {
   const pt = usage?.prompt_tokens ?? 0;
   const ct = usage?.completion_tokens ?? 0;
   const cost = tokenCost(model, pt, ct);
@@ -74,10 +131,10 @@ async function billTokens(
 }
 
 /** Passes SSE bytes through untouched while picking the usage object out of the final chunk. */
-function usageTap(onDone: (u: Usage | undefined) => Promise<unknown>) {
+function usageTap(onDone: (u: ChatUsage | undefined) => Promise<unknown>) {
   const decoder = new TextDecoder();
   let buffer = "";
-  let usage: Usage | undefined;
+  let usage: ChatUsage | undefined;
   const scan = (line: string) => {
     if (!line.startsWith("data:")) return;
     const data = line.slice(5).trim();

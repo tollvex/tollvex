@@ -25,7 +25,7 @@ npm.cmd run credit -- you@example.com 5
 | `/signup` `/login` `/dashboard` | Accounts, API keys, usage, seller listings |
 | `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run` | Tools REST API |
 | `GET /api/v1/balance` | Balance and the last 20 calls |
-| `POST /api/v1/chat/completions`, `GET /api/v1/models` | OpenAI-compatible model proxy. Enabled only when `GROQ_API_KEY` / `OPENROUTER_API_KEY` is set. |
+| `POST /api/v1/chat/completions`, `GET /api/v1/models` | OpenAI-compatible model proxy. Enabled only when `ANTHROPIC_API_KEY` (Claude, via the official SDK, text only for now) or `OPENROUTER_API_KEY` is set. |
 | `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_balance` |
 | `/SKILL.md`, `/llms.txt` | Instructions for agents, generated live from the catalog |
 
@@ -40,16 +40,28 @@ npm.cmd run build; $env:PORT="3100"; npm.cmd start          # terminal 1
 node scripts/smoke.mjs                                       # terminal 2: pages, all tools, billing, SSRF, MCP
 ```
 
-The seller-flow test needs the server started with `$env:TOLLVEX_DEV_ALLOW_PRIVATE="1"`. Then run `node scripts/seller-smoke.mjs`.
+Other tests:
 
-Both scripts insert test users into the local database.
+- `node scripts/seller-smoke.mjs`: the seller flow. Start the server with `$env:TOLLVEX_DEV_ALLOW_PRIVATE="1"` first.
+- `node scripts/chat-smoke.mjs`: Claude models. This makes real calls and costs a fraction of a cent.
+- `node scripts/auth-smoke.mjs`: the signup and login forms.
 
-## Deploying for free
+The tests create `@test.local` accounts. Remove them with `node scripts/cleanup-test-data.mjs`.
 
-1. Create a free Turso database. Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN`.
-2. Import the repo into Vercel (Hobby). Set the env vars above, plus `NEXT_PUBLIC_BASE_URL=https://<project>.vercel.app`.
+To test against the Cloudflare runtime instead of Node:
 
-A local SQLite file does not persist on Vercel, so Turso (or another hosted libSQL) is required there.
+1. Put `DATABASE_URL`, `DATABASE_AUTH_TOKEN` and `ANTHROPIC_API_KEY` in `.dev.vars`.
+2. Run `npm.cmd run cf:preview`. It serves the app on http://localhost:8787.
+3. Run the same scripts with `BASE=http://localhost:8787`.
+
+## Deploying (Cloudflare Workers + Turso)
+
+Production runs on Cloudflare Workers through the OpenNext adapter (`wrangler.jsonc`, `open-next.config.ts`), with a Turso database. Next.js is pinned to 16.4.6 because the adapter does not yet handle 16.5.
+
+1. Set these Worker secrets: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` or the Cloudflare dashboard. `NEXT_PUBLIC_BASE_URL` is set in `wrangler.jsonc`.
+2. Deploy with `npm.cmd run cf:deploy`, or connect the GitHub repo in Workers Builds. For Workers Builds, use build command `npx opennextjs-cloudflare build` and deploy command `npx opennextjs-cloudflare deploy`.
+
+On Windows, a local `cf:build` needs Developer Mode turned on, because the build creates symlinks.
 
 ## Known gaps (MVP)
 
@@ -57,4 +69,4 @@ A local SQLite file does not persist on Vercel, so Turso (or another hosted libS
 - No email verification. Signup credit can be farmed with throwaway emails, so set `SIGNUP_CREDIT_MICROS=0` before going public, or add verification.
 - No rate limiting.
 - SSRF guard: it checks DNS before connecting, so DNS rebinding is not covered.
-- Upstream model IDs in `src/lib/models.ts` must be checked against the providers' current lists. Reselling a provider's free tier usually breaks its terms; use paid keys for real traffic.
+- Claude prices in `src/lib/models.ts` are Anthropic list price + 10%; recheck them when Anthropic changes pricing. Tool calls and images are not translated yet on Claude routes.

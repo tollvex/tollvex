@@ -3,7 +3,7 @@ import { createClient } from "@libsql/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 const BASE = process.env.BASE ?? "http://localhost:3100";
-const db = createClient({ url: "file:./data/tollvex.db" });
+const db = createClient({ url: process.env.DATABASE_URL ?? "file:./data/tollvex.db", authToken: process.env.DATABASE_AUTH_TOKEN });
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 let fails = 0;
 const check = (name, cond, extra = "") => {

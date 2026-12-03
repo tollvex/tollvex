@@ -144,7 +144,7 @@ from openai import OpenAI
 
 client = OpenAI(base_url="${base}/api/v1", api_key=os.environ["TOLLVEX_API_KEY"])
 r = client.chat.completions.create(
-    model="${models[0]?.id ?? "llama-3.3-70b"}",
+    model="${models[0]?.id ?? "claude-haiku-5-5"}",
     messages=[{"role": "user", "content": "Hello"}],
 )`}
         />

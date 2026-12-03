@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": ".open-next/worker.js",
+	"name": "tollvex",
+	"compatibility_date": "2026-11-25",
+	// global_fetch_strictly_public: the Worker can only fetch the public internet (extra SSRF guard).
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference service binding; must match the worker name.
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "tollvex"
+		}
+	],
+	"vars": {
+		"NEXT_PUBLIC_BASE_URL": "https://tollvex.com"
+	},
+	"observability": {
+		"enabled": true
+	}
+	// Secrets (set with `npx wrangler secret put NAME` or in the dashboard, never here):
+	// DATABASE_URL, DATABASE_AUTH_TOKEN, ANTHROPIC_API_KEY
+}
