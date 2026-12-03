@@ -14,7 +14,7 @@ export default async function Signup({ searchParams }: PageProps<"/signup">) {
       <h1 className="mt-6 text-2xl font-semibold">Create your Tollvex account</h1>
       {SIGNUP_CREDIT_MICROS > 0 && (
         <p className="mt-2 text-sm text-muted">
-          Starts with <span className="font-mono text-toll">{formatUsd(SIGNUP_CREDIT_MICROS)}</span> of credit.
+          Verify your email to get <span className="font-mono text-toll">{formatUsd(SIGNUP_CREDIT_MICROS)}</span> of free credit.
         </p>
       )}
       <div className="mt-8">

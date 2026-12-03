@@ -1,35 +1,70 @@
-// Submits the real signup/login forms (no-JS server-action path) and checks the session works.
-// Usage: BASE=http://localhost:8787 node scripts/auth-smoke.mjs   (account uses an @test.local email; clean up after)
+// Submits the real signup / verify / login forms (no-JS server-action path).
+// Email delivery is bypassed: the test plants its own known code in the DB, exactly as the email would carry it.
+// Usage: BASE=... DATABASE_URL=... DATABASE_AUTH_TOKEN=... node scripts/auth-smoke.mjs
+import { createClient } from "@libsql/client";
+import { createHash, randomUUID } from "node:crypto";
+
 const BASE = process.env.BASE ?? "http://localhost:3100";
+const db = createClient({ url: process.env.DATABASE_URL ?? "file:./data/tollvex.db", authToken: process.env.DATABASE_AUTH_TOKEN });
+const sha = (s) => createHash("sha256").update(s).digest("hex");
 let fails = 0;
 const check = (n, c, x = "") => (console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? "  — " + x : ""}`), c || fails++);
 
-async function submit(page, fields) {
-  const html = await (await fetch(BASE + page)).text();
+async function submit(page, fields, cookie = "") {
+  const html = await (await fetch(BASE + page, { headers: { cookie } })).text();
   const form = new FormData();
-  for (const m of html.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
+  // Only the first form on the page (e.g. /verify also has a "send a new code" form).
+  const first = html.match(/<form[\s\S]*?<\/form>/)?.[0] ?? html;
+  for (const m of first.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
     const name = m[0].match(/name="([^"]*)"/)?.[1];
     const value = (m[0].match(/value="([^"]*)"/)?.[1] ?? "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-    if (name) form.append(name, value);
+    if (name && !(name in fields)) form.append(name, value);
   }
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
-  return fetch(BASE + page, { method: "POST", body: form, redirect: "manual" });
+  return fetch(BASE + page, { method: "POST", body: form, redirect: "manual", headers: { cookie } });
 }
+const balanceOf = async (id) => Number((await db.execute({ sql: "SELECT balance_micros FROM users WHERE id=?", args: [id] })).rows[0].balance_micros);
 
 const email = `auth-${Date.now()}@test.local`;
 let r = await submit("/signup", { email, password: "correct-horse-1" });
-const cookie = r.headers.get("set-cookie")?.match(/tvx_session=[^;]+/)?.[0];
-check("signup sets session + redirects", !!cookie && r.status >= 300 && r.status < 400, `${r.status} ${r.headers.get("location")}`);
+const cookie = r.headers.get("set-cookie")?.match(/tvx_session=[^;]+/)?.[0] ?? "";
+check("signup sets session, redirects to /verify", !!cookie && (r.headers.get("location") ?? "").startsWith("/verify"), `${r.status} ${r.headers.get("location")}`);
 
-r = await fetch(BASE + "/dashboard", { headers: { cookie: cookie ?? "" }, redirect: "manual" });
+const uid = String((await db.execute({ sql: "SELECT id FROM users WHERE email=?", args: [email] })).rows[0].id);
+check("new account starts at $0 (credit waits for verification)", (await balanceOf(uid)) === 0);
+const sent = await db.execute({ sql: "SELECT COUNT(*) n FROM email_codes WHERE user_id=?", args: [uid] });
+check("a verification code was issued", Number(sent.rows[0].n) === 1);
+
+r = await fetch(BASE + "/dashboard", { headers: { cookie }, redirect: "manual" });
 const dash = await r.text();
-check("dashboard loads with session", r.status === 200 && dash.includes(email), String(r.status));
-check("signup credit shown", dash.includes("$0.10"));
+check("dashboard shows verify banner", r.status === 200 && dash.includes("Verify your email to unlock"), String(r.status));
+
+r = await submit("/signup", { email: `x${Date.now()}@mailinator.com`, password: "correct-horse-1" });
+check("disposable email rejected", (await r.text()).includes("permanent email"));
+
+// Plant a known code (as the email would contain).
+const code = "482913";
+await db.batch([
+  { sql: "UPDATE email_codes SET expires_at = 0 WHERE user_id = ?", args: [uid] },
+  { sql: "INSERT INTO email_codes (id,user_id,code_hash,expires_at,created_at) VALUES (?,?,?,?,?)", args: [randomUUID(), uid, sha(`${uid}:${code}`), Date.now() + 600_000, Date.now()] },
+], "write");
+
+r = await submit("/verify", { code: "000000" }, cookie);
+check("wrong code rejected with attempts left", (await r.text()).includes("Wrong code. 4 attempts left"));
+
+r = await submit("/verify", { code }, cookie);
+check("right code verifies and redirects", r.status >= 300 && r.status < 400, `${r.status} ${r.headers.get("location")}`);
+const credited = await balanceOf(uid);
+check("signup credit granted once ($0.10)", credited === 100_000, String(credited));
+
+r = await submit("/verify", { code }, cookie);
+check("re-verifying does not credit again", (await balanceOf(uid)) === 100_000);
+
+r = await fetch(BASE + "/dashboard", { headers: { cookie }, redirect: "manual" });
+check("banner gone after verification", !(await r.text()).includes("Verify your email to unlock"));
 
 r = await submit("/login", { email, password: "wrong-password" });
-const bad = await r.text();
-check("wrong password rejected", !r.headers.get("set-cookie")?.includes("tvx_session") && bad.includes("Wrong email or password"), String(r.status));
-
+check("wrong password rejected", !r.headers.get("set-cookie")?.includes("tvx_session") && (await r.text()).includes("Wrong email or password"));
 r = await submit("/login", { email, password: "correct-horse-1" });
 check("login with right password", !!r.headers.get("set-cookie")?.includes("tvx_session="), String(r.status));
 

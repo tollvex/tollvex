@@ -10,6 +10,7 @@ const r = await db.batch(
     `DELETE FROM ledger WHERE user_id IN ${sub}`,
     `DELETE FROM api_keys WHERE user_id IN ${sub}`,
     `DELETE FROM sessions WHERE user_id IN ${sub}`,
+    `DELETE FROM email_codes WHERE user_id IN ${sub}`,
     `DELETE FROM listings WHERE seller_id IN ${sub}`,
     `DELETE FROM users WHERE email LIKE '%@test.local'`,
   ],

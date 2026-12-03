@@ -13,7 +13,9 @@ import {
 } from "@/lib/auth";
 import { CATEGORIES, isBuiltinSlug, SLUG_RE } from "@/lib/catalog";
 import { db, newId, now } from "@/lib/db";
-import { SIGNUP_CREDIT_MICROS, usdToMicros } from "@/lib/money";
+import { baseUrl } from "@/lib/base-url";
+import { usdToMicros } from "@/lib/money";
+import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verification";
 import { assertPublicUrl } from "@/lib/net";
 import { isInputSchema } from "@/lib/schema";
 
@@ -29,13 +31,35 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (password.length < 8) return { error: "Password must be at least 8 characters." };
+  if (isDisposableEmail(email)) return { error: "Please use a permanent email address." };
   const c = await db();
   const exists = await c.execute({ sql: "SELECT 1 FROM users WHERE email = ?", args: [email] });
   if (exists.rows.length) return { error: "An account with this email already exists." };
-  const id = await createUser(email, password, SIGNUP_CREDIT_MICROS);
+  // Signup credit is granted only after the email is verified (see verifyCode).
+  const id = await createUser(email, password, 0);
   await createSession(id);
+  const sent = await sendVerificationCode({ id, email }, await baseUrl());
+  const next = encodeURIComponent(safeNext(form.get("next")));
+  redirect(`/verify?next=${next}${sent.ok ? "" : "&mail_error=1"}`);
+}
+
+export async function verifyEmail(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser("/verify");
+  if (user.email_verified_at) redirect(safeNext(form.get("next")));
+  const r = await verifyCode(user.id, String(form.get("code") ?? ""));
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/dashboard");
   redirect(safeNext(form.get("next")));
 }
+
+export async function resendVerification(): Promise<FormState> {
+  const user = await requireUser("/verify");
+  if (user.email_verified_at) return { ok: "Your email is already verified." };
+  const r = await sendVerificationCode(user, await baseUrl());
+  return r.ok ? { ok: `A new code was sent to ${user.email}.` } : { error: r.error };
+}
+
+const NEEDS_VERIFIED = "Verify your email first (check your inbox or open /verify).";
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -57,6 +81,7 @@ export async function logout() {
 
 export async function createApiKey(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (!user.email_verified_at) return { error: NEEDS_VERIFIED };
   const name = String(form.get("name") ?? "").trim().slice(0, 40) || "default";
   const c = await db();
   const count = await c.execute({
@@ -85,6 +110,7 @@ export async function revokeApiKey(form: FormData) {
 
 export async function createListing(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser("/sellers");
+  if (!user.email_verified_at) return { error: NEEDS_VERIFIED };
   const f = (k: string) => String(form.get(k) ?? "").trim();
 
   const slug = f("slug").toLowerCase();

@@ -64,7 +64,29 @@ CREATE TABLE IF NOT EXISTS ledger (
   ref TEXT,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS email_codes (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS email_codes_user ON email_codes(user_id, created_at DESC);
 `;
+
+/** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */
+const MIGRATIONS: { table: string; column: string; ddl: string }[] = [
+  { table: "users", column: "email_verified_at", ddl: "ALTER TABLE users ADD COLUMN email_verified_at INTEGER" },
+];
+
+async function migrate(client: Client) {
+  await client.executeMultiple(SCHEMA);
+  for (const m of MIGRATIONS) {
+    const cols = await client.execute(`PRAGMA table_info(${m.table})`);
+    if (!cols.rows.some((r) => r.name === m.column)) await client.execute(m.ddl);
+  }
+}
 
 type DbState = { client: Client; ready: Promise<void> };
 const g = globalThis as unknown as { __tollvexDb?: DbState };
@@ -73,7 +95,7 @@ function init(): DbState {
   const url = process.env.DATABASE_URL ?? "file:./data/tollvex.db";
   if (url.startsWith("file:")) mkdirSync("./data", { recursive: true });
   const client = createClient({ url, authToken: process.env.DATABASE_AUTH_TOKEN });
-  const ready = client.executeMultiple(SCHEMA);
+  const ready = migrate(client);
   return { client, ready };
 }
 

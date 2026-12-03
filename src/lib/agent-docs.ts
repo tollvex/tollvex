@@ -36,7 +36,7 @@ Tollvex gives you one API key for many tools. Each successful call debits the us
 
 ## Step 1: get a key
 
-The user signs up at ${base}/signup, then creates a key at ${base}/dashboard.
+The user signs up at ${base}/signup, verifies their email with the 6-digit code Tollvex sends, then creates a key at ${base}/dashboard.
 
 ## Step 2: connect (pick one)
 

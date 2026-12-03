@@ -63,6 +63,18 @@ export default async function Dashboard() {
         Top-ups by card or crypto are not live yet. During the beta, contact the Tollvex team for credit.
       </p>
 
+      {!user.email_verified_at && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-toll/40 bg-toll-soft p-5">
+          <div>
+            <p className="font-medium text-toll">Verify your email to unlock API keys and your free credit.</p>
+            <p className="mt-1 text-sm text-muted">We sent a 6-digit code to {user.email}.</p>
+          </div>
+          <Link href="/verify" className="inline-flex h-10 items-center rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d]">
+            Enter code
+          </Link>
+        </div>
+      )}
+
       <section>
         <h2 className="text-xl font-semibold">API keys</h2>
         <p className="mt-1 text-sm text-muted">Use a separate key per agent so you can revoke one without breaking the rest.</p>

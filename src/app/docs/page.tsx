@@ -48,7 +48,7 @@ export default async function Docs() {
         <ul>
           <li>
             <Link href="/signup">Create an account</Link>
-            {SIGNUP_CREDIT_MICROS > 0 && <> (starts with {formatUsd(SIGNUP_CREDIT_MICROS)} credit)</>}.
+            {SIGNUP_CREDIT_MICROS > 0 && <> and verify your email ({formatUsd(SIGNUP_CREDIT_MICROS)} free credit)</>}.
           </li>
           <li>
             Create an API key in the <Link href="/dashboard">dashboard</Link> and export it as{" "}

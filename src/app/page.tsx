@@ -22,7 +22,7 @@ const STEPS = [
   {
     n: "01",
     title: "Get one key",
-    body: `Sign up with email. New accounts start with ${formatUsd(SIGNUP_CREDIT_MICROS)} of credit to try things.`,
+    body: `Sign up and verify your email. New accounts get ${formatUsd(SIGNUP_CREDIT_MICROS)} of credit to try things.`,
   },
   {
     n: "02",

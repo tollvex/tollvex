@@ -16,6 +16,7 @@ export type User = {
   balance_micros: number;
   earnings_micros: number;
   created_at: number;
+  email_verified_at: number | null;
 };
 
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -65,7 +66,7 @@ export async function userFromSessionToken(token: string | undefined): Promise<U
   if (!token) return null;
   const c = await db();
   const r = await c.execute({
-    sql: `SELECT u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at
+    sql: `SELECT u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at, u.email_verified_at
           FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ? AND s.expires_at > ?`,
     args: [sha256(token), now()],
@@ -117,7 +118,7 @@ export function generateApiKey() {
 export async function userFromApiKey(key: string): Promise<{ user: User; apiKeyId: string } | null> {
   const c = await db();
   const r = await c.execute({
-    sql: `SELECT k.id AS key_id, u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at
+    sql: `SELECT k.id AS key_id, u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at, u.email_verified_at
           FROM api_keys k JOIN users u ON u.id = k.user_id
           WHERE k.key_hash = ? AND k.revoked_at IS NULL`,
     args: [sha256(key)],
