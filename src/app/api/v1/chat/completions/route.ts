@@ -1,0 +1,107 @@
+import { ApiError, authenticate, charge, CORS_HEADERS, errorResponse, getBalance, recordFailure } from "@/lib/gateway";
+import { findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
+
+/** Minimum balance to start a model call; actual cost is billed from reported usage. */
+const MIN_BALANCE_MICROS = 1_000;
+
+type Usage = { prompt_tokens?: number; completion_tokens?: number };
+
+export async function POST(req: Request) {
+  try {
+    const caller = await authenticate(req);
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      throw new ApiError(400, "invalid_json", "Body must be an OpenAI chat.completions request");
+    }
+    const model = findModel(String(body.model ?? ""));
+    if (!model) throw new ApiError(404, "model_not_found", `Unknown model "${body.model}". See GET /api/v1/models`);
+    if ((await getBalance(caller.user.id)) < MIN_BALANCE_MICROS) {
+      throw new ApiError(402, "insufficient_balance", "Balance too low. Top up in the dashboard.");
+    }
+
+    const stream = body.stream === true;
+    const upstreamBody = {
+      ...body,
+      model: model.upstreamId,
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
+    };
+    const started = Date.now();
+    const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: model.id, kind: "model" as const };
+
+    const upstream = await fetch(`${PROVIDERS[model.provider].baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${providerKey(model)}` },
+      body: JSON.stringify(upstreamBody),
+      signal: AbortSignal.timeout(120_000),
+    });
+
+    if (!upstream.ok) {
+      const text = await upstream.text();
+      await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${upstream.status}`, latencyMs: Date.now() - started });
+      throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error (not charged): ${text.slice(0, 300)}`);
+    }
+
+    const bill = (u: Usage | undefined) => billTokens(model, base, u, Date.now() - started);
+
+    if (!stream) {
+      const json = (await upstream.json()) as Record<string, unknown> & { usage?: Usage };
+      const cost = await bill(json.usage);
+      return Response.json({ ...json, model: model.id, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
+    }
+
+    return new Response(upstream.body!.pipeThrough(usageTap(bill)), {
+      headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" },
+    });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}
+
+async function billTokens(
+  model: ModelDef,
+  base: { userId: string; apiKeyId: string | null; resource: string; kind: "model" },
+  usage: Usage | undefined,
+  latencyMs: number,
+): Promise<number> {
+  const pt = usage?.prompt_tokens ?? 0;
+  const ct = usage?.completion_tokens ?? 0;
+  const cost = tokenCost(model, pt, ct);
+  // Already served: debit even if it takes the balance slightly negative.
+  await charge({ ...base, units: `${pt} in + ${ct} out tokens`, costMicros: cost, latencyMs }, { allowNegative: true });
+  return cost;
+}
+
+/** Passes SSE bytes through untouched while picking the usage object out of the final chunk. */
+function usageTap(onDone: (u: Usage | undefined) => Promise<unknown>) {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let usage: Usage | undefined;
+  const scan = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    const data = line.slice(5).trim();
+    if (!data || data === "[DONE]") return;
+    try {
+      const j = JSON.parse(data);
+      if (j.usage) usage = j.usage;
+    } catch {
+      /* partial or non-JSON line */
+    }
+  };
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      controller.enqueue(chunk);
+      buffer += decoder.decode(chunk, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      lines.forEach(scan);
+    },
+    async flush() {
+      scan(buffer);
+      await onDone(usage);
+    },
+  });
+}
+
+export const OPTIONS = () => new Response(null, { status: 204, headers: CORS_HEADERS });

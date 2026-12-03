@@ -1,0 +1,206 @@
+import { baseUrl } from "@/lib/base-url";
+import { listListings } from "@/lib/catalog";
+import { formatUsd, SIGNUP_CREDIT_MICROS, SELLER_SHARE } from "@/lib/money";
+import { CodeBlock, CommandLine } from "@/components/code";
+import { ListingCard } from "@/components/listing-card";
+import { ButtonLink, Card, Eyebrow } from "@/components/ui";
+
+const STEPS = [
+  {
+    n: "01",
+    title: "Get one key",
+    body: `Sign up with email. New accounts start with ${formatUsd(SIGNUP_CREDIT_MICROS)} of credit to try things.`,
+  },
+  {
+    n: "02",
+    title: "Connect your agent",
+    body: "Point it at SKILL.md, add the MCP server, or call the REST API. Every tool shares the same key.",
+  },
+  {
+    n: "03",
+    title: "Pay per successful call",
+    body: "Each call debits the listed price from your prepaid balance. Failed calls are free. Every call shows up in Usage.",
+  },
+];
+
+const FAQ = [
+  {
+    q: "Do I need an account with each provider?",
+    a: "No. Tollvex holds the upstream relationships; your agent only needs a Tollvex key.",
+  },
+  {
+    q: "What happens when a call fails?",
+    a: "You are not charged. The failure is still logged in your usage history so you can see what happened.",
+  },
+  {
+    q: "Can my agent spend money on its own?",
+    a: "Only from the prepaid balance you put in, and only at listed prices. Agents cannot top up. SKILL.md tells agents to announce costs above $0.01 per call.",
+  },
+  {
+    q: "How do I top up?",
+    a: "Card and crypto top-ups are not live yet. During the beta, credit is added by the Tollvex team.",
+  },
+];
+
+export default async function Home() {
+  const base = await baseUrl();
+  const tools = await listListings();
+  const weather = tools.find((t) => t.slug === "weather.current");
+
+  return (
+    <>
+      <section className="relative overflow-hidden border-b border-line">
+        <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
+        <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+          <div>
+            <Eyebrow>Pay-per-call infrastructure for agents</Eyebrow>
+            <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
+              The toll road
+              <br />
+              for <span className="text-toll">AI agents</span>.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
+              One API key for the tools, data and models your agent needs. Prepaid balance, billed per call, no
+              subscriptions.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink href="/signup">Get an API key</ButtonLink>
+              <ButtonLink href="/market" variant="ghost">
+                Browse the market
+              </ButtonLink>
+            </div>
+            <div className="mt-10 max-w-xl">
+              <p className="mb-2 font-mono text-xs text-dim">Paste this into Claude Code, Cursor, Codex or any agent:</p>
+              <CommandLine command={`Read ${base}/SKILL.md and connect Tollvex`} />
+            </div>
+          </div>
+
+          <Card className="overflow-hidden shadow-2xl shadow-black/50">
+            <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+              <span className="ml-3 font-mono text-[11px] text-dim">one call, one toll</span>
+            </div>
+            <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed">
+              <span className="text-dim"># request</span>
+              {"\n"}
+              <span className="text-toll">POST</span> /api/v1/tools/weather.current/run
+              {"\n"}Authorization: Bearer tvx_••••••••
+              {"\n\n"}
+              {`{ "input": { "city": "Lisbon" } }`}
+              {"\n\n"}
+              <span className="text-dim"># response shape</span>
+              {"\n"}
+              {`{
+  "output": { "place": {…}, "current": {…} },
+  "cost_usd_micros": ${weather?.priceMicros ?? 0},
+  "balance_usd_micros": …,
+  "request_id": "…"
+}`}
+            </pre>
+            <div className="flex items-center justify-between border-t border-line bg-raised px-5 py-3 text-xs">
+              <span className="text-muted">Listed price</span>
+              <span className="font-mono text-toll">{weather ? formatUsd(weather.priceMicros) : "—"} per call</span>
+            </div>
+          </Card>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 py-20">
+        <Eyebrow>How it works</Eyebrow>
+        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
+          {STEPS.map((s) => (
+            <div key={s.n} className="bg-surface p-7">
+              <span className="font-mono text-sm text-toll">{s.n}</span>
+              <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-20">
+        <div className="flex items-end justify-between gap-6">
+          <div>
+            <Eyebrow>On the market now</Eyebrow>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{tools.length} tools, one balance</h2>
+          </div>
+          <ButtonLink href="/market" variant="ghost">
+            See all
+          </ButtonLink>
+        </div>
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {tools.slice(0, 6).map((l) => (
+            <ListingCard key={l.slug} l={l} />
+          ))}
+        </div>
+      </section>
+
+      <section className="border-y border-line bg-surface/50">
+        <div className="mx-auto max-w-6xl px-6 py-20">
+          <Eyebrow>Connect your agent</Eyebrow>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight">MCP, REST or a single sentence</h2>
+          <div className="mt-8 grid gap-4 lg:grid-cols-3">
+            <CodeBlock
+              title="Claude Code"
+              code={`claude mcp add --transport http tollvex \\\n  ${base}/mcp \\\n  --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
+            />
+            <CodeBlock
+              title="Cursor · mcp.json"
+              code={`{
+  "mcpServers": {
+    "tollvex": {
+      "url": "${base}/mcp",
+      "headers": { "Authorization": "Bearer tvx_..." }
+    }
+  }
+}`}
+            />
+            <CodeBlock
+              title="curl"
+              code={`curl ${base}/api/v1/tools/hn.search/run \\
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
+  -H "content-type: application/json" \\
+  -d '{"input":{"query":"agents"}}'`}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 py-20">
+        <div className="relative overflow-hidden rounded-2xl border border-line bg-surface">
+          <div className="stripes absolute inset-y-0 left-0 w-2" />
+          <div className="flex flex-col gap-6 p-10 pl-12 md:flex-row md:items-center md:justify-between">
+            <div>
+              <Eyebrow>For API builders</Eyebrow>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight">
+                List your API. Keep {Math.round(SELLER_SHARE * 100)}% of every call.
+              </h2>
+              <p className="mt-3 max-w-xl text-muted">
+                Bring any HTTPS endpoint. Tollvex handles keys, metering and billing, and signs every request it sends
+                you.
+              </p>
+            </div>
+            <ButtonLink href="/sellers">Become a seller</ButtonLink>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-3xl px-6">
+        <Eyebrow>Questions</Eyebrow>
+        <div className="mt-6 divide-y divide-line border-y border-line">
+          {FAQ.map((f) => (
+            <details key={f.q} className="group py-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between font-medium">
+                {f.q}
+                <span className="font-mono text-toll transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}

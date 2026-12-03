@@ -1,0 +1,26 @@
+import Link from "next/link";
+import type { Listing } from "@/lib/catalog";
+import { formatUsd } from "@/lib/money";
+import { Pill } from "./ui";
+
+export function ListingCard({ l }: { l: Listing }) {
+  return (
+    <Link
+      href={`/market/${l.slug}`}
+      className="group flex flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-line-strong hover:bg-raised"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <code className="font-mono text-[13px] text-fg group-hover:text-toll">{l.slug}</code>
+        <Pill>{l.category}</Pill>
+      </div>
+      <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{l.summary}</p>
+      <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs">
+        <span className="text-dim">
+          by <span className="text-muted">{l.seller}</span>
+          {l.upstream && <> · via {l.upstream}</>}
+        </span>
+        <span className="font-mono text-toll">{formatUsd(l.priceMicros)}/call</span>
+      </div>
+    </Link>
+  );
+}

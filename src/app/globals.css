@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-bg: #0b0b0c;
+  --color-surface: #121214;
+  --color-raised: #19191c;
+  --color-line: #26262b;
+  --color-line-strong: #3a3a41;
+  --color-fg: #ededee;
+  --color-muted: #a1a1aa;
+  --color-dim: #6b6b74;
+  --color-toll: #ffb020;
+  --color-toll-soft: #ffb02022;
+  --color-ink: #161000;
+  --color-ok: #34d399;
+  --color-bad: #f87171;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--color-toll);
+  color: var(--color-ink);
+}
+
+/* Toll-barrier stripes: the brand's signature accent. */
+.stripes {
+  background: repeating-linear-gradient(-45deg, var(--color-toll) 0 12px, var(--color-bg) 12px 24px);
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(var(--color-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+.prose-doc h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-top: 3rem;
+  margin-bottom: 0.75rem;
+  scroll-margin-top: 6rem;
+}
+.prose-doc h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+.prose-doc p,
+.prose-doc li {
+  color: var(--color-muted);
+  line-height: 1.7;
+}
+.prose-doc p {
+  margin-bottom: 0.9rem;
+}
+.prose-doc ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+  margin-bottom: 1rem;
+}
+.prose-doc code:not(pre code) {
+  font-family: var(--font-geist-mono);
+  font-size: 0.85em;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  color: var(--color-fg);
+}
+.prose-doc a {
+  color: var(--color-toll);
+}
