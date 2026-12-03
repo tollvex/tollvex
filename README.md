@@ -9,7 +9,7 @@ npm.cmd install
 npm.cmd run dev          # http://localhost:3000
 ```
 
-No setup is needed. The database is a SQLite file created at `./data/tollvex.db` on first request. Optional settings are in `.env.example` (copy it to `.env.local`).
+No setup is needed. The database is a SQLite file created at `./data/tollvex.db` on first request. Optional settings are listed in `.env.example`. Put local values in `.secrets.local` (same format, gitignored). Do not use `.env*.local`: the Cloudflare adapter bundles every `.env*` file into the Worker.
 
 Add credit to an account (payments are not live yet):
 

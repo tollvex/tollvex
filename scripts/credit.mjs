@@ -1,5 +1,5 @@
 // Manual top-up while payments are not live.
-// Usage: node --env-file-if-exists=.env.local scripts/credit.mjs <email> <usd> [reason]
+// Usage: node --env-file-if-exists=.secrets.local scripts/credit.mjs <email> <usd> [reason]
 import { createClient } from "@libsql/client";
 import { randomUUID } from "node:crypto";
 
