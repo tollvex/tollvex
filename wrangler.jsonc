@@ -16,6 +16,10 @@
 			"service": "tollvex"
 		}
 	],
+	"routes": [
+		{ "pattern": "tollvex.com", "custom_domain": true },
+		{ "pattern": "www.tollvex.com", "custom_domain": true }
+	],
 	"vars": {
 		"NEXT_PUBLIC_BASE_URL": "https://tollvex.com"
 	},
