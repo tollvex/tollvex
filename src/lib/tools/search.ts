@@ -1,5 +1,5 @@
 import "server-only";
-import { getJson, getText, PRICE, q, stripTags, UpstreamError, xmlTag, type BuiltinTool } from "./shared";
+import { getJson, getText, q, stripTags, UpstreamError, xmlTag, type BuiltinTool } from "./shared";
 
 const limit = (max: number, def = 10) => ({ type: "integer" as const, default: def, minimum: 1, maximum: max });
 
@@ -17,7 +17,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Search English Wikipedia and get the top article's summary.",
     description: "Returns up to `limit` matching titles with snippets, plus the plain-text summary of the best match.",
-    priceMicros: PRICE.basic,
     upstream: "Wikipedia",
     inputSchema: {
       type: "object",
@@ -51,7 +50,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Most-read English Wikipedia articles for a given day.",
     description: "Daily top articles by pageviews from the Wikimedia REST API. Defaults to yesterday (UTC). Main page and special pages are filtered out.",
-    priceMicros: PRICE.basic,
     upstream: "Wikimedia",
     inputSchema: {
       type: "object",
@@ -81,7 +79,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Find Wikidata entities (people, places, companies) and their IDs.",
     description: "Entity search over Wikidata. Returns Q-ids, labels and descriptions, useful for disambiguation.",
-    priceMicros: PRICE.basic,
     upstream: "Wikidata",
     inputSchema: {
       type: "object",
@@ -103,7 +100,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Search Hacker News stories by relevance or date.",
     description: "Full-text search over Hacker News stories via the Algolia HN API.",
-    priceMicros: PRICE.basic,
     upstream: "HN Algolia",
     inputSchema: {
       type: "object",
@@ -137,7 +133,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Current top, new, best, Ask or Show HN stories.",
     description: "Live story lists from the official Hacker News Firebase API.",
-    priceMicros: PRICE.multi,
     upstream: "Hacker News API",
     inputSchema: {
       type: "object",
@@ -171,7 +166,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Find GitHub repositories, sorted by stars or recent activity.",
     description: "Uses GitHub's search API. Supports GitHub search qualifiers such as `language:rust stars:>500`.",
-    priceMicros: PRICE.multi,
     upstream: "GitHub",
     inputSchema: {
       type: "object",
@@ -207,7 +201,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Stars, forks, issues, license, topics and latest release of a repo.",
     description: "Pass `owner/name`. Combines the repository and latest-release endpoints of the GitHub API.",
-    priceMicros: PRICE.multi,
     upstream: "GitHub",
     // The unauthenticated core API allows 60 requests/hour per IP, which shared cloud IPs exhaust.
     requiresEnv: "GITHUB_TOKEN",
@@ -253,7 +246,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "ai",
     summary: "Search Hugging Face models by name, sorted by downloads or likes.",
     description: "Public Hugging Face Hub API. Returns model ids, pipeline task, downloads, likes and last update.",
-    priceMicros: PRICE.basic,
     upstream: "Hugging Face",
     inputSchema: {
       type: "object",
@@ -286,7 +278,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Search 250M+ scholarly works with citations, venues and open-access links.",
     description: "OpenAlex works search. Returns title, year, authors, venue, citation count, DOI and an open-access URL when one exists.",
-    priceMicros: PRICE.basic,
     upstream: "OpenAlex",
     requiresEnv: "OPENALEX_API_KEY",
     inputSchema: {
@@ -322,7 +313,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Search arXiv preprints: titles, authors, abstracts, PDF links.",
     description: "Queries the arXiv API (all fields). Newest submissions first by default.",
-    priceMicros: PRICE.basic,
     upstream: "arXiv",
     inputSchema: {
       type: "object",
@@ -358,7 +348,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Look up published works and DOIs by bibliographic query.",
     description: "Crossref REST API. Good for resolving a citation string to a DOI.",
-    priceMicros: PRICE.basic,
     upstream: "Crossref",
     inputSchema: {
       type: "object",
@@ -389,7 +378,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Search biomedical literature in PubMed.",
     description: "NCBI E-utilities: esearch + esummary. Returns PMIDs, titles, journals, dates and authors.",
-    priceMicros: PRICE.multi,
     upstream: "NCBI PubMed",
     requiresEnv: "NCBI_API_KEY",
     inputSchema: {
@@ -428,7 +416,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "search",
     summary: "Find books by title, author or subject with editions and ISBNs.",
     description: "Open Library search API from the Internet Archive.",
-    priceMicros: PRICE.basic,
     upstream: "Open Library",
     inputSchema: {
       type: "object",
@@ -457,7 +444,6 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Find Stack Overflow questions with scores and accepted-answer status.",
     description: "Stack Exchange API advanced search on stackoverflow.com.",
-    priceMicros: PRICE.basic,
     upstream: "Stack Exchange",
     requiresEnv: "STACKEXCHANGE_KEY",
     inputSchema: {

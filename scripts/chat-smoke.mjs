@@ -11,14 +11,15 @@ const check = (n, c, x = "") => (console.log(`${c ? "PASS" : "FAIL"}  ${n}${x ? 
 
 await fetch(BASE + "/api/v1/tools"); // make sure schema exists
 const uid = randomUUID();
-await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, `chat-${uid}@test.local`, "x", 100_000, Date.now()] });
+await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, `chat-${uid}@test.local`, "x", 0, Date.now()] });
 const key = `tvx_${randomBytes(24).toString("base64url")}`;
 await db.execute({ sql: "INSERT INTO api_keys (id,user_id,name,prefix,key_hash,created_at) VALUES (?,?,?,?,?,?)", args: [randomUUID(), uid, "t", key.slice(0, 12), sha(key), Date.now()] });
 const H = { authorization: `Bearer ${key}`, "content-type": "application/json" };
-const bal = async () => Number((await db.execute({ sql: "SELECT balance_micros FROM users WHERE id=?", args: [uid] })).rows[0].balance_micros);
+// "bal" goes down as AI cost is counted, so the checks below read like before.
+const bal = async () => -Number((await db.execute({ sql: "SELECT COALESCE(SUM(cost_micros),0) AS s FROM usage WHERE user_id=? AND status='ok'", args: [uid] })).rows[0].s);
 
 const models = await (await fetch(BASE + "/api/v1/models")).json();
-check("models list has Claude", models.data.some((m) => m.id === MODEL), models.data.map((m) => m.id).join(", "));
+check("models list has the model", models.data.some((m) => m.id === MODEL), models.data.map((m) => m.id).join(", "));
 
 const msgs = [
   { role: "system", content: "Answer in at most five words." },
@@ -29,7 +30,7 @@ let r = await fetch(BASE + "/api/v1/chat/completions", { method: "POST", headers
 let j = await r.json();
 let spent = before - (await bal());
 check("non-stream 200", r.status === 200, JSON.stringify(j.error ?? j.choices?.[0]?.message?.content));
-check("non-stream usage billed", spent > 0 && spent === j.tollvex?.cost_usd_micros, `usage=${JSON.stringify(j.usage)} charged=${spent} micros`);
+check("non-stream usage billed", spent > 0 && spent === j.tollvex?.ai_cost_usd_micros, `usage=${JSON.stringify(j.usage)} charged=${spent} micros`);
 
 before = await bal();
 r = await fetch(BASE + "/api/v1/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: MODEL, messages: msgs, max_tokens: 200, stream: true }) });

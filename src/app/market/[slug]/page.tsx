@@ -60,8 +60,8 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
           <Card className="p-6">
             <p className="text-sm text-muted">Price</p>
-            <p className="mt-1 font-mono text-3xl text-toll">{formatUsd(l.priceMicros)}</p>
-            <p className="text-sm text-dim">per successful call</p>
+            <p className="mt-1 font-mono text-3xl text-toll">Free</p>
+            <p className="text-sm text-dim">{l.aiCostMicros ? `counts up to ${formatUsd(l.aiCostMicros)} against your daily AI limit` : "counts as one call against your daily limit"}</p>
             <dl className="mt-6 space-y-3 border-t border-line pt-4 text-sm">
               <div className="flex justify-between">
                 <dt className="text-dim">Seller</dt>
@@ -75,13 +75,14 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
               )}
               <div className="flex justify-between">
                 <dt className="text-dim">Failed calls</dt>
-                <dd>not charged</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-dim">1,000 calls</dt>
-                <dd className="font-mono">{formatUsd(l.priceMicros * 1000)}</dd>
+                <dd>do not count</dd>
               </div>
             </dl>
+            {l.attribution && (
+              <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
+                <span className="text-muted">Attribution.</span> {l.attribution} Returned with every result.
+              </p>
+            )}
           </Card>
         </aside>
       </div>

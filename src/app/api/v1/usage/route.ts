@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
-import { authenticate, CORS_HEADERS, errorResponse, getBalance } from "@/lib/gateway";
+import { authenticate, CORS_HEADERS, errorResponse } from "@/lib/gateway";
+import { quotaStatus } from "@/lib/quota";
 
 export async function GET(req: Request) {
   try {
@@ -12,13 +13,13 @@ export async function GET(req: Request) {
     });
     return Response.json(
       {
-        balance_usd_micros: await getBalance(user.id),
+        quota: await quotaStatus(user.id),
         recent_usage: r.rows.map((u) => ({
           request_id: u.id,
           resource: u.resource,
           kind: u.kind,
           units: u.units,
-          cost_usd_micros: u.cost_micros,
+          ai_cost_usd_micros: u.cost_micros,
           status: u.status,
           error: u.error,
           latency_ms: u.latency_ms,

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { Listing } from "@/lib/catalog";
-import { formatUsd } from "@/lib/money";
 import { Pill } from "./ui";
 
 export function ListingCard({ l }: { l: Listing }) {
@@ -22,7 +21,7 @@ export function ListingCard({ l }: { l: Listing }) {
           by <span className="text-muted">{l.seller}</span>
           {l.upstream && <> · via {l.upstream}</>}
         </span>
-        <span className="font-mono text-toll">{formatUsd(l.priceMicros)}/call</span>
+        <span className="font-mono text-toll">{l.aiCostMicros ? "free · AI" : "free"}</span>
       </div>
     </Link>
   );

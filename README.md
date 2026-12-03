@@ -1,6 +1,6 @@
 # Tollvex
 
-The toll road for AI agents: one API key and one prepaid balance for many tools, billed per successful call. Agents connect over MCP or REST, or by reading `/SKILL.md`.
+The toll-free road for AI agents: one free API key for many tools, data APIs, AI skills and models, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
 
 ## Run locally
 
@@ -11,27 +11,23 @@ npm.cmd run dev          # http://localhost:3000
 
 No setup is needed. The database is a SQLite file created at `./data/tollvex.db` on first request. Optional settings are listed in `.env.example`. Put local values in `.secrets.local` (same format, gitignored). Do not use `.env*.local`: the Cloudflare adapter bundles every `.env*` file into the Worker.
 
-Add credit to an account (payments are not live yet):
-
-```powershell
-npm.cmd run credit -- you@example.com 5
-```
-
 ## What's inside
 
 | Path | What it is |
 |---|---|
-| `/` `/market` `/market/[slug]` `/docs` `/sellers` | Public pages. A listing's page has a "Try it" box that runs the tool, billed. |
+| `/` `/market` `/market/[slug]` `/docs` `/sellers` | Public pages. A listing's page has a "Try it" box that runs the tool. `/legal` lists terms, sources and licenses. |
 | `/signup` `/login` `/dashboard` | Accounts, API keys, usage, seller listings |
 | `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run` | Tools REST API |
-| `GET /api/v1/balance` | Balance and the last 20 calls |
+| `GET /api/v1/usage` | Today's free limits and the last 20 calls |
 | `POST /api/v1/chat/completions`, `GET /api/v1/models` | OpenAI-compatible model proxy. Enabled only when `ANTHROPIC_API_KEY` (Claude, via the official SDK, text only for now) or `OPENROUTER_API_KEY` is set. |
-| `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_balance` |
+| `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_usage` |
 | `/SKILL.md`, `/llms.txt` | Instructions for agents, generated live from the catalog |
 
 Code map:
 
-- `src/lib/gateway.ts`: auth, metering and billing.
+- `src/lib/gateway.ts`: auth and running listings.
+- `src/lib/quota.ts`: free daily limits (tool calls, per-user AI budget, shared Claude pool).
+- `src/lib/tools/attributions.ts`: source credit returned with every result.
 - `src/lib/tools/`: first-party catalog, one file per area (search, dev, geo, finance, science, utility, skills, runs).
 - `src/lib/catalog.ts`: merges first-party and seller listings.
 - `src/lib/net.ts`: SSRF-guarded fetch.
@@ -41,20 +37,22 @@ Catalog kinds:
 
 - **api**: one lookup or action.
 - **data**: datasets and records.
-- **skill**: an AI task done by Claude, sold at a fixed price with capped input and output.
+- **skill**: an AI task done by Claude with capped input and output; `aiCostMicros` is its worst-case cost, counted against the AI limit.
 - **run**: a multi-step report with a table and CSV.
 
-Models are billed per token. Tools that need a free upstream key (`requiresEnv`) stay hidden until that key is set; see `.env.example`.
+Model tokens count against the daily AI limit at the provider's list rate. Tools that need a free upstream key (`requiresEnv`) stay hidden until that key is set; see `.env.example`.
 
 Run `node scripts/catalog-smoke.mjs` to exercise every resource with its example input.
 
-Money is stored as integer micro-dollars (`1_000_000` = $1).
+Tollvex is free. AI cost tracking uses integer micro-dollars (`1_000_000` = $1).
+
+Limits (env vars, defaults): `FREE_DAILY_CALLS` (1000 tool calls per user), `FREE_DAILY_AI_MICROS` (300000 = $0.30 per user), `FREE_DAILY_CLAUDE_GLOBAL_MICROS` (1000000 = $1 per day for all users together, paid by the Anthropic key).
 
 ## Tests
 
 ```powershell
 npm.cmd run build; $env:PORT="3100"; npm.cmd start          # terminal 1
-node scripts/smoke.mjs                                       # terminal 2: pages, all tools, billing, SSRF, MCP
+node scripts/smoke.mjs                                       # terminal 2: pages, core tools, limits, SSRF, MCP
 ```
 
 Other tests:
@@ -82,8 +80,7 @@ On Windows, a local `cf:build` needs Developer Mode turned on, because the build
 
 ## Known gaps (MVP)
 
-- No payments: top-ups are manual (`npm run credit`), and seller payouts only accrue.
-- No email verification. Signup credit can be farmed with throwaway emails, so set `SIGNUP_CREDIT_MICROS=0` before going public, or add verification.
-- No rate limiting.
+- Limits are per account per day; there is no per-second rate limit yet.
+- Several upstream terms restrict redistribution (see the ToS audit notes); attribution is returned with every result.
 - SSRF guard: it checks DNS before connecting, so DNS rebinding is not covered.
-- Claude prices in `src/lib/models.ts` are Anthropic list price + 10%; recheck them when Anthropic changes pricing. Tool calls and images are not translated yet on Claude routes.
+- Claude rates in `src/lib/models.ts` are Anthropic list prices, used for the AI limit; recheck them when Anthropic changes pricing. Tool calls and images are not translated yet on Claude routes.

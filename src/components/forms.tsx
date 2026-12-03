@@ -64,16 +64,13 @@ export function NewListingForm() {
       <Field label="Description (optional)">
         <Textarea name="description" rows={3} className="font-sans text-sm" />
       </Field>
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2">
         <Field label="Category">
           <select name="category" className="h-10 w-full rounded-md border border-line bg-bg px-3 text-sm outline-none focus:border-toll">
             {CATEGORIES_CLIENT.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
-        </Field>
-        <Field label="Price per call (USD)" hint="$0.0001 – $10">
-          <Input name="price" required placeholder="0.005" inputMode="decimal" />
         </Field>
         <Field label="Endpoint URL" hint="HTTPS, public">
           <Input name="endpoint" required placeholder="https://api.example.com/tollvex" />

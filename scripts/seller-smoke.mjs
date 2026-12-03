@@ -55,10 +55,11 @@ check("seller listing appears in catalog", cat.data.some((t) => t.slug === slug)
 let r = await run({ text: "toll paid" });
 check("seller call succeeds", r.status === 200 && r.json.output?.echo === "TOLL PAID", JSON.stringify(r.json.output));
 check("signature verified by seller", sigOk === true);
-check("buyer charged $0.005", (await val(buyer, "balance_micros")) === 995_000);
-check("seller earned 80% ($0.004)", (await val(seller, "earnings_micros")) === 4_000);
+const calls = async () => Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM usage WHERE user_id=? AND status='ok'", args: [buyer] })).rows[0].n);
+check("free call logged for the caller", (await calls()) === 1);
+check("no money moved", (await val(buyer, "balance_micros")) === 1_000_000 && (await val(seller, "earnings_micros")) === 0);
 r = await run({ text: "x", fail: true });
-check("seller 500 → 502, not charged", r.status === 502 && (await val(buyer, "balance_micros")) === 995_000, r.json.error?.message);
+check("seller 500 → 502, not counted", r.status === 502 && (await calls()) === 1, r.json.error?.message);
 
 server.close();
 console.log(fails ? `${fails} FAILED` : "ALL PASSED");

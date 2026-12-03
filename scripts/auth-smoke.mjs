@@ -31,7 +31,6 @@ const cookie = r.headers.get("set-cookie")?.match(/tvx_session=[^;]+/)?.[0] ?? "
 check("signup sets session, redirects to /verify", !!cookie && (r.headers.get("location") ?? "").startsWith("/verify"), `${r.status} ${r.headers.get("location")}`);
 
 const uid = String((await db.execute({ sql: "SELECT id FROM users WHERE email=?", args: [email] })).rows[0].id);
-check("new account starts at $0 (credit waits for verification)", (await balanceOf(uid)) === 0);
 const sent = await db.execute({ sql: "SELECT COUNT(*) n FROM email_codes WHERE user_id=?", args: [uid] });
 check("a verification code was issued", Number(sent.rows[0].n) === 1);
 
@@ -54,11 +53,12 @@ check("wrong code rejected with attempts left", (await r.text()).includes("Wrong
 
 r = await submit("/verify", { code }, cookie);
 check("right code verifies and redirects", r.status >= 300 && r.status < 400, `${r.status} ${r.headers.get("location")}`);
-const credited = await balanceOf(uid);
-check("signup credit granted once ($0.10)", credited === 100_000, String(credited));
+const verified = (await db.execute({ sql: "SELECT email_verified_at FROM users WHERE id=?", args: [uid] })).rows[0].email_verified_at;
+check("email marked verified", !!verified);
+check("no credit is granted (Tollvex is free)", (await balanceOf(uid)) === 0);
 
 r = await submit("/verify", { code }, cookie);
-check("re-verifying does not credit again", (await balanceOf(uid)) === 100_000);
+check("re-verifying changes nothing", (await balanceOf(uid)) === 0);
 
 r = await fetch(BASE + "/dashboard", { headers: { cookie }, redirect: "manual" });
 check("banner gone after verification", !(await r.text()).includes("Verify your email to unlock"));

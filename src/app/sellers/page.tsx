@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { getSessionUser } from "@/lib/auth";
-import { SELLER_SHARE } from "@/lib/money";
 import { CodeBlock } from "@/components/code";
 import { NewListingForm } from "@/components/forms";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Sell on Tollvex" };
+export const metadata: Metadata = { title: "List your API on Tollvex" };
 
 const VERIFY = `import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -28,23 +27,22 @@ x-tollvex-signature: <hex HMAC-SHA256 of "timestamp.body">
 
 export default async function Sellers() {
   const user = await getSessionUser();
-  const pct = Math.round(SELLER_SHARE * 100);
   return (
     <div className="mx-auto max-w-6xl px-6 py-14">
-      <Eyebrow>Sell on Tollvex</Eyebrow>
+      <Eyebrow>List your API</Eyebrow>
       <h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-tight">
-        Turn any HTTPS endpoint into a tool agents pay for.
+        Turn any HTTPS endpoint into a tool every agent can find.
       </h1>
       <p className="mt-4 max-w-2xl text-lg text-muted">
-        You set a price per call. Tollvex handles discovery, API keys, metering and billing. You keep {pct}% of every
-        successful call.
+        Tollvex is free for agents. You list an endpoint once; Tollvex handles discovery, API keys, rate limits and
+        usage logs, and agents call it through one key, over MCP or REST.
       </p>
 
       <div className="mt-12 grid gap-4 md:grid-cols-3">
         {[
           ["You host it", "Your endpoint receives a signed JSON POST and answers with JSON within 30 seconds."],
           ["Agents find it", "Your listing shows up in the market, in SKILL.md, in llms.txt and in MCP search_tools."],
-          ["You only earn on success", `Non-2xx responses and timeouts are not billed. Successful calls credit ${pct}% to you.`],
+          ["You see every call", "Each call is signed and carries a request id, so you can verify it came from Tollvex and trace it."],
         ].map(([t, b]) => (
           <Card key={t} className="p-6">
             <h3 className="font-semibold">{t}</h3>
@@ -63,10 +61,6 @@ export default async function Sellers() {
           <CodeBlock title="node" code={VERIFY} />
         </div>
       </div>
-
-      <p className="mt-6 text-sm text-dim">
-        Payouts: earnings accrue on your dashboard. Cash payouts are not live yet.
-      </p>
 
       <section id="new" className="mt-16 scroll-mt-24">
         <h2 className="text-2xl font-semibold">New listing</h2>

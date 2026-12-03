@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth";
-import { formatUsd } from "@/lib/money";
 import { Logo } from "@/components/logo";
 import "./globals.css";
 
@@ -12,7 +11,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Tollvex — the toll road for AI agents", template: "%s · Tollvex" },
   description:
-    "One API key for the tools, data and models your AI agent needs. Prepaid balance, pay per call, MCP and REST.",
+    "One free API key for the tools, data and models your AI agent needs. MCP and REST, no billing.",
 };
 
 async function Header() {
@@ -24,7 +23,7 @@ async function Header() {
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
-          <Link href="/sellers" className="hover:text-fg">Sell</Link>
+          <Link href="/sellers" className="hover:text-fg">List an API</Link>
           <Link href="/SKILL.md" className="font-mono text-xs hover:text-fg">SKILL.md</Link>
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
@@ -33,7 +32,6 @@ async function Header() {
               href="/dashboard"
               className="flex items-center gap-2 rounded-md border border-line-strong px-3 h-9 hover:border-muted"
             >
-              <span className="font-mono text-toll">{formatUsd(user.balance_micros)}</span>
               <span className="text-muted">Dashboard</span>
             </Link>
           ) : (
@@ -57,13 +55,14 @@ function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Logo />
-          <span>The toll road for AI agents.</span>
+          <span>The toll-free road for AI agents.</span>
         </div>
         <div className="flex gap-6">
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
-          <Link href="/sellers" className="hover:text-fg">Sell</Link>
+          <Link href="/sellers" className="hover:text-fg">List an API</Link>
           <Link href="/llms.txt" className="font-mono hover:text-fg">llms.txt</Link>
+          <Link href="/legal" className="hover:text-fg">Legal</Link>
         </div>
       </div>
     </footer>

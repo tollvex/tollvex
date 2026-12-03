@@ -1,5 +1,5 @@
 import "server-only";
-import { findCountry, getJson, imfSeries, PRICE, q, UpstreamError, type BuiltinTool } from "./shared";
+import { findCountry, getJson, imfSeries, q, UpstreamError, type BuiltinTool } from "./shared";
 
 const IMF_ALIASES: Record<string, string> = {
   gdp_growth: "NGDP_RPCH",
@@ -20,7 +20,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Latest reference exchange rates (ECB data).",
     description: "Reference rates published by the European Central Bank, updated on working days.",
-    priceMicros: 300,
     upstream: "Frankfurter",
     inputSchema: {
       type: "object",
@@ -42,7 +41,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Convert an amount between currencies at the latest ECB rate.",
     description: "Frankfurter API (ECB reference rates).",
-    priceMicros: 300,
     upstream: "Frankfurter",
     inputSchema: {
       type: "object",
@@ -65,7 +63,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Daily exchange rates between two dates.",
     description: "Frankfurter time series (ECB working days only).",
-    priceMicros: PRICE.basic,
     upstream: "Frankfurter",
     inputSchema: {
       type: "object",
@@ -93,7 +90,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Spot prices for crypto assets by ticker symbol (BTC, ETH, SOL…).",
     description: "Coinbase public spot price API.",
-    priceMicros: PRICE.basic,
     upstream: "Coinbase",
     inputSchema: {
       type: "object",
@@ -129,7 +125,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Last price, 24h open/high/low, change, VWAP and volume for a crypto pair.",
     description: "Kraken public ticker. Pass a symbol (BTC, ETH, SOL…) and quote currency.",
-    priceMicros: PRICE.basic,
     upstream: "Kraken",
     inputSchema: {
       type: "object",
@@ -167,7 +162,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Total value locked on each blockchain, ranked.",
     description: "DefiLlama chains endpoint.",
-    priceMicros: PRICE.basic,
     upstream: "DefiLlama",
     inputSchema: { type: "object", properties: { limit: { type: "integer", default: 20, minimum: 1, maximum: 100 } } },
     example: { limit: 10 },
@@ -186,7 +180,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Current total value locked of a DeFi protocol (e.g. aave, uniswap, lido).",
     description: "DefiLlama TVL endpoint. Pass the DefiLlama slug.",
-    priceMicros: PRICE.basic,
     upstream: "DefiLlama",
     inputSchema: { type: "object", properties: { protocol: { type: "string", description: "DefiLlama slug, e.g. aave" } }, required: ["protocol"] },
     example: { protocol: "lido" },
@@ -203,7 +196,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Active Polymarket markets with outcome prices and 24h volume.",
     description: "Polymarket Gamma API. Optional keyword filter over the top markets by 24h volume.",
-    priceMicros: PRICE.basic,
     upstream: "Polymarket",
     inputSchema: {
       type: "object",
@@ -238,7 +230,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "GDP, growth, inflation, unemployment, debt and population by country, history plus IMF forecasts.",
     description: `IMF World Economic Outlook via DataMapper. Use an alias (${Object.keys(IMF_ALIASES).join(", ")}) or any DataMapper indicator code. Years after the current one are IMF projections.`,
-    priceMicros: PRICE.basic,
     upstream: "IMF DataMapper",
     inputSchema: {
       type: "object",
@@ -270,7 +261,6 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     category: "finance",
     summary: "Average interest rates on US Treasury securities, latest month.",
     description: "US Treasury Fiscal Data API.",
-    priceMicros: PRICE.basic,
     upstream: "US Treasury Fiscal Data",
     inputSchema: { type: "object", properties: {} },
     example: {},

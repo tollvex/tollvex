@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CATEGORIES, listListings } from "@/lib/catalog";
 import { KIND_LABEL, KINDS } from "@/lib/categories";
-import { formatUsd } from "@/lib/money";
 import { availableModels } from "@/lib/models";
 import { ListingCard } from "@/components/listing-card";
 import { ButtonLink, Eyebrow } from "@/components/ui";
@@ -41,7 +40,7 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
       <Eyebrow>Market</Eyebrow>
       <h1 className="mt-3 text-4xl font-semibold tracking-tight">Everything your agent can call</h1>
       <p className="mt-3 text-muted">
-        {counts.all} resources on one key. Prices are per successful call; failed calls are not charged.
+        {counts.all} resources on one free key, within daily limits. Failed calls do not count.
       </p>
 
       <div className="mt-8 flex flex-wrap gap-1 border-b border-line">
@@ -63,7 +62,7 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
         <div className="mt-10 rounded-xl border border-dashed border-line-strong p-10 text-center">
           <p className="text-lg font-medium">No services listed yet.</p>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            Services are work delivered by people or teams on demand, billed through Tollvex. Be the first to list one.
+            Services are work delivered by people or teams on demand, listed on Tollvex. Be the first to list one.
           </p>
           <ButtonLink href="/sellers" className="mt-6">
             Become a seller
@@ -123,8 +122,7 @@ function ModelsTable({ models }: { models: ReturnType<typeof availableModels> })
           <tr>
             <th className="px-5 py-3 font-normal">Model</th>
             <th className="px-5 py-3 font-normal">Context</th>
-            <th className="px-5 py-3 text-right font-normal">Input / 1M tokens</th>
-            <th className="px-5 py-3 text-right font-normal">Output / 1M tokens</th>
+            <th className="px-5 py-3 text-right font-normal">Price</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -135,14 +133,13 @@ function ModelsTable({ models }: { models: ReturnType<typeof availableModels> })
                 <p className="mt-1 text-xs text-muted">{m.summary}</p>
               </td>
               <td className="px-5 py-4 font-mono text-xs text-muted">{(m.contextWindow / 1000).toLocaleString("en-US")}K</td>
-              <td className="px-5 py-4 text-right font-mono text-toll">{formatUsd(m.inputMicrosPer1M)}</td>
-              <td className="px-5 py-4 text-right font-mono text-toll">{formatUsd(m.outputMicrosPer1M)}</td>
+              <td className="px-5 py-4 text-right font-mono text-toll">free</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="border-t border-line px-5 py-3 text-xs text-dim">
-        OpenAI-compatible: <code className="font-mono">POST /api/v1/chat/completions</code>. Billed per token. See{" "}
+        OpenAI-compatible: <code className="font-mono">POST /api/v1/chat/completions</code>. Free; tokens count against your daily AI limit at the provider's list rate. See{" "}
         <Link href="/docs#models" className="text-toll">
           docs
         </Link>

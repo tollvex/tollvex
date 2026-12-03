@@ -14,7 +14,6 @@ import {
 import { CATEGORIES, isBuiltinSlug, SLUG_RE } from "@/lib/catalog";
 import { db, newId, now } from "@/lib/db";
 import { baseUrl } from "@/lib/base-url";
-import { usdToMicros } from "@/lib/money";
 import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verification";
 import { assertPublicUrl } from "@/lib/net";
 import { isInputSchema } from "@/lib/schema";
@@ -35,7 +34,6 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const c = await db();
   const exists = await c.execute({ sql: "SELECT 1 FROM users WHERE email = ?", args: [email] });
   if (exists.rows.length) return { error: "An account with this email already exists." };
-  // Signup credit is granted only after the email is verified (see verifyCode).
   const id = await createUser(email, password, 0);
   await createSession(id);
   const sent = await sendVerificationCode({ id, email }, await baseUrl());
@@ -125,11 +123,6 @@ export async function createListing(_: FormState, form: FormData): Promise<FormS
   const category = f("category");
   if (!(CATEGORIES as readonly string[]).includes(category)) return { error: "Pick a category." };
 
-  const price = usdToMicros(f("price"));
-  if (price === null || price < 100 || price > 10_000_000) {
-    return { error: "Price per call must be between $0.0001 and $10." };
-  }
-
   try {
     await assertPublicUrl(f("endpoint"), { httpsOnly: true });
   } catch (e) {
@@ -159,7 +152,7 @@ export async function createListing(_: FormState, form: FormData): Promise<FormS
   await c.execute({
     sql: `INSERT INTO listings (id, slug, seller_id, name, category, summary, description, price_micros, endpoint_url, secret, input_schema, example_input, status, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?)`,
-    args: [newId(), slug, user.id, name, category, summary, f("description").slice(0, 2000), price, f("endpoint"), secret, JSON.stringify(schema), JSON.stringify(example), now()],
+    args: [newId(), slug, user.id, name, category, summary, f("description").slice(0, 2000), 0, f("endpoint"), secret, JSON.stringify(schema), JSON.stringify(example), now()],
   });
   revalidatePath("/dashboard");
   revalidatePath("/market");

@@ -1,7 +1,7 @@
 import { CORS_HEADERS } from "@/lib/gateway";
 import { availableModels, PROVIDERS } from "@/lib/models";
 
-/** OpenAI-compatible model list, plus Tollvex pricing fields. */
+/** OpenAI-compatible model list. Free; the upstream rates below count against the daily AI limit. */
 export function GET() {
   return Response.json(
     {
@@ -12,7 +12,8 @@ export function GET() {
         owned_by: PROVIDERS[m.provider].label,
         name: m.name,
         context_window: m.contextWindow,
-        pricing: {
+        free: true,
+        limit_rates: {
           input_usd_micros_per_1m_tokens: m.inputMicrosPer1M,
           output_usd_micros_per_1m_tokens: m.outputMicrosPer1M,
         },

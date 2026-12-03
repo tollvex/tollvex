@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "node scripts/next.mjs start",
     "lint": "eslint",
-    "credit": "node --env-file-if-exists=.secrets.local scripts/credit.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

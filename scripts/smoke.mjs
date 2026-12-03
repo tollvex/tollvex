@@ -11,15 +11,15 @@ const check = (name, cond, extra = "") => {
   if (!cond) fails++;
 };
 
-// Seed a user with $0.01 and a key (bypasses the signup form).
+// Seed a user and a key (bypasses the signup form).
 const email = `e2e-${Date.now()}@test.local`;
 const uid = randomUUID();
-await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, email, "x", 10_000, Date.now()] });
+await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, email, "x", 0, Date.now()] });
 const key = `tvx_${randomBytes(24).toString("base64url")}`;
 await db.execute({ sql: "INSERT INTO api_keys (id,user_id,name,prefix,key_hash,created_at) VALUES (?,?,?,?,?,?)", args: [randomUUID(), uid, "e2e", key.slice(0, 12), sha(key), Date.now()] });
 const H = { authorization: `Bearer ${key}`, "content-type": "application/json" };
 
-for (const p of ["/", "/market", "/market/weather.current", "/docs", "/sellers", "/login", "/signup", "/SKILL.md", "/llms.txt"]) {
+for (const p of ["/", "/market", "/market/weather.current", "/docs", "/sellers", "/legal", "/login", "/signup", "/SKILL.md", "/llms.txt"]) {
   const r = await fetch(BASE + p);
   check(`GET ${p}`, r.status === 200, String(r.status));
 }
@@ -34,16 +34,15 @@ const run = async (slug, input, headers = H) => {
   return { status: r.status, json: await r.json() };
 };
 
-const bal = async () => Number((await db.execute({ sql: "SELECT balance_micros FROM users WHERE id=?", args: [uid] })).rows[0].balance_micros);
+const okCalls = async () => Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM usage WHERE user_id=? AND status='ok'", args: [uid] })).rows[0].n);
 
 // Full per-tool coverage lives in catalog-smoke.mjs; this runs a cheap core set.
 const CORE = ["weather.current", "wikipedia.search", "fx.rates", "web.read"];
 for (const t of cat.data.filter((x) => CORE.includes(x.slug))) {
-  const before = await bal();
+  const before = await okCalls();
   const r = await run(t.slug, t.example_input);
-  const after = await bal();
   const preview = JSON.stringify(r.json.output ?? r.json.error).slice(0, 110);
-  check(`run ${t.slug}`, r.status === 200 && before - after === t.price_usd_micros, `${r.status} charged=${before - after} ${preview}`);
+  check(`run ${t.slug}`, r.status === 200 && (await okCalls()) === before + 1 && !!r.json.attribution && r.json.quota?.tool_calls?.used >= 1, `${r.status} ${preview}`);
 }
 
 let r = await run("weather.current", {}, H);
@@ -53,21 +52,27 @@ check("bad key → 401", r.status === 401);
 r = await run("nope.nothing", {});
 check("unknown slug → 404", r.status === 404);
 
-let before = await bal();
+let before = await okCalls();
 r = await run("web.read", { url: "http://127.0.0.1:3100/" });
-check("SSRF: web.read to 127.0.0.1 refused & not charged", r.status === 502 && (await bal()) === before, r.json.error?.message);
+check("SSRF: web.read to 127.0.0.1 refused & not counted", r.status === 502 && (await okCalls()) === before, r.json.error?.message);
 r = await run("web.read", { url: "http://169.254.169.254/latest/meta-data" });
 check("SSRF: metadata IP refused", r.status === 502, r.json.error?.message);
 r = await run("weather.current", { city: "zzzqqqxxnotaplace" });
-check("upstream failure not charged", r.status === 502 && (await bal()) === before, r.json.error?.message);
+check("upstream failure not counted", r.status === 502 && (await okCalls()) === before, r.json.error?.message);
 
-await db.execute({ sql: "UPDATE users SET balance_micros = 100 WHERE id=?", args: [uid] });
-r = await run("weather.current", { city: "Lisbon" });
-check("insufficient balance → 402", r.status === 402);
-await db.execute({ sql: "UPDATE users SET balance_micros = 10000 WHERE id=?", args: [uid] });
+const usageApi = await (await fetch(BASE + "/api/v1/usage", { headers: H })).json();
+check("usage API shows quota and calls", usageApi.recent_usage.length > 0 && usageApi.quota?.tool_calls?.used >= 4, JSON.stringify(usageApi.quota?.tool_calls));
 
-const balApi = await (await fetch(BASE + "/api/v1/balance", { headers: H })).json();
-check("balance API shows usage", balApi.recent_usage.length > 0 && balApi.balance_usd_micros === 10000, `${balApi.recent_usage.length} rows`);
+// Fill today's tool-call limit with fake rows, expect 429, then remove them.
+const limit = usageApi.quota.tool_calls.limit;
+const fill = Array.from({ length: limit }, () => ({
+  sql: "INSERT INTO usage (id,user_id,api_key_id,resource,kind,units,cost_micros,status,latency_ms,created_at) VALUES (?,?,NULL,'fake.fill','tool','1 call',0,'ok',0,?)",
+  args: [randomUUID(), uid, Date.now()],
+}));
+await db.batch(fill, "write");
+r = await run("fx.rates", { base: "EUR" });
+check("daily limit → 429", r.status === 429 && r.json.error?.code === "daily_limit_reached", r.json.error?.message);
+await db.execute({ sql: "DELETE FROM usage WHERE user_id=? AND resource='fake.fill'", args: [uid] });
 
 // MCP
 const rpc = async (body, headers = H) => {
@@ -84,8 +89,8 @@ m = await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "se
 check("mcp search_tools without key", m.json.result?.content?.[0]?.text.includes("crypto.price"));
 m = await rpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "run_tool", arguments: { slug: "fx.rates", input: { base: "EUR", symbols: ["USD"] } } } });
 check("mcp run_tool fx.rates", m.json.result && !m.json.result.isError, m.json.result?.content?.[0]?.text.slice(0, 120).replace(/\s+/g, " "));
-m = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_balance", arguments: {} } }, { "content-type": "application/json" });
-check("mcp get_balance without key → isError", m.json.result?.isError === true, m.json.result?.content?.[0]?.text);
+m = await rpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "get_usage", arguments: {} } }, { "content-type": "application/json" });
+check("mcp get_usage without key → isError", m.json.result?.isError === true, m.json.result?.content?.[0]?.text);
 m = await rpc({ jsonrpc: "2.0", id: 6, method: "nope" });
 check("mcp unknown method → -32601", m.json.error?.code === -32601);
 

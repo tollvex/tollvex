@@ -3,7 +3,6 @@ import { randomInt } from "node:crypto";
 import { sha256 } from "./auth";
 import { db, newId, now } from "./db";
 import { sendEmail, verificationEmail } from "./email";
-import { SIGNUP_CREDIT_MICROS } from "./money";
 
 const CODE_TTL_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -54,7 +53,7 @@ export async function sendVerificationCode(user: { id: string; email: string }, 
   }
 }
 
-export type VerifyResult = { ok: true; credited: number } | { ok: false; error: string };
+export type VerifyResult = { ok: true } | { ok: false; error: string };
 
 /** Checks the latest live code; on success marks the email verified and grants the one-time signup credit. */
 export async function verifyCode(userId: string, code: string): Promise<VerifyResult> {
@@ -74,29 +73,12 @@ export async function verifyCode(userId: string, code: string): Promise<VerifyRe
     return { ok: false, error: left > 0 ? `Wrong code. ${left} attempt${left === 1 ? "" : "s"} left.` : "Too many wrong attempts. Request a new code." };
   }
 
-  const ts = now();
-  const tx = await c.transaction("write");
-  try {
-    const upd = await tx.execute({
-      sql: "UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL",
-      args: [ts, userId],
-    });
-    await tx.execute({ sql: "UPDATE email_codes SET expires_at = 0 WHERE user_id = ?", args: [userId] });
-    let credited = 0;
-    if (upd.rowsAffected === 1 && SIGNUP_CREDIT_MICROS > 0) {
-      const already = await tx.execute({ sql: "SELECT 1 FROM ledger WHERE user_id = ? AND reason = 'signup_credit'", args: [userId] });
-      if (!already.rows.length) {
-        await tx.execute({ sql: "UPDATE users SET balance_micros = balance_micros + ? WHERE id = ?", args: [SIGNUP_CREDIT_MICROS, userId] });
-        await tx.execute({
-          sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, created_at) VALUES (?, ?, ?, 'signup_credit', ?)",
-          args: [newId(), userId, SIGNUP_CREDIT_MICROS, ts],
-        });
-        credited = SIGNUP_CREDIT_MICROS;
-      }
-    }
-    await tx.commit();
-    return { ok: true, credited };
-  } finally {
-    tx.close();
-  }
+  await c.batch(
+    [
+      { sql: "UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL", args: [now(), userId] },
+      { sql: "UPDATE email_codes SET expires_at = 0 WHERE user_id = ?", args: [userId] },
+    ],
+    "write",
+  );
+  return { ok: true };
 }

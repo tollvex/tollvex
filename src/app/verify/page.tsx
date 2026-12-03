@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { formatUsd, SIGNUP_CREDIT_MICROS } from "@/lib/money";
 import { Mark } from "@/components/logo";
 import { VerifyForm } from "@/components/verify-form";
 
@@ -23,13 +22,8 @@ export default async function Verify({ searchParams }: PageProps<"/verify">) {
       <h1 className="mt-6 text-2xl font-semibold">Check your email</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">
         We sent a 6-digit code to <span className="text-fg">{user.email}</span>. It expires in 15 minutes.
-        {SIGNUP_CREDIT_MICROS > 0 && (
-          <>
-            {" "}
-            Verifying adds <span className="font-mono text-toll">{formatUsd(SIGNUP_CREDIT_MICROS)}</span> of free credit and
-            unlocks API keys.
-          </>
-        )}
+{" "}
+        Verifying unlocks API keys.
       </p>
       {sp.mail_error && (
         <p className="mt-4 rounded-md border border-bad/40 p-3 text-sm text-bad">

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { PRICE, UpstreamError, type BuiltinTool } from "./shared";
+import { UpstreamError, type BuiltinTool } from "./shared";
 
 /** Unit factors to a base unit per dimension. Temperature is handled separately. */
 const UNITS: Record<string, Record<string, number>> = {
@@ -33,7 +33,6 @@ export const UTILITY_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "Current time anywhere, or convert a timestamp between IANA time zones.",
     description: "Computed locally with the IANA tz database. Omit `time` to get the current time.",
-    priceMicros: PRICE.local,
     upstream: "Computed",
     inputSchema: {
       type: "object",
@@ -64,7 +63,6 @@ export const UTILITY_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "Convert length, mass, volume, speed, area, data size, time and temperature.",
     description: `Computed locally. Units: ${Object.values(UNITS).map((u) => Object.keys(u).join(", ")).join("; ")}; temperature c, f, k.`,
-    priceMicros: PRICE.local,
     upstream: "Computed",
     inputSchema: {
       type: "object",
@@ -90,7 +88,6 @@ export const UTILITY_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "MD5, SHA-1, SHA-256 or SHA-512 digest of a string, hex or base64.",
     description: "Computed locally.",
-    priceMicros: PRICE.local,
     upstream: "Computed",
     inputSchema: {
       type: "object",
@@ -113,7 +110,6 @@ export const UTILITY_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "Word, sentence and character counts, reading time and top keywords of a text.",
     description: "Computed locally. Keywords skip common English stop words.",
-    priceMicros: PRICE.local,
     upstream: "Computed",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
     example: { text: "Tollvex lets agents pay per call. Agents find tools, call them, and pay only for successful calls." },

@@ -12,7 +12,9 @@ export type Listing = {
   category: string;
   summary: string;
   description: string;
-  priceMicros: number;
+  /** Set on AI skills: worst-case Claude cost per call, counted against the free AI limit. */
+  aiCostMicros?: number;
+  attribution?: string;
   seller: string;
   firstParty: boolean;
   upstream: string | null;
@@ -40,7 +42,8 @@ const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((t) => (
   category: t.category,
   summary: t.summary,
   description: t.description,
-  priceMicros: t.priceMicros,
+  aiCostMicros: t.aiCostMicros,
+  attribution: t.attribution,
   seller: "Tollvex",
   firstParty: true,
   upstream: t.upstream,
@@ -60,7 +63,6 @@ function fromRow(r: Row): SellerListing {
     category: String(r.category),
     summary: String(r.summary),
     description: String(r.description ?? ""),
-    priceMicros: Number(r.price_micros),
     seller: String(r.seller_email ?? "").replace(/@.*/, ""),
     firstParty: false,
     upstream: null,
@@ -77,8 +79,8 @@ function fromRow(r: Row): SellerListing {
 const SELECT = `SELECT l.*, u.email AS seller_email FROM listings l JOIN users u ON u.id = l.seller_id`;
 
 export function toPublic(l: Listing | SellerListing): Listing {
-  const { slug, name, kind, category, summary, description, priceMicros, seller, firstParty, upstream, inputSchema, example, status } = l;
-  return { slug, name, kind, category, summary, description, priceMicros, seller, firstParty, upstream, inputSchema, example, status };
+  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status } = l;
+  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status };
 }
 
 export async function listListings(filter: { category?: string; kind?: string; q?: string } = {}): Promise<Listing[]> {

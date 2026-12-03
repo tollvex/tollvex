@@ -4,8 +4,8 @@ import { BUILTIN_TOOLS } from "./tools";
 import { getListing, type Listing, type SellerListing } from "./catalog";
 import { db, newId, now } from "./db";
 import { SESSION_COOKIE, userFromApiKey, userFromSessionToken, type User } from "./auth";
-import { SELLER_SHARE } from "./money";
 import { safeFetch } from "./net";
+import { assertAiBudget, assertToolCall, QuotaError, quotaStatus, type QuotaStatus } from "./quota";
 import { validateInput } from "./schema";
 
 export class ApiError extends Error {
@@ -19,18 +19,17 @@ export type Caller = { user: User; apiKeyId: string | null };
 export const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "authorization, content-type, x-api-key, mcp-protocol-version, mcp-session-id, payment-signature",
-  "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE",
+  "access-control-allow-headers": "authorization, content-type, x-api-key, mcp-protocol-version, mcp-session-id",
 };
-
-/** True when the request carries any Tollvex credential (API key or web session marker). */
-export const hasCredentials = (req: Request) =>
-  !!(req.headers.get("authorization") || req.headers.get("x-api-key") || req.headers.get("x-tollvex-client") === "web");
 
 export function errorResponse(e: unknown): Response {
   const err =
-    e instanceof ApiError ? e : new ApiError(500, "internal_error", e instanceof Error ? e.message : "internal error");
-  if (!(e instanceof ApiError)) console.error(e);
+    e instanceof ApiError
+      ? e
+      : e instanceof QuotaError
+        ? new ApiError(429, "daily_limit_reached", e.message)
+        : new ApiError(500, "internal_error", e instanceof Error ? e.message : "internal error");
+  if (!(e instanceof ApiError) && !(e instanceof QuotaError)) console.error(e);
   return Response.json({ error: { code: err.code, message: err.message } }, { status: err.status, headers: CORS_HEADERS });
 }
 
@@ -63,18 +62,13 @@ export async function authenticate(req: Request): Promise<Caller> {
   throw new ApiError(401, "missing_api_key", "Send your key as `Authorization: Bearer tvx_...`");
 }
 
-export async function getBalance(userId: string): Promise<number> {
-  const c = await db();
-  const r = await c.execute({ sql: "SELECT balance_micros FROM users WHERE id = ?", args: [userId] });
-  return Number(r.rows[0]?.balance_micros ?? 0);
-}
-
 type UsageRecord = {
   userId: string;
   apiKeyId: string | null;
   resource: string;
   kind: "tool" | "model";
   units: string;
+  /** Upstream AI cost in micro-USD (0 for plain tools); counts against the free AI limit. */
   costMicros: number;
   status: "ok" | "error";
   error?: string;
@@ -92,51 +86,11 @@ export async function recordFailure(u: Omit<UsageRecord, "costMicros" | "status"
   await c.execute(usageStmt(newId(), { ...u, costMicros: 0, status: "error" }));
 }
 
-/**
- * Debits the caller and records usage in one transaction.
- * `allowNegative` is for token-billed calls that are already served.
- * Returns false when the balance was too low (strict mode only).
- */
-export async function charge(
-  u: Omit<UsageRecord, "status">,
-  opts: { allowNegative?: boolean; sellerId?: string; usageId?: string } = {},
-): Promise<{ ok: boolean; usageId: string }> {
+/** Records a successful call. Tollvex is free: nothing is debited, usage only counts toward daily limits. */
+export async function recordUsage(u: Omit<UsageRecord, "status">, usageId = newId()): Promise<string> {
   const c = await db();
-  const usageId = opts.usageId ?? newId();
-  const tx = await c.transaction("write");
-  try {
-    const r = await tx.execute({
-      sql: opts.allowNegative
-        ? "UPDATE users SET balance_micros = balance_micros - ? WHERE id = ?"
-        : "UPDATE users SET balance_micros = balance_micros - ? WHERE id = ? AND balance_micros >= ?",
-      args: opts.allowNegative ? [u.costMicros, u.userId] : [u.costMicros, u.userId, u.costMicros],
-    });
-    if (r.rowsAffected === 0) {
-      await tx.rollback();
-      return { ok: false, usageId };
-    }
-    const ts = now();
-    await tx.execute({
-      sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'usage', ?, ?)",
-      args: [newId(), u.userId, -u.costMicros, usageId, ts],
-    });
-    await tx.execute(usageStmt(usageId, { ...u, status: "ok" }));
-    if (opts.sellerId) {
-      const share = Math.floor(u.costMicros * SELLER_SHARE);
-      await tx.execute({
-        sql: "UPDATE users SET earnings_micros = earnings_micros + ? WHERE id = ?",
-        args: [share, opts.sellerId],
-      });
-      await tx.execute({
-        sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'seller_earning', ?, ?)",
-        args: [newId(), opts.sellerId, share, usageId, ts],
-      });
-    }
-    await tx.commit();
-    return { ok: true, usageId };
-  } finally {
-    tx.close();
-  }
+  await c.execute(usageStmt(usageId, { ...u, status: "ok" }));
+  return usageId;
 }
 
 export function signPayload(secret: string, timestamp: string, body: string): string {
@@ -171,12 +125,12 @@ export type RunResult = {
   request_id: string;
   resource: string;
   output: unknown;
-  cost_usd_micros: number;
-  balance_usd_micros: number;
+  /** Where the data comes from and under which license; keep it when you show or reuse the output. */
+  attribution?: string;
   latency_ms: number;
+  quota: QuotaStatus;
 };
 
-/** Run a listing for a caller. Failed calls are recorded but never charged. */
 /** Looks up a live listing and validates input against its schema. */
 export async function prepareRun(slug: string, rawInput: unknown): Promise<{ listing: Listing | SellerListing; input: Record<string, unknown> }> {
   const listing = await getListing(slug);
@@ -188,19 +142,20 @@ export async function prepareRun(slug: string, rawInput: unknown): Promise<{ lis
   }
 }
 
-/** Runs a listing without any billing. Throws the upstream error as-is. */
+/** Runs a listing. Throws the upstream error as-is. */
 export async function executeListing(listing: Listing | SellerListing, input: Record<string, unknown>, requestId: string): Promise<unknown> {
   if (listing.firstParty) return BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!.run(input);
   return callSeller(listing as SellerListing, input, requestId);
 }
 
+/** Run a listing for a caller, within the free daily limits. Failed calls do not count. */
 export async function runListing(caller: Caller, slug: string, rawInput: unknown): Promise<RunResult> {
   const { listing, input } = await prepareRun(slug, rawInput);
 
-  const price = listing.priceMicros;
-  if ((await getBalance(caller.user.id)) < price) {
-    throw new ApiError(402, "insufficient_balance", "Balance too low for this call. Top up in the dashboard.");
-  }
+  // AI-backed tools (Claude skills) count their upstream cost against the AI limit; all others count as one call.
+  const aiCost = listing.aiCostMicros ?? 0;
+  if (aiCost > 0) await assertAiBudget(caller.user.id, true, aiCost);
+  else await assertToolCall(caller.user.id);
 
   const requestId = newId();
   const started = Date.now();
@@ -211,72 +166,17 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     await recordFailure({ ...base, error: message.slice(0, 500), latencyMs: Date.now() - started });
-    throw new ApiError(502, "upstream_error", `${slug} failed: ${message} (not charged)`);
+    throw new ApiError(502, "upstream_error", `${slug} failed: ${message}`);
   }
 
   const latencyMs = Date.now() - started;
-  const charged = await charge(
-    { ...base, costMicros: price, latencyMs },
-    { usageId: requestId, sellerId: listing.firstParty ? undefined : (listing as SellerListing).sellerId },
-  );
-  if (!charged.ok) throw new ApiError(402, "insufficient_balance", "Balance changed during the call; not charged, result withheld.");
-
+  await recordUsage({ ...base, costMicros: aiCost, latencyMs }, requestId);
   return {
-    request_id: charged.usageId,
+    request_id: requestId,
     resource: slug,
     output,
-    cost_usd_micros: price,
-    balance_usd_micros: await getBalance(caller.user.id),
+    ...(listing.attribution ? { attribution: listing.attribution } : {}),
     latency_ms: latencyMs,
+    quota: await quotaStatus(caller.user.id),
   };
-}
-
-/**
- * Records a settled x402 payment exactly once (unique per network + tx).
- * Top-ups credit the user's balance; paid calls to seller listings credit the seller's share.
- */
-export async function recordX402Payment(p: {
-  kind: "call" | "topup";
-  userId: string | null;
-  resource: string;
-  network: string;
-  payer: string;
-  amountMicros: number;
-  tx: string;
-  sellerId?: string;
-}): Promise<{ id: string; duplicate: boolean }> {
-  const c = await db();
-  const id = newId();
-  const ts = now();
-  const tx = await c.transaction("write");
-  try {
-    const dup = await tx.execute({ sql: "SELECT id FROM payments WHERE network = ? AND tx = ?", args: [p.network, p.tx] });
-    if (dup.rows.length) {
-      await tx.rollback();
-      return { id: String(dup.rows[0].id), duplicate: true };
-    }
-    await tx.execute({
-      sql: "INSERT INTO payments (id, kind, user_id, resource, network, payer, amount_micros, tx, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      args: [id, p.kind, p.userId, p.resource, p.network, p.payer, p.amountMicros, p.tx, ts],
-    });
-    if (p.kind === "topup" && p.userId) {
-      await tx.execute({ sql: "UPDATE users SET balance_micros = balance_micros + ? WHERE id = ?", args: [p.amountMicros, p.userId] });
-      await tx.execute({
-        sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'x402_topup', ?, ?)",
-        args: [newId(), p.userId, p.amountMicros, `${p.network}:${p.tx}`, ts],
-      });
-    }
-    if (p.sellerId) {
-      const share = Math.floor(p.amountMicros * SELLER_SHARE);
-      await tx.execute({ sql: "UPDATE users SET earnings_micros = earnings_micros + ? WHERE id = ?", args: [share, p.sellerId] });
-      await tx.execute({
-        sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'seller_earning', ?, ?)",
-        args: [newId(), p.sellerId, share, id, ts],
-      });
-    }
-    await tx.commit();
-    return { id, duplicate: false };
-  } finally {
-    tx.close();
-  }
 }

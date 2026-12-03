@@ -23,7 +23,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     category: "ai",
     summary: "Reads a URL and returns a faithful summary as bullets, a paragraph or a TL;DR.",
     description: "Fetches the page (first 16k characters of readable text) and summarizes it with Claude. Includes the page title and URL.",
-    priceMicros: 50_000,
+    aiCostMicros: 50_000,
     upstream: `Claude (${SKILL_MODEL})`,
     inputSchema: {
       type: "object",
@@ -54,7 +54,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     category: "ai",
     summary: "Natural, context-aware translation into any language, with optional tone.",
     description: "Claude translation for up to 8,000 characters. Keeps formatting, names and code untouched.",
-    priceMicros: 40_000,
+    aiCostMicros: 40_000,
     upstream: `Claude (${SKILL_MODEL})`,
     inputSchema: {
       type: "object",
@@ -85,7 +85,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     summary: "Pull named fields out of text or a web page into guaranteed-valid JSON.",
     description:
       'Give `fields` as names or {name, type, description}; type is string, number, boolean or string_list. Uses structured outputs, so the JSON always matches. Missing values come back as null. Source: `text` or `url` (first 16k characters).',
-    priceMicros: 50_000,
+    aiCostMicros: 50_000,
     upstream: `Claude (${SKILL_MODEL})`,
     inputSchema: {
       type: "object",
@@ -133,7 +133,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     category: "ai",
     summary: "Assign text to one of your labels, with a confidence and a one-line reason.",
     description: "Zero-shot classification with structured output. Up to 8,000 characters and 50 labels.",
-    priceMicros: 20_000,
+    aiCostMicros: 20_000,
     upstream: `Claude (${SKILL_MODEL})`,
     inputSchema: {
       type: "object",
@@ -167,7 +167,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     category: "ai",
     summary: "A sourced briefing on any topic from Wikipedia, Hacker News and scholarly papers.",
     description: "Gathers sources in parallel, then Claude writes a short brief that cites them by number. Returns the brief and the source list.",
-    priceMicros: 60_000,
+    aiCostMicros: 60_000,
     upstream: `Wikipedia, Hacker News, OpenAlex + Claude (${SKILL_MODEL})`,
     inputSchema: { type: "object", properties: { topic: { type: "string" } }, required: ["topic"] },
     example: { topic: "Model Context Protocol" },

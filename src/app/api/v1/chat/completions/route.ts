@@ -7,11 +7,12 @@ import {
   toAnthropicParams,
   type ChatUsage,
 } from "@/lib/anthropic-chat";
-import { ApiError, authenticate, charge, CORS_HEADERS, errorResponse, getBalance, recordFailure } from "@/lib/gateway";
+import { ApiError, authenticate, CORS_HEADERS, errorResponse, recordFailure, recordUsage } from "@/lib/gateway";
+import { aiBudget, resetsAt } from "@/lib/quota";
 import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
 import { workersAiChat, WorkersAiError } from "@/lib/workers-ai";
 
-/** Minimum balance to start a model call; actual cost is billed from reported usage. */
+/** Minimum free AI budget left to start a model call; actual cost is counted from reported usage. */
 const MIN_BALANCE_MICROS = 1_000;
 const DEFAULT_MAX_TOKENS = 16_000;
 
@@ -28,9 +29,10 @@ export async function POST(req: Request) {
     }
     const model = findModel(String(body.model ?? ""));
     if (!model) throw new ApiError(404, "model_not_found", `Unknown model "${body.model}". See GET /api/v1/models`);
-    const balance = await getBalance(caller.user.id);
+    // Free: the "balance" is what is left of today's AI limit (Claude also shares a global daily pool).
+    const balance = await aiBudget(caller.user.id, model.provider === "anthropic");
     if (balance < MIN_BALANCE_MICROS) {
-      throw new ApiError(402, "insufficient_balance", "Balance too low. Top up in the dashboard.");
+      throw new ApiError(429, "daily_limit_reached", `Free AI limit for today is used up. Resets at ${resetsAt()}.`);
     }
 
     const base: Base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: model.id, kind: "model" };
@@ -53,10 +55,10 @@ async function viaAnthropic(
   started: number,
   bill: (u: ChatUsage | undefined) => Promise<number>,
 ) {
-  // Cap output so a single call cannot spend far beyond the balance.
+  // Cap output so a single call cannot go far beyond the remaining free limit.
   const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? DEFAULT_MAX_TOKENS);
   const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
-  if (affordable < 16) throw new ApiError(402, "insufficient_balance", "Balance too low for this prompt. Top up in the dashboard.");
+  if (affordable < 16) throw new ApiError(429, "daily_limit_reached", `Prompt too large for what is left of today's free AI limit. Resets at ${resetsAt()}.`);
   const maxTokens = Math.max(1, Math.min(requested || DEFAULT_MAX_TOKENS, affordable, model.maxOutput));
 
   let params;
@@ -76,12 +78,12 @@ async function viaAnthropic(
   try {
     const { usage, body: out } = await completeChat(model.id, params);
     const cost = await bill(usage);
-    return Response.json({ ...out, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
+    return Response.json({ ...out, tollvex: { ai_cost_usd_micros: cost } }, { headers: CORS_HEADERS });
   } catch (e) {
     if (e instanceof Anthropic.APIError) {
       await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${e.status}`, latencyMs: Date.now() - started });
       const status = e.status === 400 ? 400 : e.status === 429 ? 429 : 502;
-      throw new ApiError(status, "upstream_error", `Model provider error ${e.status} (not charged)`);
+      throw new ApiError(status, "upstream_error", `Model provider error ${e.status}`);
     }
     throw e;
   }
@@ -100,7 +102,7 @@ async function viaWorkersAi(
   const MIN_REASONING_BUDGET = 1_024;
   const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? 4_096);
   const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
-  if (affordable < 16) throw new ApiError(402, "insufficient_balance", "Balance too low for this prompt. Top up in the dashboard.");
+  if (affordable < 16) throw new ApiError(429, "daily_limit_reached", `Prompt too large for what is left of today's free AI limit. Resets at ${resetsAt()}.`);
   const maxTokens = Math.max(1, Math.min(Math.max(requested || 4_096, MIN_REASONING_BUDGET), affordable, model.maxOutput));
 
   let r;
@@ -109,7 +111,7 @@ async function viaWorkersAi(
   } catch (e) {
     if (e instanceof WorkersAiError) {
       await recordFailure({ ...base, units: "0 tokens", error: e.message.slice(0, 300), latencyMs: Date.now() - started });
-      throw new ApiError(502, "upstream_error", `${e.message} (not charged)`);
+      throw new ApiError(502, "upstream_error", `${e.message}`);
     }
     throw e;
   }
@@ -133,7 +135,7 @@ async function viaWorkersAi(
       model: model.id,
       choices: [{ index: 0, message: { role: "assistant", content: r.text }, finish_reason: r.finish }],
       usage,
-      tollvex: { cost_usd_micros: cost, usage_estimated: r.usage.estimated },
+      tollvex: { ai_cost_usd_micros: cost, usage_estimated: r.usage.estimated },
     },
     { headers: CORS_HEADERS },
   );
@@ -161,13 +163,13 @@ async function viaOpenAICompatible(
   if (!upstream.ok) {
     const text = await upstream.text();
     await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${upstream.status}`, latencyMs: Date.now() - started });
-    throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error (not charged): ${text.slice(0, 300)}`);
+    throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error: ${text.slice(0, 300)}`);
   }
 
   if (!stream) {
     const json = (await upstream.json()) as Record<string, unknown> & { usage?: ChatUsage };
     const cost = await bill(json.usage);
-    return Response.json({ ...json, model: model.id, tollvex: { cost_usd_micros: cost } }, { headers: CORS_HEADERS });
+    return Response.json({ ...json, model: model.id, tollvex: { ai_cost_usd_micros: cost } }, { headers: CORS_HEADERS });
   }
 
   return new Response(upstream.body!.pipeThrough(usageTap(bill)), {
@@ -179,8 +181,7 @@ async function billTokens(model: ModelDef, base: Base, usage: ChatUsage | undefi
   const pt = usage?.prompt_tokens ?? 0;
   const ct = usage?.completion_tokens ?? 0;
   const cost = tokenCost(model, pt, ct);
-  // Already served: debit even if it takes the balance slightly negative.
-  await charge({ ...base, units: `${pt} in + ${ct} out tokens`, costMicros: cost, latencyMs }, { allowNegative: true });
+  await recordUsage({ ...base, units: `${pt} in + ${ct} out tokens`, costMicros: cost, latencyMs });
   return cost;
 }
 

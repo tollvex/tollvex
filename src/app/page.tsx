@@ -2,7 +2,8 @@ import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
 import { listListings } from "@/lib/catalog";
 import { KIND_LABEL, KINDS, type Kind } from "@/lib/categories";
-import { formatUsd, SIGNUP_CREDIT_MICROS, SELLER_SHARE } from "@/lib/money";
+import { formatUsd } from "@/lib/money";
+import { LIMITS } from "@/lib/quota";
 import { availableModels } from "@/lib/models";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
@@ -22,7 +23,7 @@ const STEPS = [
   {
     n: "01",
     title: "Get one key",
-    body: `Sign up and verify your email. New accounts get ${formatUsd(SIGNUP_CREDIT_MICROS)} of credit to try things.`,
+    body: "Sign up and verify your email. No card, no wallet, no trial clock.",
   },
   {
     n: "02",
@@ -31,8 +32,8 @@ const STEPS = [
   },
   {
     n: "03",
-    title: "Pay per successful call",
-    body: "Each call debits the listed price from your prepaid balance. Failed calls are free. Every call shows up in Usage.",
+    title: "Call anything, free",
+    body: `Every tool is free within daily limits (${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls per day, plus a daily AI budget). Every call shows up in Usage.`,
   },
 ];
 
@@ -42,16 +43,16 @@ const FAQ = [
     a: "No. Tollvex holds the upstream relationships; your agent only needs a Tollvex key.",
   },
   {
+    q: "Is it really free?",
+    a: `Yes. There is nothing to buy. Each account gets ${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls per day and a daily AI budget of ${formatUsd(LIMITS.aiMicrosPerUserDay)} for Claude skills and models. Limits reset at 00:00 UTC.`,
+  },
+  {
     q: "What happens when a call fails?",
-    a: "You are not charged. The failure is still logged in your usage history so you can see what happened.",
+    a: "It does not count toward your limits. The failure is still logged in your usage history so you can see what happened.",
   },
   {
-    q: "Can my agent spend money on its own?",
-    a: "Only from the prepaid balance you put in, and only at listed prices. Agents cannot top up. SKILL.md tells agents to announce costs above $0.01 per call.",
-  },
-  {
-    q: "How do I top up?",
-    a: "With USDC from the dashboard (any browser wallet, no gas), or by your agent over x402 when you approve it. Base, Polygon, Arbitrum and Avalanche are supported. Card payments are not live yet.",
+    q: "Where does the data come from?",
+    a: "Every result carries an attribution field naming its source and license. Keep it when you show or reuse the output. Full list on the legal page.",
   },
 ];
 
@@ -67,15 +68,15 @@ export default async function Home() {
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div>
-            <Eyebrow>Pay-per-call infrastructure for agents</Eyebrow>
+            <Eyebrow>Free tools for AI agents</Eyebrow>
             <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
-              The toll road
+              The toll-free road
               <br />
               for <span className="text-toll">AI agents</span>.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              One API key for the tools, data and models your agent needs. Prepaid balance, billed per call, no
-              subscriptions.
+              One free API key for the tools, data and models your agent needs. MCP or REST, no card, no
+              billing.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/signup">Get an API key</ButtonLink>
@@ -94,7 +95,7 @@ export default async function Home() {
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
-              <span className="ml-3 font-mono text-[11px] text-dim">one call, one toll</span>
+              <span className="ml-3 font-mono text-[11px] text-dim">one call, no toll</span>
             </div>
             <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed">
               <span className="text-dim"># request</span>
@@ -108,14 +109,14 @@ export default async function Home() {
               {"\n"}
               {`{
   "output": { "place": {…}, "current": {…} },
-  "cost_usd_micros": ${weather?.priceMicros ?? 0},
-  "balance_usd_micros": …,
+  "attribution": "Weather data from MET Norway (CC BY 4.0) …",
+  "quota": { "tool_calls": { "used": 1, "limit": ${LIMITS.toolCallsPerDay} } },
   "request_id": "…"
 }`}
             </pre>
             <div className="flex items-center justify-between border-t border-line bg-raised px-5 py-3 text-xs">
-              <span className="text-muted">Listed price</span>
-              <span className="font-mono text-toll">{weather ? formatUsd(weather.priceMicros) : "—"} per call</span>
+              <span className="text-muted">Price</span>
+              <span className="font-mono text-toll">{weather ? "free" : "—"}</span>
             </div>
           </Card>
         </div>
@@ -139,7 +140,7 @@ export default async function Home() {
           <div>
             <Eyebrow>On the market now</Eyebrow>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-              {tools.length + models.length} resources, one balance
+              {tools.length + models.length} resources, one free key
             </h2>
           </div>
           <ButtonLink href="/market" variant="ghost">
@@ -149,8 +150,8 @@ export default async function Home() {
         <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
           {[
             ...KINDS.map((k) => ({ kind: k as string, label: KIND_LABEL[k], n: tools.filter((t) => t.kind === k).length, blurb: KIND_BLURB[k] })),
-            { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude by the token" },
-            { kind: "service", label: KIND_LABEL.service, n: 0, blurb: "Open to sellers" },
+            { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude and open models" },
+            { kind: "service", label: KIND_LABEL.service, n: 0, blurb: "Open to builders" },
           ].map((c) => (
             <Link key={c.kind} href={`/market?kind=${c.kind}`} className="bg-surface p-5 hover:bg-raised">
               <p className="font-mono text-2xl text-toll">{c.n}</p>
@@ -206,14 +207,14 @@ export default async function Home() {
             <div>
               <Eyebrow>For API builders</Eyebrow>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-                List your API. Keep {Math.round(SELLER_SHARE * 100)}% of every call.
+                List your API where agents look.
               </h2>
               <p className="mt-3 max-w-xl text-muted">
-                Bring any HTTPS endpoint. Tollvex handles keys, metering and billing, and signs every request it sends
-                you.
+                Bring any HTTPS endpoint. Tollvex handles discovery, keys and rate limits, and signs every request it
+                sends you.
               </p>
             </div>
-            <ButtonLink href="/sellers">Become a seller</ButtonLink>
+            <ButtonLink href="/sellers">List an API</ButtonLink>
           </div>
         </div>
       </section>

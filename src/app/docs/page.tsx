@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
-import { formatUsd, SELLER_SHARE, SIGNUP_CREDIT_MICROS } from "@/lib/money";
+import { formatUsd } from "@/lib/money";
+import { LIMITS } from "@/lib/quota";
 import { availableModels } from "@/lib/models";
 import { CodeBlock } from "@/components/code";
 import { Eyebrow } from "@/components/ui";
@@ -14,10 +15,10 @@ const TOC = [
   ["tools", "Tools API"],
   ["mcp", "MCP server"],
   ["models", "Models API"],
-  ["billing", "Billing"],
-  ["x402", "x402 (USDC)"],
+  ["limits", "Free limits"],
   ["errors", "Errors"],
-  ["sellers", "Selling"],
+  ["sellers", "Listing an API"],
+  ["attribution", "Attribution"],
 ];
 
 export default async function Docs() {
@@ -40,8 +41,8 @@ export default async function Docs() {
         <Eyebrow>Documentation</Eyebrow>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight">Tollvex docs</h1>
         <p className="mt-4">
-          Tollvex is one API key and one prepaid balance for many tools. Agents connect through MCP or REST. Each
-          successful call debits its listed price; failed calls are free. Agents can read the same instructions at{" "}
+          Tollvex is one free API key for many tools. Agents connect through MCP or REST. There is no billing; each
+          account has daily limits, and failed calls do not count. Agents can read the same instructions at{" "}
           <Link href="/SKILL.md">/SKILL.md</Link> and <Link href="/llms.txt">/llms.txt</Link>.
         </p>
 
@@ -49,7 +50,7 @@ export default async function Docs() {
         <ul>
           <li>
             <Link href="/signup">Create an account</Link>
-            {SIGNUP_CREDIT_MICROS > 0 && <> and verify your email ({formatUsd(SIGNUP_CREDIT_MICROS)} free credit)</>}.
+ and verify your email.
           </li>
           <li>
             Create an API key in the <Link href="/dashboard">dashboard</Link> and export it as{" "}
@@ -87,21 +88,23 @@ export default async function Docs() {
   "request_id": "…",
   "resource": "weather.current",
   "output": { … },
-  "cost_usd_micros": 500,
-  "balance_usd_micros": 99500,
-  "latency_ms": 412
+  "attribution": "Weather data from MET Norway (CC BY 4.0). …",
+  "latency_ms": 412,
+  "quota": {
+    "tool_calls": { "used": 12, "limit": ${LIMITS.toolCallsPerDay} },
+    "ai_usd_micros": { "used": 0, "limit": ${LIMITS.aiMicrosPerUserDay} },
+    "claude_pool_usd_micros": { "used": 41000, "limit": ${LIMITS.claudeMicrosGlobalDay} },
+    "resets_at": "…T00:00:00.000Z"
+  }
 }`}
         />
-        <p>
-          Money is always integer <strong>micro-dollars</strong>: <code>1000000</code> = $1.00.
-        </p>
-        <h3>Balance and recent usage</h3>
-        <CodeBlock title="GET" code={`GET ${base}/api/v1/balance`} />
+        <h3>Limits and recent usage</h3>
+        <CodeBlock title="GET" code={`GET ${base}/api/v1/usage`} />
 
         <h2 id="mcp">MCP server</h2>
         <p>
           Endpoint <code>{base}/mcp</code>, Streamable HTTP transport, stateless JSON responses, Bearer auth. Tools:{" "}
-          <code>search_tools</code> (free, no key), <code>run_tool</code> (billed), <code>get_balance</code> (free).
+          <code>search_tools</code> (no key needed), <code>run_tool</code>, <code>get_usage</code>.
         </p>
         <CodeBlock
           title="Claude Code"
@@ -123,7 +126,7 @@ export default async function Docs() {
         <h2 id="models">Models API</h2>
         <p>
           OpenAI-compatible <code>POST /api/v1/chat/completions</code> with base URL <code>{base}/api/v1</code>.
-          Streaming is supported. Billed per token from the usage the provider reports.
+          Streaming is supported. Free; tokens count against your daily AI budget at the provider's list rate.
         </p>
         {models.length ? (
           <p>
@@ -133,7 +136,7 @@ export default async function Docs() {
                 <code>{m.id}</code>
               </span>
             ))}
-            . Full list with prices: <code>GET /api/v1/models</code>.
+            . Full list: <code>GET /api/v1/models</code>.
           </p>
         ) : (
           <p>No model routes are enabled on this deployment yet.</p>
@@ -150,32 +153,21 @@ r = client.chat.completions.create(
 )`}
         />
 
-        <h2 id="billing">Billing</h2>
+        <h2 id="limits">Free limits</h2>
         <ul>
-          <li>Prepaid balance, or pay per call with USDC over x402. No subscriptions.</li>
-          <li>Tools: listed price per successful call. Non-2xx upstream responses and timeouts are not billed.</li>
+          <li>Tollvex is free. There are no payments, balances or subscriptions.</li>
           <li>
-            Models: per token, at the listed input/output rates. Because tokens are known only after the response, a
-            long completion can take the balance slightly below zero; new calls are refused until you top up.
-          </li>
-          <li>Top up with USDC from the dashboard, or over x402 (below). Card payments are not live yet.</li>
-        </ul>
-
-        <h2 id="x402">Pay with x402 (USDC)</h2>
-        <p>
-          Tollvex speaks <a href="https://docs.x402.org">x402</a> v2: exact scheme, USDC via EIP-3009 on Base, Polygon,
-          Arbitrum and Avalanche. Payments go straight to Tollvex&apos;s address and the payer needs no gas.
-        </p>
-        <ul>
-          <li>
-            <strong>Per call, no account:</strong> call <code>POST /api/v1/tools/{"{slug}"}/run</code> without a key. You
-            get <code>402</code> with a <code>PAYMENT-REQUIRED</code> header; resend with <code>PAYMENT-SIGNATURE</code>.
-            The payment settles only if the tool succeeds, and the response carries <code>PAYMENT-RESPONSE</code> with the
-            transaction. Minimum per-call charge is $0.001.
+            Tools: {LIMITS.toolCallsPerDay.toLocaleString("en-US")} successful calls per account per UTC day. Failed calls
+            do not count.
           </li>
           <li>
-            <strong>Top-up:</strong> <code>POST /api/v1/topup?amount=5</code> with your API key, then pay the 402 the same
-            way. The balance is credited once per on-chain transaction. Networks and limits: <code>GET /api/v1/topup</code>.
+            AI: Claude skills and all models share a daily budget of {formatUsd(LIMITS.aiMicrosPerUserDay)} per account,
+            measured at the provider&apos;s list price. Claude also has a shared daily pool across all accounts; when it
+            runs out, Claude calls are refused until 00:00 UTC.
+          </li>
+          <li>
+            Over a limit you get <code>429 daily_limit_reached</code> with the reset time. Check usage any time with{" "}
+            <code>GET /api/v1/usage</code> or the MCP tool <code>get_usage</code>.
           </li>
         </ul>
 
@@ -186,17 +178,24 @@ r = client.chat.completions.create(
         <ul>
           <li><code>400 invalid_input</code>: input does not match the schema</li>
           <li><code>401 missing_api_key / invalid_api_key</code></li>
-          <li><code>402 insufficient_balance</code>: top up, then retry</li>
+          <li><code>429 daily_limit_reached</code>: a free limit is used up; wait for the reset time in the message</li>
           <li><code>404 not_found / model_not_found</code></li>
-          <li><code>502 upstream_error</code>: the tool or provider failed; you were not charged</li>
+          <li><code>502 upstream_error</code>: the tool or provider failed; it does not count toward your limits</li>
         </ul>
 
-        <h2 id="sellers">Selling</h2>
+        <h2 id="sellers">Listing an API</h2>
         <p>
-          List any HTTPS endpoint with a price per call on the <Link href="/sellers">sellers page</Link>. Tollvex sends
-          a signed POST, bills the caller on a 2xx response, and credits you {Math.round(SELLER_SHARE * 100)}%. Verify
+          List any HTTPS endpoint on the <Link href="/sellers">listing page</Link>. It shows up in the market, SKILL.md,
+          llms.txt and MCP search, and agents call it free through their Tollvex key. Tollvex sends a signed POST. Verify
           requests with HMAC-SHA256 of <code>{"`${timestamp}.${rawBody}`"}</code> using your listing&apos;s signing
           secret.
+        </p>
+
+        <h2 id="attribution">Attribution</h2>
+        <p>
+          Every tool result carries an <code>attribution</code> string naming its data source and license (for example
+          CC BY 4.0, CC BY-SA or ODbL). Keep it when you show or republish the output. The full list of sources is on
+          the <Link href="/legal">legal page</Link>.
         </p>
       </article>
     </div>

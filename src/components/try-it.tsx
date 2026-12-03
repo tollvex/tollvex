@@ -15,7 +15,7 @@ export function TryIt({ slug, example, signedIn }: { slug: string; example: obje
         <Link href={`/login?next=/market/${slug}`} className="text-toll">
           Sign in
         </Link>{" "}
-        to run this tool from the browser. Calls are billed to your balance like any API call.
+        to run this tool from the browser. Calls count toward your daily free limits like any API call.
       </div>
     );
   }

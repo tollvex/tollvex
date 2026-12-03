@@ -1,6 +1,6 @@
 import "server-only";
 import { sunTimes } from "../sun";
-import { findCountry, geocode, getJson, imfSeries, OSM_ATTRIBUTION, PRICE, q, searchPlaces, UpstreamError, type BuiltinTool } from "./shared";
+import { findCountry, geocode, getJson, imfSeries, OSM_ATTRIBUTION, q, searchPlaces, UpstreamError, type BuiltinTool } from "./shared";
 
 const MET_ATTRIBUTION = "Weather: based on data from MET Norway (CC BY 4.0)";
 
@@ -29,7 +29,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Current conditions and the next hours' outlook for any city.",
     description: "Geocodes a place name (OpenStreetMap via Photon), then reads MET Norway's Locationforecast: temperature, wind, humidity, pressure, cloud cover and precipitation. Metric units, times in UTC.",
-    priceMicros: PRICE.basic,
     upstream: "MET Norway, Photon/OSM",
     inputSchema: { type: "object", properties: { city }, required: ["city"] },
     example: { city: "Lisbon" },
@@ -68,7 +67,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Daily min/max temperature, precipitation, max wind and conditions for up to 9 days.",
     description: "MET Norway Locationforecast aggregated into UTC days: temperature range, precipitation total, strongest wind and the midday condition symbol.",
-    priceMicros: PRICE.basic,
     upstream: "MET Norway, Photon/OSM",
     inputSchema: {
       type: "object",
@@ -112,7 +110,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Current air quality index plus PM2.5, PM10, O3, NO2 and CO for a city.",
     description: "OpenWeather Air Pollution API. AQI is OpenWeather's 1 (good) to 5 (very poor) scale; concentrations in μg/m³.",
-    priceMicros: PRICE.basic,
     upstream: "OpenWeather, Photon/OSM",
     requiresEnv: "OPENWEATHER_API_KEY",
     inputSchema: { type: "object", properties: { city }, required: ["city"] },
@@ -141,7 +138,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Coordinates, country and region for place names, with several candidates for ambiguous names.",
     description: "Photon geocoder over OpenStreetMap. Set places_only=false to also match streets, buildings and points of interest.",
-    priceMicros: PRICE.basic,
     upstream: "Photon / OpenStreetMap",
     inputSchema: {
       type: "object",
@@ -164,7 +160,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Turn latitude/longitude into the nearest address, city, region and country.",
     description: "Photon (komoot) reverse geocoder over OpenStreetMap data (ODbL).",
-    priceMicros: PRICE.basic,
     upstream: "Photon / OpenStreetMap",
     inputSchema: { type: "object", properties: { latitude: lat, longitude: lon }, required: ["latitude", "longitude"] },
     example: { latitude: 48.8584, longitude: 2.2945 },
@@ -196,7 +191,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Capital, population, area, languages, currencies, borders and calling code of a country.",
     description: "Country data from the mledoze/countries dataset (ODbL); population is the IMF estimate for the current year. Accepts a name or ISO code.",
-    priceMicros: PRICE.basic,
     upstream: "mledoze/countries, IMF",
     inputSchema: { type: "object", properties: { country: { type: "string", description: "Name or ISO 3166 code" } }, required: ["country"] },
     example: { country: "Japan" },
@@ -239,7 +233,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Public holidays for 100+ countries for any year.",
     description: "Nager.Date API. Country is an ISO 3166 alpha-2 code.",
-    priceMicros: PRICE.basic,
     upstream: "Nager.Date",
     inputSchema: {
       type: "object",
@@ -262,7 +255,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Earthquakes worldwide from the USGS live feed, by magnitude and period.",
     description: "USGS GeoJSON summary feeds.",
-    priceMicros: PRICE.basic,
     upstream: "USGS",
     inputSchema: {
       type: "object",
@@ -300,7 +292,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Sunrise, sunset, solar noon, day length and civil twilight for a city and date.",
     description: "Computed with the standard sunrise equation (about a minute of accuracy at mid latitudes); polar day and night are reported. Times in UTC.",
-    priceMicros: PRICE.local,
     upstream: "Computed, Photon/OSM",
     inputSchema: {
       type: "object",
@@ -324,7 +315,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "geo",
     summary: "Places and coordinates for a postal code in 60+ countries.",
     description: "Zippopotam.us API.",
-    priceMicros: PRICE.basic,
     upstream: "Zippopotam.us",
     inputSchema: {
       type: "object",
@@ -350,7 +340,6 @@ export const GEO_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Where the International Space Station is right now: coordinates, altitude, speed.",
     description: "wheretheiss.at API.",
-    priceMicros: PRICE.basic,
     upstream: "wheretheiss.at",
     inputSchema: { type: "object", properties: {} },
     example: {},

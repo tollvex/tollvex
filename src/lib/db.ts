@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS usage (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS usage_user_created ON usage(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS usage_created ON usage(created_at);
 CREATE TABLE IF NOT EXISTS ledger (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),

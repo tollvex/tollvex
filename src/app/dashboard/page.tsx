@@ -4,9 +4,9 @@ import { logout, revokeApiKey, toggleListing } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { listingsBySeller } from "@/lib/catalog";
 import { db } from "@/lib/db";
+import { quotaStatus } from "@/lib/quota";
 import { formatUsd } from "@/lib/money";
 import { NewKeyForm } from "@/components/forms";
-import { TopUp } from "@/components/topup";
 import { Card, Eyebrow, Pill } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -17,7 +17,7 @@ const fmtTime = (ms: number) =>
 export default async function Dashboard() {
   const user = await requireUser();
   const c = await db();
-  const [keys, usage, totals, listings] = await Promise.all([
+  const [keys, usage, totals, listings, quota] = await Promise.all([
     c.execute({
       sql: "SELECT id, name, prefix, created_at, last_used_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
       args: [user.id],
@@ -27,17 +27,18 @@ export default async function Dashboard() {
       args: [user.id],
     }),
     c.execute({
-      sql: "SELECT COUNT(*) AS calls, COALESCE(SUM(cost_micros), 0) AS spent FROM usage WHERE user_id = ? AND status = 'ok'",
+      sql: "SELECT COUNT(*) AS calls FROM usage WHERE user_id = ? AND status = 'ok'",
       args: [user.id],
     }),
     listingsBySeller(user.id),
+    quotaStatus(user.id),
   ]);
 
   const stats = [
-    { label: "Balance", value: formatUsd(user.balance_micros), toll: true },
-    { label: "Spent", value: formatUsd(Number(totals.rows[0].spent)) },
-    { label: "Paid calls", value: Number(totals.rows[0].calls).toLocaleString("en-US") },
-    { label: "Seller earnings", value: formatUsd(user.earnings_micros) },
+    { label: "Plan", value: "Free", toll: true },
+    { label: "Tool calls today", value: `${quota.tool_calls.used.toLocaleString("en-US")} / ${quota.tool_calls.limit.toLocaleString("en-US")}` },
+    { label: "AI used today", value: `${formatUsd(quota.ai_usd_micros.used)} / ${formatUsd(quota.ai_usd_micros.limit)}` },
+    { label: "Calls all time", value: Number(totals.rows[0].calls).toLocaleString("en-US") },
   ];
 
   return (
@@ -60,20 +61,14 @@ export default async function Dashboard() {
           </div>
         ))}
       </div>
-      <section>
-        <h2 className="text-xl font-semibold">Top up</h2>
-        <p className="mt-1 text-sm text-muted">
-          Pay with USDC from a browser wallet. Agents can also top up themselves with x402: <code className="font-mono text-xs">POST /api/v1/topup?amount=5</code>.
-        </p>
-        <Card className="mt-4 p-5">
-          <TopUp />
-        </Card>
-      </section>
+      <p className="-mt-8 text-xs text-dim">
+        Limits reset at {quota.resets_at.replace("T", " ").slice(0, 16)} UTC. AI skills and models count their upstream cost against the AI limit; Claude also shares a daily pool across all users.
+      </p>
 
       {!user.email_verified_at && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-toll/40 bg-toll-soft p-5">
           <div>
-            <p className="font-medium text-toll">Verify your email to unlock API keys and your free credit.</p>
+            <p className="font-medium text-toll">Verify your email to unlock API keys.</p>
             <p className="mt-1 text-sm text-muted">We sent a 6-digit code to {user.email}.</p>
           </div>
           <Link href="/verify" className="inline-flex h-10 items-center rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d]">
@@ -109,7 +104,7 @@ export default async function Dashboard() {
 
       <section>
         <h2 className="text-xl font-semibold">Usage</h2>
-        <p className="mt-1 text-sm text-muted">Last 50 calls. Failed calls are listed but never charged.</p>
+        <p className="mt-1 text-sm text-muted">Last 50 calls. Failed calls are listed but do not count toward your limits.</p>
         <Card className="mt-4 overflow-x-auto">
           {usage.rows.length === 0 ? (
             <p className="p-8 text-center text-sm text-dim">
@@ -128,7 +123,7 @@ export default async function Dashboard() {
                   <th className="px-4 py-3 font-normal">Units</th>
                   <th className="px-4 py-3 font-normal">Status</th>
                   <th className="px-4 py-3 text-right font-normal">Latency</th>
-                  <th className="px-4 py-3 text-right font-normal">Cost</th>
+                  <th className="px-4 py-3 text-right font-normal">AI cost</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -141,7 +136,7 @@ export default async function Dashboard() {
                       <Pill tone={u.status === "ok" ? "ok" : "bad"}>{String(u.status)}</Pill>
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono text-xs text-muted">{Number(u.latency_ms)} ms</td>
-                    <td className="px-4 py-2.5 text-right font-mono text-xs">{formatUsd(Number(u.cost_micros))}</td>
+                    <td className="px-4 py-2.5 text-right font-mono text-xs">{Number(u.cost_micros) > 0 ? formatUsd(Number(u.cost_micros)) : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -154,7 +149,7 @@ export default async function Dashboard() {
         <div className="flex items-end justify-between">
           <div>
             <h2 className="text-xl font-semibold">Your listings</h2>
-            <p className="mt-1 text-sm text-muted">APIs you sell on Tollvex.</p>
+            <p className="mt-1 text-sm text-muted">APIs you listed on Tollvex.</p>
           </div>
           <Link href="/sellers#new" className="text-sm text-toll">
             + New listing
@@ -170,7 +165,6 @@ export default async function Dashboard() {
                   {l.slug}
                 </Link>
                 <Pill tone={l.status === "live" ? "ok" : "default"}>{l.status}</Pill>
-                <span className="font-mono text-xs text-toll">{formatUsd(l.priceMicros)}/call</span>
                 <span className="truncate text-xs text-dim">{l.endpointUrl}</span>
                 <form action={toggleListing} className="ml-auto">
                   <input type="hidden" name="id" value={l.id} />

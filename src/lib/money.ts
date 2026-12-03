@@ -1,4 +1,4 @@
-/** All money is stored as integer micro-dollars: 1_000_000 = $1. */
+/** AI cost tracking uses integer micro-dollars: 1_000_000 = $1. Tollvex itself is free. */
 export const MICROS = 1_000_000;
 
 export function formatUsd(micros: number): string {
@@ -18,6 +18,3 @@ export function usdToMicros(input: string): number | null {
   return Math.round(n * MICROS);
 }
 
-export const SIGNUP_CREDIT_MICROS = Number(process.env.SIGNUP_CREDIT_MICROS ?? 100_000);
-/** Share of each seller-listing call that goes to the seller. */
-export const SELLER_SHARE = 0.8;

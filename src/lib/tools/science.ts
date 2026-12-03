@@ -1,5 +1,5 @@
 import "server-only";
-import { getJson, PRICE, q, UpstreamError, type BuiltinTool } from "./shared";
+import { getJson, q, UpstreamError, type BuiltinTool } from "./shared";
 
 const first = (v: unknown) => (Array.isArray(v) ? String(v[0] ?? "") : null);
 const clip = (s: string | null, n = 600) => (s && s.length > n ? `${s.slice(0, n)}…` : s);
@@ -12,7 +12,6 @@ export const SCIENCE_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Indications, warnings, dosage and active ingredients from official US drug labels.",
     description: "openFDA drug label endpoint. Search by brand or generic name. Informational only, not medical advice.",
-    priceMicros: PRICE.basic,
     upstream: "openFDA",
     inputSchema: { type: "object", properties: { name: { type: "string", description: "Brand or generic name" } }, required: ["name"] },
     example: { name: "ibuprofen" },
@@ -44,7 +43,6 @@ export const SCIENCE_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Registered clinical studies by condition or keyword, with status and phase.",
     description: "ClinicalTrials.gov API v2.",
-    priceMicros: PRICE.basic,
     upstream: "ClinicalTrials.gov",
     inputSchema: {
       type: "object",
@@ -81,7 +79,6 @@ export const SCIENCE_TOOLS: BuiltinTool[] = [
     category: "science",
     summary: "Nutrition facts, Nutri-Score, NOVA group, ingredients and allergens by barcode.",
     description: "Open Food Facts product database.",
-    priceMicros: PRICE.basic,
     upstream: "Open Food Facts",
     inputSchema: { type: "object", properties: { barcode: { type: "string", description: "EAN/UPC barcode" } }, required: ["barcode"] },
     example: { barcode: "3017624010701" },
@@ -119,7 +116,6 @@ export const SCIENCE_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "Definitions, phonetics and examples for an English word.",
     description: "Backed by the Free Dictionary API (Wiktionary data).",
-    priceMicros: 300,
     upstream: "Free Dictionary API",
     inputSchema: { type: "object", properties: { word: { type: "string", description: "A single English word" } }, required: ["word"] },
     example: { word: "toll" },

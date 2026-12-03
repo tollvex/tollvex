@@ -1,7 +1,7 @@
 import "server-only";
 import { isIP } from "node:net";
 import { safeFetch, USER_AGENT } from "../net";
-import { decodeEntities, getJson, htmlToText, PRICE, q, UpstreamError, xmlTag, type BuiltinTool } from "./shared";
+import { decodeEntities, getJson, htmlToText, q, UpstreamError, xmlTag, type BuiltinTool } from "./shared";
 
 const pkgName = { type: "string" as const, description: "Package name" };
 
@@ -40,7 +40,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Latest version, license, repo, dependencies and weekly downloads of an npm package.",
     description: "Combines the npm registry (latest manifest) and the npm downloads API.",
-    priceMicros: PRICE.multi,
     upstream: "npm registry",
     inputSchema: { type: "object", properties: { name: pkgName }, required: ["name"] },
     example: { name: "zod" },
@@ -73,7 +72,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Search the npm registry by keywords with quality and popularity scores.",
     description: "npm registry search API.",
-    priceMicros: PRICE.basic,
     upstream: "npm registry",
     inputSchema: {
       type: "object",
@@ -101,7 +99,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Latest version, license, Python requirement and links of a PyPI package.",
     description: "PyPI JSON API.",
-    priceMicros: PRICE.basic,
     upstream: "PyPI",
     inputSchema: { type: "object", properties: { name: pkgName }, required: ["name"] },
     example: { name: "httpx" },
@@ -131,7 +128,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Rust crate version, downloads, repository and description.",
     description: "crates.io API.",
-    priceMicros: PRICE.basic,
     upstream: "crates.io",
     inputSchema: { type: "object", properties: { name: pkgName }, required: ["name"] },
     example: { name: "serde" },
@@ -159,7 +155,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "dev",
     summary: "Known vulnerabilities (CVE/GHSA) for a package version, via OSV.dev.",
     description: "Queries OSV.dev. Ecosystems include npm, PyPI, crates.io, Go, Maven, RubyGems, NuGet, Packagist.",
-    priceMicros: PRICE.basic,
     upstream: "OSV.dev",
     inputSchema: {
       type: "object",
@@ -194,7 +189,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Resolve A, AAAA, MX, TXT, NS, CNAME, SOA or CAA records for a domain.",
     description: "DNS-over-HTTPS via Cloudflare's 1.1.1.1 resolver.",
-    priceMicros: PRICE.basic,
     upstream: "Cloudflare DNS",
     inputSchema: {
       type: "object",
@@ -229,7 +223,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Registrar, creation/expiry dates, status and nameservers of a domain.",
     description: "Modern WHOIS replacement. Finds the registry's RDAP server from the IANA bootstrap file and queries it directly. Some registries (for example .org) rate-limit cloud traffic; failed lookups are not charged.",
-    priceMicros: PRICE.basic,
     upstream: "IANA RDAP / registries",
     inputSchema: { type: "object", properties: { domain: { type: "string" } }, required: ["domain"] },
     example: { domain: "wikipedia.com" },
@@ -264,7 +257,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Status code, response time, security headers and server info for a URL.",
     description: "Fetches the URL (following redirects, private addresses refused) and reports status, timing, content type and the presence of common security headers.",
-    priceMicros: PRICE.fetch,
     upstream: "Direct fetch",
     inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
     example: { url: "https://example.com" },
@@ -292,7 +284,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Fetch a public web page and return its readable text.",
     description: "Downloads a public http(s) page (max 2 MB), strips markup and returns title + text, truncated to `max_chars`. Private network addresses are refused.",
-    priceMicros: PRICE.fetch,
     upstream: "Direct fetch",
     inputSchema: {
       type: "object",
@@ -315,7 +306,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Title, description, Open Graph, Twitter card, canonical URL and favicon of a page.",
     description: "Reads the page head only. Useful for link previews and SEO checks.",
-    priceMicros: PRICE.fetch,
     upstream: "Direct fetch",
     inputSchema: { type: "object", properties: { url: { type: "string" } }, required: ["url"] },
     example: { url: "https://github.com" },
@@ -343,7 +333,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "All links on a page, split into internal and external, with anchor text.",
     description: "Fetches the page and returns de-duplicated absolute links.",
-    priceMicros: PRICE.fetch,
     upstream: "Direct fetch",
     inputSchema: {
       type: "object",
@@ -377,7 +366,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Parse any RSS or Atom feed into clean items.",
     description: "Fetches a public feed URL and returns title, link, date and summary of each item.",
-    priceMicros: PRICE.fetch,
     upstream: "Direct fetch",
     inputSchema: {
       type: "object",
@@ -406,7 +394,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "web",
     summary: "Country, region, city, coordinates, ASN/organisation and timezone of a public IP.",
     description: "Tries several free geolocation providers in turn (ipwho.is, GeoJS, ipinfo, iplocation.net) and reports which one answered. Fields a provider lacks are null.",
-    priceMicros: PRICE.basic,
     upstream: "ipwho.is / GeoJS / ipinfo / iplocation.net",
     inputSchema: { type: "object", properties: { ip: { type: "string", description: "IPv4 or IPv6 address" } }, required: ["ip"] },
     example: { ip: "8.8.8.8" },
@@ -457,7 +444,6 @@ export const DEV_TOOLS: BuiltinTool[] = [
     category: "utility",
     summary: "Create a QR code PNG for any text or URL (returned as a data URL).",
     description: "Renders via goqr.me's public QR API and returns the image inline as base64.",
-    priceMicros: PRICE.basic,
     upstream: "goqr.me",
     inputSchema: {
       type: "object",

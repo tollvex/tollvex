@@ -23,9 +23,7 @@
 	],
 	"vars": {
 		"NEXT_PUBLIC_BASE_URL": "https://tollvex.com",
-		"WORKERS_AI_ENABLED": "1",
-		// x402 USDC payments go straight to this public address.
-		"X402_PAY_TO": "0x37C1db2c690a5Ade0a569968DEc0Bf68Fa5976f6"
+		"WORKERS_AI_ENABLED": "1"
 	},
 	"observability": {
 		"enabled": true

@@ -11,7 +11,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 const { data: tools } = await (await fetch(`${BASE}/api/v1/tools`)).json();
 const uid = randomUUID();
-await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, `catalog-${uid}@test.local`, "x", 5_000_000, Date.now()] });
+await db.execute({ sql: "INSERT INTO users (id,email,password_hash,balance_micros,created_at) VALUES (?,?,?,?,?)", args: [uid, `catalog-${uid}@test.local`, "x", 0, Date.now()] });
 const key = `tvx_${randomBytes(24).toString("base64url")}`;
 await db.execute({ sql: "INSERT INTO api_keys (id,user_id,name,prefix,key_hash,created_at) VALUES (?,?,?,?,?,?)", args: [randomUUID(), uid, "t", key.slice(0, 12), sha(key), Date.now()] });
 
@@ -36,7 +36,7 @@ async function worker() {
     } catch (e) {
       body = { error: { message: String(e) } };
     }
-    const ok = status === 200 && body.cost_usd_micros === t.price_usd_micros;
+    const ok = status === 200 && body.output !== undefined;
     const preview = JSON.stringify(ok ? body.output : body.error ?? body).slice(0, 110);
     results.push({ slug: t.slug, kind: t.kind, ok, status, ms: Date.now() - t0, preview });
     console.log(`${ok ? "PASS" : "FAIL"}  ${t.kind.padEnd(5)} ${t.slug.padEnd(24)} ${String(status).padEnd(4)} ${String(Date.now() - t0).padStart(6)}ms  ${preview}`);
@@ -45,8 +45,8 @@ async function worker() {
 await Promise.all(Array.from({ length: 4 }, worker));
 
 const bad = results.filter((r) => !r.ok);
-const spent = 5_000_000 - Number((await db.execute({ sql: "SELECT balance_micros FROM users WHERE id=?", args: [uid] })).rows[0].balance_micros);
-console.log(`\n${results.length - bad.length}/${results.length} passed. Test user spent $${(spent / 1e6).toFixed(4)}.`);
+const spent = Number((await db.execute({ sql: "SELECT COALESCE(SUM(cost_micros),0) AS s FROM usage WHERE user_id=?", args: [uid] })).rows[0].s);
+console.log(`\n${results.length - bad.length}/${results.length} passed. AI cost counted: $${(spent / 1e6).toFixed(4)}.`);
 if (bad.length) console.log("FAILED:", bad.map((b) => b.slug).join(", "));
 await db.execute({ sql: "DELETE FROM api_keys WHERE user_id=?", args: [uid] });
 process.exit(bad.length ? 1 : 0);

@@ -1,7 +1,7 @@
 import { CATEGORIES, listListings } from "@/lib/catalog";
 import { KINDS } from "@/lib/categories";
-import { ApiError, authenticate, CORS_HEADERS, getBalance, runListing } from "@/lib/gateway";
-import { formatUsd } from "@/lib/money";
+import { ApiError, authenticate, CORS_HEADERS, runListing } from "@/lib/gateway";
+import { quotaStatus } from "@/lib/quota";
 
 /**
  * MCP server over Streamable HTTP, stateless: every POST carries one JSON-RPC
@@ -15,7 +15,7 @@ const TOOLS = [
   {
     name: "search_tools",
     description:
-      "Search the Tollvex marketplace. Returns matching tools with slug, price per call (USD) and the input schema to pass to run_tool. Free.",
+      "Search the Tollvex catalog. Returns matching tools with slug, summary and the input schema to pass to run_tool.",
     inputSchema: {
       type: "object",
       properties: {
@@ -30,7 +30,7 @@ const TOOLS = [
   {
     name: "run_tool",
     description:
-      "Run a marketplace tool by slug. Each successful call debits the user's prepaid balance by the tool's listed price; failed calls are free. Use search_tools first to get the slug, price and input schema.",
+      "Run a Tollvex tool by slug. Free, within the user's daily limits; failed calls do not count. Use search_tools first to get the slug and input schema. Keep the returned attribution when you show or reuse the output.",
     inputSchema: {
       type: "object",
       properties: {
@@ -42,8 +42,8 @@ const TOOLS = [
     annotations: { openWorldHint: true },
   },
   {
-    name: "get_balance",
-    description: "Show the user's remaining prepaid balance in USD. Free.",
+    name: "get_usage",
+    description: "Show how much of today's free limits the user has used (tool calls and AI budget) and when they reset.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -67,7 +67,6 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
         kind: l.kind,
         name: l.name,
         summary: l.summary,
-        price: formatUsd(l.priceMicros) + " per call",
         input_schema: l.inputSchema,
         example_input: l.example,
       }));
@@ -77,14 +76,14 @@ ${list.length - max} more match; narrow the query or raise limit.` : "";
       return text(out.length ? JSON.stringify(out, null, 2) + more : "No tools matched. Try fewer words, or omit query to list everything.");
     }
     const caller = await authenticate(req);
-    if (name === "get_balance") {
-      return text(`Balance: ${formatUsd(await getBalance(caller.user.id))}`);
+    if (name === "get_usage") {
+      return text(JSON.stringify(await quotaStatus(caller.user.id), null, 2));
     }
     if (name === "run_tool") {
       const r = await runListing(caller, String(args.slug ?? ""), args.input ?? {});
       return text(
         JSON.stringify(
-          { output: r.output, charged: formatUsd(r.cost_usd_micros), balance: formatUsd(r.balance_usd_micros), request_id: r.request_id },
+          { output: r.output, attribution: r.attribution, request_id: r.request_id, quota: r.quota },
           null,
           2,
         ),
@@ -113,7 +112,7 @@ async function handle(req: Request, msg: RpcRequest): Promise<object | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "tollvex", title: "Tollvex", version: "0.1.0" },
         instructions:
-          "Tollvex is a pay-per-call tool marketplace. Call search_tools to find a tool, then run_tool. Tell the user the price before running anything that costs more than $0.01.",
+          "Tollvex is a free catalog of tools, data and AI skills for agents. Call search_tools to find a tool, then run_tool. Usage has daily limits; check get_usage if a call is refused.",
       });
     }
     case "ping":

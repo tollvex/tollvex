@@ -8,10 +8,11 @@ import { SEARCH_TOOLS } from "./search";
 import type { BuiltinTool } from "./shared";
 import { SKILL_TOOLS } from "./skills";
 import { UTILITY_TOOLS } from "./utility";
+import { ATTRIBUTIONS } from "./attributions";
 
 export type { BuiltinTool } from "./shared";
 
-export const BUILTIN_TOOLS: BuiltinTool[] = [
+const ALL: BuiltinTool[] = [
   ...SEARCH_TOOLS,
   ...DEV_TOOLS,
   ...GEO_TOOLS,
@@ -21,6 +22,8 @@ export const BUILTIN_TOOLS: BuiltinTool[] = [
   ...SKILL_TOOLS,
   ...RUN_TOOLS,
 ];
+
+export const BUILTIN_TOOLS: BuiltinTool[] = ALL.map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 
 const dupes = BUILTIN_TOOLS.map((t) => t.slug).filter((s, i, a) => a.indexOf(s) !== i);
 if (dupes.length) throw new Error(`duplicate tool slugs: ${dupes.join(", ")}`);

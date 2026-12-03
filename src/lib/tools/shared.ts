@@ -14,8 +14,11 @@ export type BuiltinTool = {
   category: string;
   summary: string;
   description: string;
-  priceMicros: number;
+  /** Worst-case Claude cost of one call in micro-USD; set only on AI skills, counts against the free AI limit. */
+  aiCostMicros?: number;
   upstream: string;
+  /** Source credit and license notice returned with every result (required by many upstream terms). */
+  attribution?: string;
   inputSchema: InputSchema;
   example: Record<string, unknown>;
   run: (input: Record<string, unknown>) => Promise<unknown>;
@@ -24,14 +27,6 @@ export type BuiltinTool = {
 };
 
 export const isAvailable = (t: BuiltinTool) => !t.requiresEnv || !!process.env[t.requiresEnv];
-
-/** Price tiers in micro-USD. */
-export const PRICE = {
-  local: 100, // computed in-process
-  basic: 500, // one upstream call
-  multi: 1_000, // several upstream calls or heavy parsing
-  fetch: 2_000, // arbitrary web fetch
-} as const;
 
 export const q = encodeURIComponent;
 

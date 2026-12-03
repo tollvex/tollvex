@@ -2,9 +2,9 @@ import "server-only";
 
 /**
  * LLM routes. A model is offered only when its provider's API key is set in env.
- * Prices are Tollvex resale prices per 1M tokens in micro-USD: Anthropic's list
- * price plus RESALE_MARKUP. Check https://platform.claude.com/docs/en/about-claude/pricing
- * before changing them.
+ * Tollvex is free; these per-1M-token rates are the upstream list prices, used to
+ * count each user's daily free AI limit. Check https://platform.claude.com/docs/en/about-claude/pricing
+ * before changing the Claude rates.
  */
 export type ProviderId = "anthropic" | "openrouter" | "workers-ai";
 
@@ -17,8 +17,7 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   "workers-ai": { keyEnv: "WORKERS_AI_ENABLED", label: "Cloudflare Workers AI" },
 };
 
-const RESALE_MARKUP = 1.1;
-const usd = (perMillion: number) => Math.round(perMillion * RESALE_MARKUP * 1_000_000);
+const usd = (perMillion: number) => Math.round(perMillion * 1_000_000);
 
 export type ModelDef = {
   id: string;
@@ -35,7 +34,7 @@ export type ModelDef = {
 };
 
 export const MODELS: ModelDef[] = [
-  // Workers AI prices: Cloudflare list price per 1M tokens (2026-12-03) plus RESALE_MARKUP.
+  // Workers AI rates: Cloudflare list price per 1M tokens (2026-12-03).
   {
     id: "gpt-oss-120b",
     name: "GPT-OSS 120B",
