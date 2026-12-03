@@ -1,0 +1,178 @@
+import "server-only";
+import type { Kind } from "../categories";
+import { USER_AGENT } from "../net";
+import type { InputSchema } from "../schema";
+
+/**
+ * A first-party resource. `run` gets validated input (defaults applied) and
+ * returns JSON-serialisable output. Throwing means "failed, not charged".
+ */
+export type BuiltinTool = {
+  slug: string;
+  name: string;
+  kind: Kind;
+  category: string;
+  summary: string;
+  description: string;
+  priceMicros: number;
+  upstream: string;
+  inputSchema: InputSchema;
+  example: Record<string, unknown>;
+  run: (input: Record<string, unknown>) => Promise<unknown>;
+  /** Env var (an upstream API key) the tool needs; hidden from the catalog until it is set. */
+  requiresEnv?: string;
+};
+
+export const isAvailable = (t: BuiltinTool) => !t.requiresEnv || !!process.env[t.requiresEnv];
+
+/** Price tiers in micro-USD. */
+export const PRICE = {
+  local: 100, // computed in-process
+  basic: 500, // one upstream call
+  multi: 1_000, // several upstream calls or heavy parsing
+  fetch: 2_000, // arbitrary web fetch
+} as const;
+
+export const q = encodeURIComponent;
+
+export class UpstreamError extends Error {}
+
+/**
+ * Fetch with one retry on HTTP 429 (honouring Retry-After up to 3 s), and
+ * upstream error text included in the message so failures are diagnosable.
+ */
+async function request(url: string, init: RequestInit & { timeoutMs?: number }, accept?: string): Promise<Response> {
+  const { timeoutMs = 15_000, headers, ...rest } = init;
+  const go = () =>
+    fetch(url, {
+      ...rest,
+      headers: { "user-agent": USER_AGENT, ...(accept ? { accept } : {}), ...(headers as Record<string, string>) },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  let res = await go();
+  if (res.status === 429) {
+    const wait = Math.min(Number(res.headers.get("retry-after")) * 1000 || 1_500, 3_000);
+    await new Promise((r) => setTimeout(r, wait));
+    res = await go();
+  }
+  if (res.status === 404) throw new UpstreamError("not found");
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 140);
+    throw new UpstreamError(`upstream returned HTTP ${res.status}${detail ? `: ${detail}` : ""}`);
+  }
+  return res;
+}
+
+export async function getJson<T = unknown>(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+  return (await (await request(url, init, "application/json")).json()) as T;
+}
+
+export async function getText(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<string> {
+  return (await request(url, init)).text();
+}
+
+const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" };
+export const decodeEntities = (s: string) =>
+  s
+    .replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e])
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+
+export function htmlToText(html: string): { title: string; text: string } {
+  const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "");
+  const text = decodeEntities(
+    html
+      .replace(/<(script|style|noscript|svg|head|nav|footer)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<\/(p|div|h[1-6]|li|tr|br|section|article)>/gi, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n\n")
+    .trim();
+  return { title, text };
+}
+
+/** Pulls the text of the first `<tag>` inside an XML fragment. */
+export const xmlTag = (xml: string, tag: string) =>
+  decodeEntities(xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"))?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, "").trim() ?? "");
+
+export const stripTags = (s: string) => decodeEntities(s.replace(/<[^>]+>/g, "")).trim();
+
+/** Rows -> CSV text, for Runs that return tables. */
+export function toCsv(rows: Record<string, unknown>[]): string {
+  if (rows.length === 0) return "";
+  const cols = Object.keys(rows[0]);
+  const cell = (v: unknown) => {
+    const s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [cols.join(","), ...rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+}
+
+export type Country = {
+  name: { common: string; official: string };
+  cca2: string;
+  cca3: string;
+  capital: string[];
+  region: string;
+  subregion: string;
+  area: number;
+  languages?: Record<string, string>;
+  currencies?: Record<string, { name: string; symbol?: string }>;
+  borders: string[];
+  callingCodes: string[];
+  tld: string[];
+  latlng: number[];
+  landlocked: boolean;
+  unMember: boolean;
+  altSpellings: string[];
+};
+
+let countriesCache: Promise<Country[]> | null = null;
+
+/** mledoze/countries dataset (ODbL), cached per isolate. */
+export function countries(): Promise<Country[]> {
+  countriesCache ??= getJson<Country[]>("https://cdn.jsdelivr.net/gh/mledoze/countries@master/dist/countries.json").catch((e) => {
+    countriesCache = null;
+    throw e;
+  });
+  return countriesCache;
+}
+
+export async function findCountry(query: string): Promise<Country> {
+  const s = query.trim().toLowerCase();
+  const list = await countries();
+  const hit =
+    list.find((c) => c.cca2.toLowerCase() === s || c.cca3.toLowerCase() === s) ??
+    list.find((c) => c.name.common.toLowerCase() === s || c.name.official.toLowerCase() === s) ??
+    list.find((c) => c.altSpellings.some((a) => a.toLowerCase() === s)) ??
+    list.find((c) => c.name.common.toLowerCase().includes(s));
+  if (!hit) throw new UpstreamError(`no country found for "${query}"`);
+  return hit;
+}
+
+/** IMF DataMapper series for one indicator and country (ISO3): year -> value. */
+export async function imfSeries(indicator: string, iso3: string): Promise<{ label: string; unit: string; values: Record<string, number> }> {
+  const [data, meta] = await Promise.all([
+    getJson<{ values?: Record<string, Record<string, Record<string, number>>> }>(`https://www.imf.org/external/datamapper/api/v1/${q(indicator)}/${q(iso3)}`),
+    // The per-indicator metadata path returns data instead of labels; the full list is ~50 KB.
+    getJson<{ indicators?: Record<string, { label: string; unit: string }> }>("https://www.imf.org/external/datamapper/api/v1/indicators").catch(
+      (): { indicators?: Record<string, { label: string; unit: string }> } => ({}),
+    ),
+  ]);
+  const values = data.values?.[indicator]?.[iso3];
+  if (!values) throw new UpstreamError(`no IMF data for ${indicator} / ${iso3}`);
+  const m = meta.indicators?.[indicator];
+  return { label: m?.label ?? indicator, unit: m?.unit ?? "", values };
+}
+
+/** Open-Meteo geocoding, shared by several geo tools. */
+export async function geocode(city: string) {
+  const geo = await getJson<{
+    results?: { name: string; country: string; country_code: string; admin1?: string; latitude: number; longitude: number; timezone: string; population?: number }[];
+  }>(`https://geocoding-api.open-meteo.com/v1/search?name=${q(city)}&count=1&format=json`);
+  const place = geo.results?.[0];
+  if (!place) throw new UpstreamError(`no place found for "${city}"`);
+  return place;
+}

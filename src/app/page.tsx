@@ -1,9 +1,22 @@
+import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
 import { listListings } from "@/lib/catalog";
+import { KIND_LABEL, KINDS, type Kind } from "@/lib/categories";
 import { formatUsd, SIGNUP_CREDIT_MICROS, SELLER_SHARE } from "@/lib/money";
+import { availableModels } from "@/lib/models";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
+
+const KIND_BLURB: Record<Kind, string> = {
+  api: "Lookups and actions",
+  data: "Datasets and records",
+  skill: "AI tasks by Claude",
+  run: "Multi-step reports",
+};
+
+/** A cross-section of the catalog for the home page. */
+const FEATURED = ["run.domain_audit", "skill.research_brief", "github.repo", "osv.vulns", "polymarket.markets", "openalex.works"];
 
 const STEPS = [
   {
@@ -45,6 +58,7 @@ const FAQ = [
 export default async function Home() {
   const base = await baseUrl();
   const tools = await listListings();
+  const models = availableModels();
   const weather = tools.find((t) => t.slug === "weather.current");
 
   return (
@@ -124,16 +138,33 @@ export default async function Home() {
         <div className="flex items-end justify-between gap-6">
           <div>
             <Eyebrow>On the market now</Eyebrow>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">{tools.length} tools, one balance</h2>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight">
+              {tools.length + models.length} resources, one balance
+            </h2>
           </div>
           <ButtonLink href="/market" variant="ghost">
             See all
           </ButtonLink>
         </div>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {tools.slice(0, 6).map((l) => (
-            <ListingCard key={l.slug} l={l} />
+        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            ...KINDS.map((k) => ({ kind: k as string, label: KIND_LABEL[k], n: tools.filter((t) => t.kind === k).length, blurb: KIND_BLURB[k] })),
+            { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude by the token" },
+            { kind: "service", label: KIND_LABEL.service, n: 0, blurb: "Open to sellers" },
+          ].map((c) => (
+            <Link key={c.kind} href={`/market?kind=${c.kind}`} className="bg-surface p-5 hover:bg-raised">
+              <p className="font-mono text-2xl text-toll">{c.n}</p>
+              <p className="mt-1 font-medium">{c.label}</p>
+              <p className="mt-1 text-xs text-dim">{c.blurb}</p>
+            </Link>
           ))}
+        </div>
+        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURED.map((slug) => tools.find((t) => t.slug === slug))
+            .filter((l) => l !== undefined)
+            .map((l) => (
+              <ListingCard key={l.slug} l={l} />
+            ))}
         </div>
       </section>
 

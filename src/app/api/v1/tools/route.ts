@@ -6,6 +6,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const tools = await listListings({
       category: url.searchParams.get("category") ?? undefined,
+      kind: url.searchParams.get("kind") ?? undefined,
       q: url.searchParams.get("q") ?? undefined,
     });
     return Response.json(
@@ -13,6 +14,7 @@ export async function GET(req: Request) {
         data: tools.map((t) => ({
           slug: t.slug,
           name: t.name,
+          kind: t.kind,
           category: t.category,
           summary: t.summary,
           seller: t.seller,

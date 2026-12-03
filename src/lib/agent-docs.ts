@@ -1,6 +1,18 @@
 import "server-only";
-import { listListings } from "./catalog";
+import { listListings, type Listing } from "./catalog";
+import { KIND_LABEL, KINDS } from "./categories";
 import { formatUsd } from "./money";
+
+function catalogTables(tools: Listing[]): string {
+  return KINDS.map((k) => {
+    const rows = tools.filter((t) => t.kind === k);
+    if (rows.length === 0) return "";
+    const lines = rows.map((t) => `| \`${t.slug}\` | ${formatUsd(t.priceMicros)} | ${t.summary} |`).join("\n");
+    return `### ${KIND_LABEL[k]}\n\n| slug | price/call | what it does |\n|---|---|---|\n${lines}\n`;
+  })
+    .filter(Boolean)
+    .join("\n");
+}
 import { availableModels } from "./models";
 
 /** The SKILL.md an agent reads to connect itself. Generated live so prices stay current. */
@@ -65,12 +77,11 @@ ${
 
 Call \`get_balance\` (MCP) or \`GET /api/v1/balance\`. A JSON balance means you are connected.
 
-## Current tools
+## Current catalog (${tools.length} resources)
 
-| slug | price/call | what it does |
-|---|---|---|
-${tools.map((t) => `| \`${t.slug}\` | ${formatUsd(t.priceMicros)} | ${t.summary} |`).join("\n")}
+Kinds: **api** (one lookup or action), **data** (datasets and records), **skill** (an AI task done by Claude), **run** (a multi-step report with a table and CSV). All are called the same way, with \`run_tool\` or \`POST /api/v1/tools/{slug}/run\`.
 
+${catalogTables(tools)}
 Input schemas: \`GET ${base}/api/v1/tools/{slug}\`.
 `;
 }

@@ -1,2 +1,16 @@
-/** Client-safe copy of the category list (catalog.ts is server-only). */
-export const CATEGORIES_CLIENT = ["search", "data", "finance", "web", "ai", "other"] as const;
+/** Client-safe lists shared by the catalog, market UI and seller form. */
+
+export const CATEGORIES_CLIENT = ["search", "dev", "web", "geo", "finance", "science", "utility", "ai", "other"] as const;
+
+/** Resource kinds shown as market tabs. Models are listed separately (token-billed). */
+export const KINDS = ["api", "data", "skill", "run"] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const KIND_LABEL: Record<Kind | "model" | "service", string> = {
+  api: "APIs",
+  data: "Data",
+  skill: "Skills",
+  run: "Runs",
+  model: "Models",
+  service: "Services",
+};

@@ -11,7 +11,10 @@ export function ListingCard({ l }: { l: Listing }) {
     >
       <div className="flex items-start justify-between gap-3">
         <code className="font-mono text-[13px] text-fg group-hover:text-toll">{l.slug}</code>
-        <Pill>{l.category}</Pill>
+        <div className="flex shrink-0 gap-1.5">
+          {l.kind !== "api" && <Pill tone="toll">{l.kind}</Pill>}
+          <Pill>{l.category}</Pill>
+        </div>
       </div>
       <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{l.summary}</p>
       <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs">

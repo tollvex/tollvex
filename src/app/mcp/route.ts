@@ -1,4 +1,5 @@
-import { listListings } from "@/lib/catalog";
+import { CATEGORIES, listListings } from "@/lib/catalog";
+import { KINDS } from "@/lib/categories";
 import { ApiError, authenticate, CORS_HEADERS, getBalance, runListing } from "@/lib/gateway";
 import { formatUsd } from "@/lib/money";
 
@@ -19,7 +20,9 @@ const TOOLS = [
       type: "object",
       properties: {
         query: { type: "string", description: "Free-text search, e.g. 'weather' or 'github'" },
-        category: { type: "string", description: "Optional: search, data, finance, web, ai, other" },
+        kind: { type: "string", enum: [...KINDS], description: "Optional: api, data, skill (AI tasks) or run (multi-step reports)" },
+        category: { type: "string", enum: [...CATEGORIES], description: "Optional category filter" },
+        limit: { type: "integer", description: "Max results, default 15" },
       },
     },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -56,16 +59,22 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
       const list = await listListings({
         q: typeof args.query === "string" ? args.query : undefined,
         category: typeof args.category === "string" ? args.category : undefined,
+        kind: typeof args.kind === "string" ? args.kind : undefined,
       });
-      const out = list.map((l) => ({
+      const max = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
+      const out = list.slice(0, max).map((l) => ({
         slug: l.slug,
+        kind: l.kind,
         name: l.name,
         summary: l.summary,
         price: formatUsd(l.priceMicros) + " per call",
         input_schema: l.inputSchema,
         example_input: l.example,
       }));
-      return text(out.length ? JSON.stringify(out, null, 2) : "No tools matched.");
+      const more = list.length > max ? `
+
+${list.length - max} more match; narrow the query or raise limit.` : "";
+      return text(out.length ? JSON.stringify(out, null, 2) + more : "No tools matched. Try fewer words, or omit query to list everything.");
     }
     const caller = await authenticate(req);
     if (name === "get_balance") {

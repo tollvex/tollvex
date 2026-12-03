@@ -27,7 +27,7 @@ const dash = await fetch(BASE + "/dashboard", { redirect: "manual" });
 check("dashboard redirects when signed out", dash.status >= 300 && dash.status < 400, String(dash.status));
 
 const cat = await (await fetch(BASE + "/api/v1/tools")).json();
-check("catalog lists 8 builtins", cat.data.length >= 8, String(cat.data.length));
+check("catalog lists 50+ resources", cat.data.length >= 50, String(cat.data.length));
 
 const run = async (slug, input, headers = H) => {
   const r = await fetch(`${BASE}/api/v1/tools/${slug}/run`, { method: "POST", headers, body: JSON.stringify({ input }) });
@@ -36,7 +36,9 @@ const run = async (slug, input, headers = H) => {
 
 const bal = async () => Number((await db.execute({ sql: "SELECT balance_micros FROM users WHERE id=?", args: [uid] })).rows[0].balance_micros);
 
-for (const t of cat.data) {
+// Full per-tool coverage lives in catalog-smoke.mjs; this runs a cheap core set.
+const CORE = ["weather.current", "wikipedia.search", "fx.rates", "web.read"];
+for (const t of cat.data.filter((x) => CORE.includes(x.slug))) {
   const before = await bal();
   const r = await run(t.slug, t.example_input);
   const after = await bal();

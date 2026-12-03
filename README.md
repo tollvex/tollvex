@@ -29,7 +29,24 @@ npm.cmd run credit -- you@example.com 5
 | `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_balance` |
 | `/SKILL.md`, `/llms.txt` | Instructions for agents, generated live from the catalog |
 
-Code map: `src/lib/gateway.ts` (auth, metering, billing), `src/lib/builtin-tools.ts` (8 first-party tools on free public APIs), `src/lib/catalog.ts`, `src/lib/net.ts` (SSRF-guarded fetch), `src/app/actions.ts` (form actions).
+Code map:
+
+- `src/lib/gateway.ts`: auth, metering and billing.
+- `src/lib/tools/`: first-party catalog, one file per area (search, dev, geo, finance, science, utility, skills, runs).
+- `src/lib/catalog.ts`: merges first-party and seller listings.
+- `src/lib/net.ts`: SSRF-guarded fetch.
+- `src/app/actions.ts`: form actions.
+
+Catalog kinds:
+
+- **api**: one lookup or action.
+- **data**: datasets and records.
+- **skill**: an AI task done by Claude, sold at a fixed price with capped input and output.
+- **run**: a multi-step report with a table and CSV.
+
+Models are billed per token. Tools that need a free upstream key (`requiresEnv`) stay hidden until that key is set; see `.env.example`.
+
+Run `node scripts/catalog-smoke.mjs` to exercise every resource with its example input.
 
 Money is stored as integer micro-dollars (`1_000_000` = $1).
 
