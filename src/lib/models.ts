@@ -70,17 +70,6 @@ export const MODELS: ModelDef[] = [
     summary: "Google Gemma 4 MoE: cheapest general model here, on Cloudflare Workers AI.",
   },
   {
-    id: "deepseek-v4.1-flash",
-    name: "DeepSeek V4.1 Flash",
-    provider: "workers-ai",
-    upstreamId: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-    inputMicrosPer1M: usd(0.3),
-    outputMicrosPer1M: usd(1.2),
-    contextWindow: 1048576,
-    maxOutput: 8_192,
-    summary: "DeepSeek V4.1 Flash with a 1M context, on Cloudflare Workers AI.",
-  },
-  {
     id: "claude-haiku-5-5",
     name: "Claude Haiku 5.5",
     provider: "anthropic",

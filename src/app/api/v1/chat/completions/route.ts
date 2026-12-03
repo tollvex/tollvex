@@ -95,10 +95,13 @@ async function viaWorkersAi(
   started: number,
   bill: (u: ChatUsage | undefined) => Promise<number>,
 ) {
+  if (body.tools || body.functions) throw new ApiError(400, "invalid_request", "tool calling is not supported on Workers AI routes yet");
+  // These models reason before answering; below ~1k tokens they often return an empty answer.
+  const MIN_REASONING_BUDGET = 1_024;
   const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? 4_096);
   const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
   if (affordable < 16) throw new ApiError(402, "insufficient_balance", "Balance too low for this prompt. Top up in the dashboard.");
-  const maxTokens = Math.max(1, Math.min(requested || 4_096, affordable, model.maxOutput));
+  const maxTokens = Math.max(1, Math.min(Math.max(requested || 4_096, MIN_REASONING_BUDGET), affordable, model.maxOutput));
 
   let r;
   try {
