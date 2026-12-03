@@ -15,6 +15,7 @@ const TOC = [
   ["mcp", "MCP server"],
   ["models", "Models API"],
   ["billing", "Billing"],
+  ["x402", "x402 (USDC)"],
   ["errors", "Errors"],
   ["sellers", "Selling"],
 ];
@@ -151,13 +152,31 @@ r = client.chat.completions.create(
 
         <h2 id="billing">Billing</h2>
         <ul>
-          <li>Prepaid balance only. No subscriptions. Agents cannot top up.</li>
+          <li>Prepaid balance, or pay per call with USDC over x402. No subscriptions.</li>
           <li>Tools: listed price per successful call. Non-2xx upstream responses and timeouts are not billed.</li>
           <li>
             Models: per token, at the listed input/output rates. Because tokens are known only after the response, a
             long completion can take the balance slightly below zero; new calls are refused until you top up.
           </li>
-          <li>Card and crypto top-ups are not live yet.</li>
+          <li>Top up with USDC from the dashboard, or over x402 (below). Card payments are not live yet.</li>
+        </ul>
+
+        <h2 id="x402">Pay with x402 (USDC)</h2>
+        <p>
+          Tollvex speaks <a href="https://docs.x402.org">x402</a> v2: exact scheme, USDC via EIP-3009 on Base, Polygon,
+          Arbitrum and Avalanche. Payments go straight to Tollvex&apos;s address and the payer needs no gas.
+        </p>
+        <ul>
+          <li>
+            <strong>Per call, no account:</strong> call <code>POST /api/v1/tools/{"{slug}"}/run</code> without a key. You
+            get <code>402</code> with a <code>PAYMENT-REQUIRED</code> header; resend with <code>PAYMENT-SIGNATURE</code>.
+            The payment settles only if the tool succeeds, and the response carries <code>PAYMENT-RESPONSE</code> with the
+            transaction. Minimum per-call charge is $0.001.
+          </li>
+          <li>
+            <strong>Top-up:</strong> <code>POST /api/v1/topup?amount=5</code> with your API key, then pay the 402 the same
+            way. The balance is credited once per on-chain transaction. Networks and limits: <code>GET /api/v1/topup</code>.
+          </li>
         </ul>
 
         <h2 id="errors">Errors</h2>

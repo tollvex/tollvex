@@ -73,6 +73,18 @@ CREATE TABLE IF NOT EXISTS email_codes (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS email_codes_user ON email_codes(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  user_id TEXT,
+  resource TEXT NOT NULL,
+  network TEXT NOT NULL,
+  payer TEXT NOT NULL,
+  amount_micros INTEGER NOT NULL,
+  tx TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (network, tx)
+);
 `;
 
 /** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */

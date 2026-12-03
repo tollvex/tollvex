@@ -32,7 +32,7 @@ Tollvex gives you one API key for many tools. Each successful call debits the us
 
 - Ask the user for their API key; never invent one. Keys start with \`tvx_\`. Store it as the env var \`TOLLVEX_API_KEY\`.
 - Before running a tool that costs more than $0.01 per call, or before more than 20 calls in one task, tell the user the expected cost.
-- Never try to top up the balance yourself. If you get \`insufficient_balance\`, tell the user to top up at ${base}/dashboard.
+- Never top up or pay with x402 unless the user explicitly approved that amount. If you get \`insufficient_balance\`, tell the user to top up at ${base}/dashboard.
 
 ## Step 1: get a key
 
@@ -73,6 +73,12 @@ ${
 `
     : ""
 }
+## Paying with USDC (x402)
+
+No account needed for single calls: \`POST /api/v1/tools/{slug}/run\` without a key answers **HTTP 402** with x402 v2 payment requirements (\`PAYMENT-REQUIRED\` header, same JSON in the body). Pay with any x402 client (exact scheme, USDC via EIP-3009) by resending the request with a \`PAYMENT-SIGNATURE\` header. The payment settles only if the tool succeeds. Per-call x402 charges are at least $0.001.
+
+Top up a key's balance: \`POST /api/v1/topup?amount=5\` with your API key, then pay the 402 the same way. Networks and limits: \`GET /api/v1/topup\`.
+
 ## Step 3: verify
 
 Call \`get_balance\` (MCP) or \`GET /api/v1/balance\`. A JSON balance means you are connected.

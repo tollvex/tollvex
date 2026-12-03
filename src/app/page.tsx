@@ -51,7 +51,7 @@ const FAQ = [
   },
   {
     q: "How do I top up?",
-    a: "Card and crypto top-ups are not live yet. During the beta, credit is added by the Tollvex team.",
+    a: "With USDC from the dashboard (any browser wallet, no gas), or by your agent over x402 when you approve it. Base, Polygon, Arbitrum and Avalanche are supported. Card payments are not live yet.",
   },
 ];
 

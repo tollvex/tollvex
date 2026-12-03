@@ -6,6 +6,7 @@ import { listingsBySeller } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { formatUsd } from "@/lib/money";
 import { NewKeyForm } from "@/components/forms";
+import { TopUp } from "@/components/topup";
 import { Card, Eyebrow, Pill } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -59,9 +60,15 @@ export default async function Dashboard() {
           </div>
         ))}
       </div>
-      <p className="-mt-8 text-sm text-dim">
-        Top-ups by card or crypto are not live yet. During the beta, contact the Tollvex team for credit.
-      </p>
+      <section>
+        <h2 className="text-xl font-semibold">Top up</h2>
+        <p className="mt-1 text-sm text-muted">
+          Pay with USDC from a browser wallet. Agents can also top up themselves with x402: <code className="font-mono text-xs">POST /api/v1/topup?amount=5</code>.
+        </p>
+        <Card className="mt-4 p-5">
+          <TopUp />
+        </Card>
+      </section>
 
       {!user.email_verified_at && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-toll/40 bg-toll-soft p-5">

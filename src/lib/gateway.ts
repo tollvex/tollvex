@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { BUILTIN_TOOLS } from "./tools";
-import { getListing, type SellerListing } from "./catalog";
+import { getListing, type Listing, type SellerListing } from "./catalog";
 import { db, newId, now } from "./db";
 import { SESSION_COOKIE, userFromApiKey, userFromSessionToken, type User } from "./auth";
 import { SELLER_SHARE } from "./money";
@@ -19,8 +19,13 @@ export type Caller = { user: User; apiKeyId: string | null };
 export const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "authorization, content-type, x-api-key, mcp-protocol-version, mcp-session-id",
+  "access-control-allow-headers": "authorization, content-type, x-api-key, mcp-protocol-version, mcp-session-id, payment-signature",
+  "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE",
 };
+
+/** True when the request carries any Tollvex credential (API key or web session marker). */
+export const hasCredentials = (req: Request) =>
+  !!(req.headers.get("authorization") || req.headers.get("x-api-key") || req.headers.get("x-tollvex-client") === "web");
 
 export function errorResponse(e: unknown): Response {
   const err =
@@ -172,16 +177,25 @@ export type RunResult = {
 };
 
 /** Run a listing for a caller. Failed calls are recorded but never charged. */
-export async function runListing(caller: Caller, slug: string, rawInput: unknown): Promise<RunResult> {
+/** Looks up a live listing and validates input against its schema. */
+export async function prepareRun(slug: string, rawInput: unknown): Promise<{ listing: Listing | SellerListing; input: Record<string, unknown> }> {
   const listing = await getListing(slug);
   if (!listing || listing.status !== "live") throw new ApiError(404, "not_found", `No live listing "${slug}"`);
-
-  let input: Record<string, unknown>;
   try {
-    input = validateInput(listing.inputSchema, rawInput);
+    return { listing, input: validateInput(listing.inputSchema, rawInput) };
   } catch (e) {
     throw new ApiError(400, "invalid_input", (e as Error).message);
   }
+}
+
+/** Runs a listing without any billing. Throws the upstream error as-is. */
+export async function executeListing(listing: Listing | SellerListing, input: Record<string, unknown>, requestId: string): Promise<unknown> {
+  if (listing.firstParty) return BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!.run(input);
+  return callSeller(listing as SellerListing, input, requestId);
+}
+
+export async function runListing(caller: Caller, slug: string, rawInput: unknown): Promise<RunResult> {
+  const { listing, input } = await prepareRun(slug, rawInput);
 
   const price = listing.priceMicros;
   if ((await getBalance(caller.user.id)) < price) {
@@ -193,12 +207,7 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: slug, kind: "tool" as const, units: "1 call" };
   let output: unknown;
   try {
-    if (listing.firstParty) {
-      const tool = BUILTIN_TOOLS.find((t) => t.slug === slug)!;
-      output = await tool.run(input);
-    } else {
-      output = await callSeller(listing as SellerListing, input, requestId);
-    }
+    output = await executeListing(listing, input, requestId);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     await recordFailure({ ...base, error: message.slice(0, 500), latencyMs: Date.now() - started });
@@ -220,4 +229,54 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
     balance_usd_micros: await getBalance(caller.user.id),
     latency_ms: latencyMs,
   };
+}
+
+/**
+ * Records a settled x402 payment exactly once (unique per network + tx).
+ * Top-ups credit the user's balance; paid calls to seller listings credit the seller's share.
+ */
+export async function recordX402Payment(p: {
+  kind: "call" | "topup";
+  userId: string | null;
+  resource: string;
+  network: string;
+  payer: string;
+  amountMicros: number;
+  tx: string;
+  sellerId?: string;
+}): Promise<{ id: string; duplicate: boolean }> {
+  const c = await db();
+  const id = newId();
+  const ts = now();
+  const tx = await c.transaction("write");
+  try {
+    const dup = await tx.execute({ sql: "SELECT id FROM payments WHERE network = ? AND tx = ?", args: [p.network, p.tx] });
+    if (dup.rows.length) {
+      await tx.rollback();
+      return { id: String(dup.rows[0].id), duplicate: true };
+    }
+    await tx.execute({
+      sql: "INSERT INTO payments (id, kind, user_id, resource, network, payer, amount_micros, tx, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      args: [id, p.kind, p.userId, p.resource, p.network, p.payer, p.amountMicros, p.tx, ts],
+    });
+    if (p.kind === "topup" && p.userId) {
+      await tx.execute({ sql: "UPDATE users SET balance_micros = balance_micros + ? WHERE id = ?", args: [p.amountMicros, p.userId] });
+      await tx.execute({
+        sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'x402_topup', ?, ?)",
+        args: [newId(), p.userId, p.amountMicros, `${p.network}:${p.tx}`, ts],
+      });
+    }
+    if (p.sellerId) {
+      const share = Math.floor(p.amountMicros * SELLER_SHARE);
+      await tx.execute({ sql: "UPDATE users SET earnings_micros = earnings_micros + ? WHERE id = ?", args: [share, p.sellerId] });
+      await tx.execute({
+        sql: "INSERT INTO ledger (id, user_id, delta_micros, reason, ref, created_at) VALUES (?, ?, ?, 'seller_earning', ?, ?)",
+        args: [newId(), p.sellerId, share, id, ts],
+      });
+    }
+    await tx.commit();
+    return { id, duplicate: false };
+  } finally {
+    tx.close();
+  }
 }
