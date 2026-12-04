@@ -143,6 +143,34 @@ export default async function Docs() {
         <h3>Limits and recent usage</h3>
         <CodeBlock title="GET" code={`GET ${base}/api/v1/usage`} />
 
+        <h2 id="sdks">SDKs, CLI and OpenAPI</h2>
+        <p>
+          Official clients wrap the REST API: <code>npm install tollvex</code> (TypeScript, with a CLI) and{" "}
+          <code>pip install tollvex</code> (Python, standard library only). Both read <code>TOLLVEX_API_KEY</code>.
+        </p>
+        <CodeBlock
+          title="TypeScript"
+          code={`import { Tollvex } from "tollvex";
+
+const tv = new Tollvex();
+const r = await tv.run("weather.current", { city: "Lisbon" });
+console.log(r.output, r.attribution);`}
+        />
+        <CodeBlock
+          title="Python"
+          code={`from tollvex import Tollvex
+
+tv = Tollvex()
+r = tv.run("weather.current", {"city": "Lisbon"})
+print(r["output"], r.get("attribution"))`}
+        />
+        <CodeBlock title="CLI" code={`npx tollvex search weather
+npx tollvex run weather.current city=Lisbon`} />
+        <p>
+          The full API is described in <Link href="/openapi.json">/openapi.json</Link> (OpenAPI 3.1), with one typed
+          operation per tool, so OpenAPI-based agent frameworks and code generators can load every tool directly.
+        </p>
+
         <h2 id="mcp">MCP server</h2>
         <p>
           Endpoint <code>{base}/mcp</code>, Streamable HTTP transport, stateless JSON responses, Bearer auth. Tools:{" "}

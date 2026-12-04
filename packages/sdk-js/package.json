@@ -1,0 +1,44 @@
+{
+  "name": "tollvex",
+  "version": "0.1.0",
+  "description": "Official client and CLI for Tollvex, the toll-free road for AI agents: one free API key for tools, data and models.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "tollvex": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "mcp",
+    "tools",
+    "api",
+    "llm",
+    "free"
+  ],
+  "homepage": "https://tollvex.com/docs",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^20.19.43"
+  }
+}

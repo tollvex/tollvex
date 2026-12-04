@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Published packages have their own builds.
+    "packages/**/dist/**",
     // Cloudflare build output
     ".open-next/**",
     ".wrangler/**",

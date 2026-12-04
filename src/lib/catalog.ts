@@ -83,6 +83,21 @@ export function toPublic(l: Listing | SellerListing): Listing {
   return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status };
 }
 
+/** Public JSON shape of a tool, shared by the list and single-tool endpoints. */
+export const toolJson = (t: Listing) => ({
+  slug: t.slug,
+  name: t.name,
+  kind: t.kind,
+  category: t.category,
+  summary: t.summary,
+  description: t.description,
+  seller: t.seller,
+  free: true,
+  ...(t.attribution ? { attribution: t.attribution } : {}),
+  input_schema: t.inputSchema,
+  example_input: t.example,
+});
+
 export type ListingFilter = { category?: string; kind?: string; q?: string };
 
 /**

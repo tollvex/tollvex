@@ -49,3 +49,7 @@ next-env.d.ts
 /.wrangler
 .dev.vars*
 .secrets.local
+
+# published packages: deps and build output
+packages/*/node_modules/
+packages/*/dist/

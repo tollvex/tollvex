@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tollvex"
+version = "0.1.0"
+description = "Official client for Tollvex, the toll-free road for AI agents: one free API key for tools, data and models."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.8"
+dependencies = []
+keywords = ["ai", "agents", "mcp", "tools", "api", "llm", "free"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Intended Audience :: Developers",
+]
+
+[project.urls]
+Homepage = "https://tollvex.com"
+Documentation = "https://tollvex.com/docs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tollvex"]

@@ -1,4 +1,4 @@
-import { listListings } from "@/lib/catalog";
+import { listListings, toolJson } from "@/lib/catalog";
 import { CORS_HEADERS, errorResponse } from "@/lib/gateway";
 
 export async function GET(req: Request) {
@@ -11,18 +11,7 @@ export async function GET(req: Request) {
     });
     return Response.json(
       {
-        data: tools.map((t) => ({
-          slug: t.slug,
-          name: t.name,
-          kind: t.kind,
-          category: t.category,
-          summary: t.summary,
-          seller: t.seller,
-          free: true,
-          ...(t.attribution ? { attribution: t.attribution } : {}),
-          input_schema: t.inputSchema,
-          example_input: t.example,
-        })),
+        data: tools.map(toolJson),
       },
       { headers: CORS_HEADERS },
     );
