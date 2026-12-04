@@ -1,0 +1,6 @@
+{
+  "name": "my-tollvex-tool",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-25"
+  // Set the secret from your Tollvex listing: npx wrangler secret put TOLLVEX_SECRET
+}
