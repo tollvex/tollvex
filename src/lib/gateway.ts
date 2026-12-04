@@ -148,6 +148,81 @@ export async function executeListing(listing: Listing | SellerListing, input: Re
   return callSeller(listing as SellerListing, input, requestId);
 }
 
+export const MAX_BATCH = 10;
+
+export type BatchItem =
+  | { index: number; tool: string; ok: true; request_id: string; output: unknown; attribution?: string; latency_ms: number }
+  | { index: number; tool: string; ok: false; error: { code: string; message: string }; latency_ms: number };
+
+/**
+ * Runs up to MAX_BATCH tool calls in parallel. The whole batch must fit in the
+ * caller's remaining daily limits; after that each call succeeds or fails on its
+ * own. Quota is read once and usage is written in one round trip, which keeps a
+ * full batch under the Workers per-request subrequest limit.
+ */
+export async function runBatch(caller: Caller, calls: { tool: string; input?: unknown }[]): Promise<{ results: BatchItem[]; quota: QuotaStatus }> {
+  const [q, prepared] = await Promise.all([
+    quotaStatus(caller.user.id),
+    Promise.all(
+      calls.map((c) =>
+        prepareRun(c.tool, c.input ?? {}).then(
+          (p) => ({ ok: true as const, ...p }),
+          (e: unknown) => ({ ok: false as const, error: e instanceof ApiError ? e : new ApiError(400, "invalid_request", String(e)) }),
+        ),
+      ),
+    ),
+  ]);
+
+  const plain = prepared.filter((p) => p.ok && !(p.listing.aiCostMicros ?? 0)).length;
+  const ai = prepared.reduce((s, p) => s + (p.ok ? (p.listing.aiCostMicros ?? 0) : 0), 0);
+  if (q.tool_calls.used + plain > q.tool_calls.limit) {
+    throw new QuotaError(`This batch needs ${plain} tool calls but only ${Math.max(0, q.tool_calls.limit - q.tool_calls.used)} are left today. Resets at ${q.resets_at}.`);
+  }
+  if (ai > 0) {
+    const left = Math.min(q.ai_usd_micros.limit - q.ai_usd_micros.used, q.claude_pool_usd_micros.limit - q.claude_pool_usd_micros.used);
+    if (left < ai) throw new QuotaError(`Free AI limit for today is not enough for this batch. Resets at ${q.resets_at}.`);
+  }
+
+  const rows: ReturnType<typeof usageStmt>[] = [];
+  const results = await Promise.all(
+    prepared.map(async (p, index): Promise<BatchItem> => {
+      const tool = calls[index].tool;
+      if (!p.ok) return { index, tool, ok: false, error: { code: p.error.code, message: p.error.message }, latency_ms: 0 };
+      const requestId = newId();
+      const started = Date.now();
+      const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: tool, kind: "tool" as const, units: "1 call (batch)" };
+      try {
+        const output = await executeListing(p.listing, p.input, requestId);
+        const latency = Date.now() - started;
+        rows.push(usageStmt(requestId, { ...base, costMicros: p.listing.aiCostMicros ?? 0, status: "ok", latencyMs: latency }));
+        return { index, tool, ok: true, request_id: requestId, output, ...(p.listing.attribution ? { attribution: p.listing.attribution } : {}), latency_ms: latency };
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const latency = Date.now() - started;
+        rows.push(usageStmt(newId(), { ...base, costMicros: 0, status: "error", error: message.slice(0, 500), latencyMs: latency }));
+        return { index, tool, ok: false, error: { code: "upstream_error", message: `${tool} failed: ${message}` }, latency_ms: latency };
+      }
+    }),
+  );
+  if (rows.length) await (await db()).batch(rows, "write");
+
+  // Quota after the batch, computed locally instead of a second read.
+  const costs = results.filter((r) => r.ok).map((r) => {
+    const p = prepared[r.index];
+    return { cost: p.ok ? (p.listing.aiCostMicros ?? 0) : 0, claude: r.tool.startsWith("skill.") };
+  });
+  const sum = (xs: { cost: number }[]) => xs.reduce((s, x) => s + x.cost, 0);
+  return {
+    results,
+    quota: {
+      ...q,
+      tool_calls: { ...q.tool_calls, used: q.tool_calls.used + costs.filter((c) => !c.cost).length },
+      ai_usd_micros: { ...q.ai_usd_micros, used: q.ai_usd_micros.used + sum(costs) },
+      claude_pool_usd_micros: { ...q.claude_pool_usd_micros, used: q.claude_pool_usd_micros.used + sum(costs.filter((c) => c.claude)) },
+    },
+  };
+}
+
 /** Run a listing for a caller, within the free daily limits. Failed calls do not count. */
 export async function runListing(caller: Caller, slug: string, rawInput: unknown, opts: { quota?: boolean } = {}): Promise<RunResult> {
   const { listing, input } = await prepareRun(slug, rawInput);

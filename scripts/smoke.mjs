@@ -63,8 +63,54 @@ check("upstream failure not counted", r.status === 502 && (await okCalls()) === 
 const usageApi = await (await fetch(BASE + "/api/v1/usage", { headers: H })).json();
 check("usage API shows quota and calls", usageApi.recent_usage.length > 0 && usageApi.quota?.tool_calls?.used >= 4, JSON.stringify(usageApi.quota?.tool_calls));
 
+// Batch: mixed good and bad calls, run in parallel, only successes count.
+const batch = async (calls, headers = H) => {
+  const res = await fetch(`${BASE}/api/v1/batch`, { method: "POST", headers, body: JSON.stringify({ calls }) });
+  return { status: res.status, json: await res.json() };
+};
+before = await okCalls();
+const goodCalls = [
+  { tool: "weather.current", input: { city: "Lisbon" } },
+  { tool: "fx.rates", input: { base: "EUR", symbols: ["USD"] } },
+  { tool: "wikipedia.search", input: { query: "Lisbon" } },
+  { tool: "crypto.price", input: { symbols: ["BTC"] } },
+  { tool: "time.convert", input: { zones: ["Asia/Tokyo"] } },
+  { tool: "weather.current", input: { city: "Oslo" } },
+  { tool: "fx.rates", input: { base: "USD", symbols: ["JPY"] } },
+  { tool: "weather.current", input: { city: "Tokyo" } },
+];
+const startedBatch = Date.now();
+r = await batch([...goodCalls, { tool: "weather.current", input: {} }, { tool: "nope.nothing" }]);
+const batchMs = Date.now() - startedBatch;
+const okN = r.json.results?.filter((x) => x.ok).length ?? 0;
+const failed = r.json.results?.filter((x) => !x.ok).map((x) => `${x.index}:${x.error.code}`) ?? [];
+check(
+  "batch of 10: results in order, bad calls fail alone, only successes counted",
+  r.status === 200 && r.json.results.length === 10 && r.json.results.every((x, i) => x.index === i) &&
+    failed.includes("8:invalid_input") && failed.includes("9:not_found") &&
+    (await okCalls()) === before + okN && r.json.quota?.tool_calls?.used >= okN,
+  `${r.status} ok=${okN} failed=${failed.join(",")} ${batchMs}ms`,
+);
+check("batch outputs carry attribution", r.json.results?.filter((x) => x.ok && x.tool === "weather.current").every((x) => !!x.attribution));
+r = await batch(Array.from({ length: 11 }, () => ({ tool: "fx.rates", input: {} })));
+check("batch of 11 → 400", r.status === 400 && r.json.error?.code === "batch_too_large");
+r = await batch([]);
+check("empty batch → 400", r.status === 400);
+r = await batch([{ tool: "fx.rates" }], { ...H, authorization: "Bearer tvx_nope" });
+check("batch bad key → 401", r.status === 401);
+
 // Fill today's tool-call limit with fake rows, expect 429, then remove them.
 const limit = usageApi.quota.tool_calls.limit;
+const usedNow = Number((await db.execute({ sql: "SELECT COUNT(*) AS n FROM usage WHERE user_id=? AND status='ok'", args: [uid] })).rows[0].n);
+const nearly = Array.from({ length: limit - usedNow - 1 }, () => ({
+  sql: "INSERT INTO usage (id,user_id,api_key_id,resource,kind,units,cost_micros,status,latency_ms,created_at) VALUES (?,?,NULL,'fake.fill','tool','1 call',0,'ok',0,?)",
+  args: [randomUUID(), uid, Date.now()],
+}));
+await db.batch(nearly, "write");
+before = await okCalls();
+r = await batch([{ tool: "fx.rates", input: { base: "EUR" } }, { tool: "fx.rates", input: { base: "USD" } }]);
+check("batch larger than what is left → 429, nothing run", r.status === 429 && (await okCalls()) === before, r.json.error?.message);
+await db.execute({ sql: "DELETE FROM usage WHERE user_id=? AND resource='fake.fill'", args: [uid] });
 const fill = Array.from({ length: limit }, () => ({
   sql: "INSERT INTO usage (id,user_id,api_key_id,resource,kind,units,cost_micros,status,latency_ms,created_at) VALUES (?,?,NULL,'fake.fill','tool','1 call',0,'ok',0,?)",
   args: [randomUUID(), uid, Date.now()],

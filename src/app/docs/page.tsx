@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MAX_BATCH } from "@/lib/gateway";
 import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
 import { formatUsd } from "@/lib/money";
@@ -96,6 +97,31 @@ export default async function Docs() {
     "claude_pool_usd_micros": { "used": 41000, "limit": ${LIMITS.claudeMicrosGlobalDay} },
     "resets_at": "…T00:00:00.000Z"
   }
+}`}
+        />
+        <h3>Run several tools at once</h3>
+        <p>
+          Up to {MAX_BATCH} calls in parallel in one request. The batch must fit in your remaining daily limits; after
+          that each call succeeds or fails on its own, and only successful calls count.
+        </p>
+        <CodeBlock
+          title="POST"
+          code={`POST ${base}/api/v1/batch
+{
+  "calls": [
+    { "tool": "weather.current", "input": { "city": "Lisbon" } },
+    { "tool": "fx.rates", "input": { "base": "EUR" } }
+  ]
+}`}
+        />
+        <CodeBlock
+          title="response 200"
+          code={`{
+  "results": [
+    { "index": 0, "tool": "weather.current", "ok": true, "request_id": "…", "output": { … }, "attribution": "…", "latency_ms": 380 },
+    { "index": 1, "tool": "fx.rates", "ok": false, "error": { "code": "invalid_input", "message": "…" }, "latency_ms": 0 }
+  ],
+  "quota": { … }
 }`}
         />
         <h3>Limits and recent usage</h3>

@@ -17,7 +17,7 @@ No setup is needed. The database is a SQLite file created at `./data/tollvex.db`
 |---|---|
 | `/` `/market` `/market/[slug]` `/docs` `/sellers` | Public pages. A listing's page has a "Try it" box that runs the tool. `/legal` lists terms, sources and licenses. |
 | `/signup` `/login` `/dashboard` | Accounts, API keys, usage, seller listings |
-| `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run` | Tools REST API |
+| `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run`, `POST /api/v1/batch` | Tools REST API (batch: up to 10 calls in parallel) |
 | `GET /api/v1/usage` | Today's free limits and the last 20 calls |
 | `POST /api/v1/chat/completions`, `GET /api/v1/models` | OpenAI-compatible model proxy. Enabled only when `ANTHROPIC_API_KEY` (Claude, via the official SDK, text only for now) or `OPENROUTER_API_KEY` is set. |
 | `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_usage` |
