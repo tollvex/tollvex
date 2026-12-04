@@ -105,6 +105,7 @@ const MIGRATIONS: { table: string; column: string; ddl: string }[] = [
   // Per-key policy (src/lib/keys.ts): JSON array of tool patterns or NULL for all, own daily limit, models on/off.
   { table: "api_keys", column: "scopes", ddl: "ALTER TABLE api_keys ADD COLUMN scopes TEXT" },
   { table: "api_keys", column: "daily_limit", ddl: "ALTER TABLE api_keys ADD COLUMN daily_limit INTEGER" },
+  { table: "users", column: "github_id", ddl: "ALTER TABLE users ADD COLUMN github_id TEXT" },
   { table: "api_keys", column: "allow_models", ddl: "ALTER TABLE api_keys ADD COLUMN allow_models INTEGER NOT NULL DEFAULT 1" },
 ];
 
@@ -114,6 +115,7 @@ async function migrate(client: Client) {
     const cols = await client.execute(`PRAGMA table_info(${m.table})`);
     if (!cols.rows.some((r) => r.name === m.column)) await client.execute(m.ddl);
   }
+  await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_github ON users(github_id)");
 }
 
 type DbState = { client: Client; ready: Promise<void> };
