@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
-import { createApiKey, createListing, type FormState } from "@/app/actions";
+import { startTransition, useActionState, type FormEvent } from "react";
+import { createApiKey, createListing, updateApiKeyPolicy, type FormState } from "@/app/actions";
 import { CATEGORIES_CLIENT } from "@/lib/categories";
 import { CopyButton } from "./code";
 import { Field, Input, Textarea } from "./ui";
@@ -19,18 +19,74 @@ function Secret({ state }: { state: FormState }) {
   );
 }
 
+/**
+ * Submit handler that keeps what the user typed when the action returns an
+ * error (a plain form action resets uncontrolled fields after every submit).
+ */
+const keepValues = (action: (fd: FormData) => void) => (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  startTransition(() => action(fd));
+};
+
+type PolicyValues = { tools: string; dailyLimit: string; models: boolean };
+
+/** Fields shared by the create and edit forms: allowed tools, own daily limit, models on/off. */
+function PolicyFields({ v }: { v: PolicyValues }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Field label="Allowed tools" hint="Empty = all. Slugs or patterns, comma separated: weather.*, fx.rates">
+        <Input name="tools" defaultValue={v.tools} placeholder="all tools" maxLength={1200} />
+      </Field>
+      <Field label="Daily call limit" hint="Empty = only your account limit">
+        <Input name="daily_limit" type="number" min={1} defaultValue={v.dailyLimit} placeholder="none" />
+      </Field>
+      <label className="flex items-center gap-2 text-sm text-muted md:col-span-2">
+        <input type="hidden" name="has_models" value="1" />
+        <input type="checkbox" name="models" defaultChecked={v.models} className="h-4 w-4 accent-[#ffb020]" />
+        Can use models (chat completions)
+      </label>
+    </div>
+  );
+}
+
+export function KeyPolicyForm({ id, v }: { id: string; v: PolicyValues }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(updateApiKeyPolicy, undefined);
+  return (
+    <form onSubmit={keepValues(action)} className="space-y-4 pt-3">
+      <input type="hidden" name="id" value={id} />
+      <PolicyFields v={v} />
+      <div className="flex items-center gap-3">
+        <button disabled={pending} className="h-9 rounded-md border border-line-strong px-3 text-sm hover:border-muted disabled:opacity-50 cursor-pointer">
+          Save
+        </button>
+        {state?.error && <span className="text-sm text-bad">{state.error}</span>}
+        {state?.ok && <span className="text-sm text-ok">{state.ok}</span>}
+      </div>
+    </form>
+  );
+}
+
 export function NewKeyForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(createApiKey, undefined);
   return (
     <div className="space-y-3">
-      <form action={action} className="flex gap-2">
-        <Input name="name" placeholder="Key name, e.g. claude-code" maxLength={40} />
-        <button
-          disabled={pending}
-          className="h-10 shrink-0 rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
-        >
-          Create key
-        </button>
+      <form onSubmit={keepValues(action)} className="space-y-3">
+        <div className="flex gap-2">
+          <Input name="name" placeholder="Key name, e.g. claude-code" maxLength={40} />
+          <button
+            disabled={pending}
+            className="h-10 shrink-0 rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+          >
+            Create key
+          </button>
+        </div>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-dim hover:text-fg">Options: limit this key to some tools, a daily limit, or no models</summary>
+          <div className="pt-3">
+            <PolicyFields v={{ tools: "", dailyLimit: "", models: true }} />
+          </div>
+        </details>
       </form>
       {state?.error && <p className="text-sm text-bad">{state.error}</p>}
       <Secret state={state} />
@@ -49,7 +105,7 @@ const SCHEMA_EXAMPLE = `{
 export function NewListingForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(createListing, undefined);
   return (
-    <form action={action} className="space-y-5">
+    <form onSubmit={keepValues(action)} className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Slug" hint='Format "yourname.tool", e.g. acme.lead-lookup'>
           <Input name="slug" required placeholder="acme.lead-lookup" />

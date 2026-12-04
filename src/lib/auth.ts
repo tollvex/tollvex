@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, newId, now } from "./db";
+import { policyFromRow, type KeyPolicy } from "./keys";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -115,17 +116,17 @@ export function generateApiKey() {
   return { key, prefix: key.slice(0, 12), hash: sha256(key) };
 }
 
-export async function userFromApiKey(key: string): Promise<{ user: User; apiKeyId: string } | null> {
+export async function userFromApiKey(key: string): Promise<{ user: User; apiKeyId: string; key: KeyPolicy } | null> {
   const c = await db();
   const r = await c.execute({
-    sql: `SELECT k.id AS key_id, u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at, u.email_verified_at
+    sql: `SELECT k.id AS key_id, k.scopes, k.daily_limit, k.allow_models, u.id, u.email, u.balance_micros, u.earnings_micros, u.created_at, u.email_verified_at
           FROM api_keys k JOIN users u ON u.id = k.user_id
           WHERE k.key_hash = ? AND k.revoked_at IS NULL`,
     args: [sha256(key)],
   });
-  const row = r.rows[0] as unknown as (User & { key_id: string }) | undefined;
+  const row = r.rows[0] as unknown as (User & { key_id: string; scopes: unknown; daily_limit: unknown; allow_models: unknown }) | undefined;
   if (!row) return null;
   await c.execute({ sql: "UPDATE api_keys SET last_used_at = ? WHERE id = ?", args: [now(), row.key_id] });
-  const { key_id, ...user } = row;
-  return { user: { ...user }, apiKeyId: key_id };
+  const { key_id, scopes, daily_limit, allow_models, ...user } = row;
+  return { user: { ...user }, apiKeyId: key_id, key: policyFromRow({ scopes, daily_limit, allow_models }) };
 }

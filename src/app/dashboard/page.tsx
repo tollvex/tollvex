@@ -6,7 +6,8 @@ import { listingsBySeller } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { quotaStatus, startOfUtcDay } from "@/lib/quota";
 import { formatUsd } from "@/lib/money";
-import { NewKeyForm } from "@/components/forms";
+import { KeyPolicyForm, NewKeyForm } from "@/components/forms";
+import { policyFromRow } from "@/lib/keys";
 import { Card, Eyebrow, Pill } from "@/components/ui";
 import { DailyCallsChart, TopToolsChart, type DayUsage } from "@/components/usage-charts";
 
@@ -22,9 +23,10 @@ export default async function Dashboard() {
   const user = await requireUser();
   const c = await db();
   const since = startOfUtcDay() - (DAYS - 1) * DAY_MS;
-  const [keys, usage, totals, listings, quota, daily, top] = await Promise.all([
+  const today = startOfUtcDay();
+  const [keys, usage, totals, listings, quota, daily, top, perKey] = await Promise.all([
     c.execute({
-      sql: "SELECT id, name, prefix, created_at, last_used_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
+      sql: "SELECT id, name, prefix, created_at, last_used_at, scopes, daily_limit, allow_models FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
       args: [user.id],
     }),
     c.execute({
@@ -52,7 +54,16 @@ export default async function Dashboard() {
             FROM usage WHERE user_id = ? AND created_at >= ? GROUP BY resource ORDER BY calls DESC, failed DESC LIMIT 8`,
       args: [user.id, since],
     }),
+    c.execute({
+      sql: `SELECT api_key_id,
+              SUM(CASE WHEN status = 'ok' AND created_at >= ? THEN 1 ELSE 0 END) AS today,
+              SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS ok,
+              SUM(CASE WHEN status = 'ok' THEN 0 ELSE 1 END) AS failed
+            FROM usage WHERE user_id = ? AND created_at >= ? AND api_key_id IS NOT NULL GROUP BY api_key_id`,
+      args: [today, user.id, since],
+    }),
   ]);
+  const keyStats = new Map(perKey.rows.map((r) => [String(r.api_key_id), { today: Number(r.today), ok: Number(r.ok), failed: Number(r.failed) }]));
 
   // One entry per UTC day, zero-filled, oldest first.
   const byDay = new Map(daily.rows.map((r) => [Number(r.d), r]));
@@ -122,19 +133,40 @@ export default async function Dashboard() {
           <NewKeyForm />
           {keys.rows.length > 0 && (
             <ul className="mt-5 divide-y divide-line border-t border-line">
-              {keys.rows.map((k) => (
-                <li key={String(k.id)} className="flex flex-wrap items-center gap-4 py-3 text-sm">
-                  <span className="font-medium">{String(k.name)}</span>
-                  <code className="font-mono text-xs text-dim">{String(k.prefix)}…</code>
-                  <span className="text-xs text-dim">
-                    {k.last_used_at ? `used ${fmtTime(Number(k.last_used_at))}` : "never used"}
-                  </span>
-                  <form action={revokeApiKey} className="ml-auto">
-                    <input type="hidden" name="id" value={String(k.id)} />
-                    <button className="text-xs text-bad hover:underline cursor-pointer">Revoke</button>
-                  </form>
-                </li>
-              ))}
+              {keys.rows.map((k) => {
+                const id = String(k.id);
+                const p = policyFromRow({ scopes: k.scopes, daily_limit: k.daily_limit, allow_models: k.allow_models });
+                const st = keyStats.get(id) ?? { today: 0, ok: 0, failed: 0 };
+                return (
+                  <li key={id} className="py-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <span className="font-medium">{String(k.name)}</span>
+                      <code className="font-mono text-xs text-dim">{String(k.prefix)}…</code>
+                      <span className="text-xs text-dim">
+                        {k.last_used_at ? `used ${fmtTime(Number(k.last_used_at))}` : "never used"}
+                      </span>
+                      <form action={revokeApiKey} className="ml-auto">
+                        <input type="hidden" name="id" value={id} />
+                        <button className="text-xs text-bad hover:underline cursor-pointer">Revoke</button>
+                      </form>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Pill tone={p.tools ? "toll" : "default"}>{p.tools ? `tools: ${p.tools.length > 3 ? `${p.tools.slice(0, 3).join(", ")} +${p.tools.length - 3}` : p.tools.join(", ")}` : "all tools"}</Pill>
+                      <Pill tone={p.models ? "default" : "toll"}>{p.models ? "models on" : "no models"}</Pill>
+                      <Pill tone={p.dailyLimit ? "toll" : "default"}>
+                        {p.dailyLimit ? `${st.today.toLocaleString("en-US")} / ${p.dailyLimit.toLocaleString("en-US")} today` : `${st.today.toLocaleString("en-US")} today`}
+                      </Pill>
+                      <span className="font-mono text-[11px] text-dim">
+                        {st.ok.toLocaleString("en-US")} calls in {DAYS} days{st.failed ? ` · ${st.failed} failed` : ""}
+                      </span>
+                    </div>
+                    <details className="mt-1">
+                      <summary className="cursor-pointer text-xs text-dim hover:text-fg">Edit limits</summary>
+                      <KeyPolicyForm id={id} v={{ tools: p.tools?.join(", ") ?? "", dailyLimit: p.dailyLimit ? String(p.dailyLimit) : "", models: p.models }} />
+                    </details>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>

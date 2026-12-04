@@ -73,6 +73,16 @@ export default async function Docs() {
           once when created; Tollvex stores only a hash. Revoke a key from the dashboard at any time.
         </p>
 
+        <h3>Per-key limits</h3>
+        <p>
+          Each key can be narrowed in the dashboard: allowed tools (slugs or patterns such as <code>weather.*</code>), its
+          own daily call limit on top of the account limit, and whether it may use the models API. Give an agent a key
+          that can only do its job. A call outside the key&apos;s tools returns <code>403 scope_denied</code>; a key past
+          its own limit returns <code>429 key_limit_reached</code>. <code>GET /api/v1/usage</code> shows the policy and
+          today&apos;s count for the key you call it with, and MCP <code>search_tools</code> lists only the tools that key
+          may run.
+        </p>
+
         <h2 id="tools">Tools API</h2>
         <h3>List tools (no key needed)</h3>
         <CodeBlock title="GET" code={`GET ${base}/api/v1/tools?q=search&category=finance`} />

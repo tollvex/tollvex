@@ -5,9 +5,10 @@ import { getListing, type Listing, type SellerListing } from "./catalog";
 import { db, newId, now } from "./db";
 import { SESSION_COOKIE, userFromApiKey, userFromSessionToken, type User } from "./auth";
 import { safeFetch } from "./net";
-import { assertAiBudget, assertToolCall, QuotaError, quotaStatus, type QuotaStatus } from "./quota";
+import { assertAiBudget, assertToolCall, QuotaError, quotaStatus, resetsAt, startOfUtcDay, type QuotaStatus } from "./quota";
 import { validateInput } from "./schema";
 import { cacheGet, cachePut } from "./cache";
+import { toolAllowed, type KeyPolicy } from "./keys";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -15,7 +16,35 @@ export class ApiError extends Error {
   }
 }
 
-export type Caller = { user: User; apiKeyId: string | null };
+/** `key` is set for API-key callers; session (web) callers have no key policy. */
+export type Caller = { user: User; apiKeyId: string | null; key?: KeyPolicy };
+
+/** Throws 403 when the caller's key may not use this tool. */
+export function assertToolScope(caller: Caller, slug: string) {
+  if (!toolAllowed(caller.key, slug)) {
+    throw new ApiError(403, "scope_denied", `This API key is not allowed to use "${slug}". Change its allowed tools in the dashboard.`);
+  }
+}
+
+/** Throws 403 when the caller's key may not use the models API. */
+export function assertModelScope(caller: Caller) {
+  if (caller.key && !caller.key.models) throw new ApiError(403, "scope_denied", "This API key is not allowed to use models. Change it in the dashboard.");
+}
+
+/** Throws 429 when `n` more calls would go over the key's own daily limit. One query, only for limited keys. */
+export async function assertKeyLimit(caller: Caller, n = 1) {
+  const limit = caller.key?.dailyLimit;
+  if (!limit || !caller.apiKeyId) return;
+  const c = await db();
+  const r = await c.execute({
+    sql: "SELECT COUNT(*) AS n FROM usage WHERE api_key_id = ? AND created_at >= ? AND status = 'ok'",
+    args: [caller.apiKeyId, startOfUtcDay()],
+  });
+  const used = Number(r.rows[0].n);
+  if (used + n > limit) {
+    throw new ApiError(429, "key_limit_reached", `This API key's daily limit of ${limit} calls is reached (${used} used). Resets at ${resetsAt()}.`);
+  }
+}
 
 export const CORS_HEADERS = {
   "access-control-allow-origin": "*",
@@ -184,7 +213,10 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
     quotaStatus(caller.user.id),
     Promise.all(
       calls.map((c) =>
-        prepareRun(c.tool, c.input ?? {}).then(
+        Promise.resolve()
+          .then(() => assertToolScope(caller, c.tool))
+          .then(() => prepareRun(c.tool, c.input ?? {}))
+          .then(
           (p) => ({ ok: true as const, ...p }),
           (e: unknown) => ({ ok: false as const, error: e instanceof ApiError ? e : new ApiError(400, "invalid_request", String(e)) }),
         ),
@@ -197,6 +229,7 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
   if (q.tool_calls.used + plain > q.tool_calls.limit) {
     throw new QuotaError(`This batch needs ${plain} tool calls but only ${Math.max(0, q.tool_calls.limit - q.tool_calls.used)} are left today. Resets at ${q.resets_at}.`);
   }
+  await assertKeyLimit(caller, prepared.filter((p) => p.ok).length);
   if (ai > 0) {
     const left = Math.min(q.ai_usd_micros.limit - q.ai_usd_micros.used, q.claude_pool_usd_micros.limit - q.claude_pool_usd_micros.used);
     if (left < ai) throw new QuotaError(`Free AI limit for today is not enough for this batch. Resets at ${q.resets_at}.`);
@@ -245,7 +278,9 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
 
 /** Run a listing for a caller, within the free daily limits. Failed calls do not count. */
 export async function runListing(caller: Caller, slug: string, rawInput: unknown, opts: { quota?: boolean } = {}): Promise<RunResult> {
+  assertToolScope(caller, slug);
   const { listing, input } = await prepareRun(slug, rawInput);
+  await assertKeyLimit(caller);
 
   // AI-backed tools (Claude skills) count their upstream cost against the AI limit; all others count as one call.
   const aiCost = listing.aiCostMicros ?? 0;

@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS usage (
 );
 CREATE INDEX IF NOT EXISTS usage_user_created ON usage(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS usage_created ON usage(created_at);
+CREATE INDEX IF NOT EXISTS usage_key_created ON usage(api_key_id, created_at);
 CREATE TABLE IF NOT EXISTS ledger (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -101,6 +102,10 @@ CREATE INDEX IF NOT EXISTS health_checked ON health_checks(checked_at);
 /** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */
 const MIGRATIONS: { table: string; column: string; ddl: string }[] = [
   { table: "users", column: "email_verified_at", ddl: "ALTER TABLE users ADD COLUMN email_verified_at INTEGER" },
+  // Per-key policy (src/lib/keys.ts): JSON array of tool patterns or NULL for all, own daily limit, models on/off.
+  { table: "api_keys", column: "scopes", ddl: "ALTER TABLE api_keys ADD COLUMN scopes TEXT" },
+  { table: "api_keys", column: "daily_limit", ddl: "ALTER TABLE api_keys ADD COLUMN daily_limit INTEGER" },
+  { table: "api_keys", column: "allow_models", ddl: "ALTER TABLE api_keys ADD COLUMN allow_models INTEGER NOT NULL DEFAULT 1" },
 ];
 
 async function migrate(client: Client) {

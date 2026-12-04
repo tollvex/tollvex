@@ -7,7 +7,7 @@ import {
   toAnthropicParams,
   type ChatUsage,
 } from "@/lib/anthropic-chat";
-import { ApiError, authenticate, CORS_HEADERS, errorResponse, recordFailure, recordUsage } from "@/lib/gateway";
+import { ApiError, assertKeyLimit, assertModelScope, authenticate, CORS_HEADERS, errorResponse, recordFailure, recordUsage } from "@/lib/gateway";
 import { aiBudget, resetsAt } from "@/lib/quota";
 import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
 import { workersAiChat, workersAiStream, WorkersAiError } from "@/lib/workers-ai";
@@ -29,6 +29,8 @@ export async function POST(req: Request) {
     }
     const model = findModel(String(body.model ?? ""));
     if (!model) throw new ApiError(404, "model_not_found", `Unknown model "${body.model}". See GET /api/v1/models`);
+    assertModelScope(caller);
+    await assertKeyLimit(caller);
     // Free: the "balance" is what is left of today's AI limit (Claude also shares a global daily pool).
     const balance = await aiBudget(caller.user.id, model.provider === "anthropic");
     if (balance < MIN_BALANCE_MICROS) {

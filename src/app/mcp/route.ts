@@ -2,6 +2,7 @@ import { CATEGORIES, listListings } from "@/lib/catalog";
 import { KINDS } from "@/lib/categories";
 import { ApiError, authenticate, CORS_HEADERS, runListing } from "@/lib/gateway";
 import { quotaStatus } from "@/lib/quota";
+import { describePolicy, toolAllowed } from "@/lib/keys";
 
 /**
  * MCP server over Streamable HTTP, stateless: every POST carries one JSON-RPC
@@ -56,11 +57,15 @@ const text = (t: string, isError = false) => ({ content: [{ type: "text", text: 
 async function callTool(req: Request, name: string, args: Record<string, unknown>) {
   try {
     if (name === "search_tools") {
-      const list = await listListings({
+      // No key needed; with a key, only the tools that key may run are listed.
+      const sentKey = /^Bearer\s+\S/i.test(req.headers.get("authorization") ?? "") || !!req.headers.get("x-api-key");
+      const searcher = sentKey ? await authenticate(req).catch(() => null) : null;
+      const found = await listListings({
         q: typeof args.query === "string" ? args.query : undefined,
         category: typeof args.category === "string" ? args.category : undefined,
         kind: typeof args.kind === "string" ? args.kind : undefined,
       });
+      const list = found.filter((l) => toolAllowed(searcher?.key, l.slug));
       const max = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
       const out = list.slice(0, max).map((l) => ({
         slug: l.slug,
@@ -77,13 +82,14 @@ ${list.length - max} more match; narrow the query or raise limit.` : "";
     }
     const caller = await authenticate(req);
     if (name === "get_usage") {
-      return text(JSON.stringify(await quotaStatus(caller.user.id), null, 2));
+      const q = await quotaStatus(caller.user.id);
+      return text(JSON.stringify(caller.key ? { ...q, key: describePolicy(caller.key) } : q, null, 2));
     }
     if (name === "run_tool") {
       const r = await runListing(caller, String(args.slug ?? ""), args.input ?? {});
       return text(
         JSON.stringify(
-          { output: r.output, attribution: r.attribution, request_id: r.request_id, quota: r.quota },
+          { output: r.output, attribution: r.attribution, ...(r.cached ? { cached: true, cache_age_s: r.cache_age_s } : {}), request_id: r.request_id, quota: r.quota },
           null,
           2,
         ),

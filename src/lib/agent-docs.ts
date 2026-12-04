@@ -33,7 +33,9 @@ Tollvex gives you one free API key for many tools. There is no billing. Each acc
 
 - Ask the user for their API key; never invent one. Keys start with \`tvx_\`. Store it as the env var \`TOLLVEX_API_KEY\`.
 - Every result has an \`attribution\` field naming the data source and license. Keep it when you show or reuse the output.
-- If you get \`429 daily_limit_reached\`, stop and tell the user when the limit resets; do not retry in a loop.
+- If you get \`429 daily_limit_reached\` or \`429 key_limit_reached\`, stop and tell the user when the limit resets; do not retry in a loop.
+- \`403 scope_denied\` means your key is not allowed that tool (or models). Tell the user; they can widen the key in the dashboard.
+- Need several independent lookups? Send them in one \`POST /api/v1/batch\` instead of one by one.
 - Do not use outputs to train AI models.
 
 ## Step 1: get a key

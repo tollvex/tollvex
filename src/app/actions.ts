@@ -17,6 +17,7 @@ import { baseUrl } from "@/lib/base-url";
 import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verification";
 import { assertPublicUrl } from "@/lib/net";
 import { isInputSchema } from "@/lib/schema";
+import { parseDailyLimit, parsePatterns } from "@/lib/keys";
 
 export type FormState = { error?: string; ok?: string; secret?: string } | undefined;
 
@@ -87,13 +88,40 @@ export async function createApiKey(_: FormState, form: FormData): Promise<FormSt
     args: [user.id],
   });
   if (Number(count.rows[0].n) >= 10) return { error: "Limit is 10 active keys. Revoke one first." };
+  const policy = policyFromForm(form);
+  if ("error" in policy) return { error: policy.error };
   const k = generateApiKey();
   await c.execute({
-    sql: "INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    args: [newId(), user.id, name, k.prefix, k.hash, now()],
+    sql: "INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_at, scopes, daily_limit, allow_models) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    args: [newId(), user.id, name, k.prefix, k.hash, now(), ...policy.args],
   });
   revalidatePath("/dashboard");
   return { ok: "Key created. Copy it now: it will not be shown again.", secret: k.key };
+}
+
+/** Reads the key policy fields shared by the create and edit forms. */
+function policyFromForm(form: FormData): { args: [string | null, number | null, number] } | { error: string } {
+  const tools = parsePatterns(String(form.get("tools") ?? ""));
+  if ("error" in tools) return tools;
+  const limit = parseDailyLimit(String(form.get("daily_limit") ?? ""));
+  if ("error" in limit) return limit;
+  // An unchecked checkbox sends nothing, so the forms add has_models=1 to tell "unchecked" from "not on this form".
+  const models = form.get("has_models") === "1" && form.get("models") !== "on" ? 0 : 1;
+  return { args: [tools.tools ? JSON.stringify(tools.tools) : null, limit.dailyLimit, models] };
+}
+
+export async function updateApiKeyPolicy(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const policy = policyFromForm(form);
+  if ("error" in policy) return { error: policy.error };
+  const c = await db();
+  const r = await c.execute({
+    sql: "UPDATE api_keys SET scopes = ?, daily_limit = ?, allow_models = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+    args: [...policy.args, String(form.get("id")), user.id],
+  });
+  if (!r.rowsAffected) return { error: "Key not found." };
+  revalidatePath("/dashboard");
+  return { ok: "Saved." };
 }
 
 export async function revokeApiKey(form: FormData) {
