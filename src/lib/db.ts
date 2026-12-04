@@ -86,6 +86,16 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at INTEGER NOT NULL,
   UNIQUE (network, tx)
 );
+CREATE TABLE IF NOT EXISTS health_checks (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  ok INTEGER NOT NULL,
+  latency_ms INTEGER NOT NULL,
+  error TEXT,
+  checked_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS health_slug_checked ON health_checks(slug, checked_at DESC);
+CREATE INDEX IF NOT EXISTS health_checked ON health_checks(checked_at);
 `;
 
 /** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */

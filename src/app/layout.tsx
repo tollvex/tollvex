@@ -65,11 +65,12 @@ function Footer() {
           <Logo />
           <span>The toll-free road for AI agents.</span>
         </div>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
           <Link href="/sellers" className="hover:text-fg">List an API</Link>
           <Link href="/llms.txt" className="font-mono hover:text-fg">llms.txt</Link>
+          <Link href="/status" className="hover:text-fg">Status</Link>
           <Link href="/legal" className="hover:text-fg">Legal</Link>
         </div>
       </div>
