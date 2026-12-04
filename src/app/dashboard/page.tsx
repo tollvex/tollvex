@@ -4,10 +4,14 @@ import { logout, revokeApiKey, toggleListing } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { listingsBySeller } from "@/lib/catalog";
 import { db } from "@/lib/db";
-import { quotaStatus } from "@/lib/quota";
+import { quotaStatus, startOfUtcDay } from "@/lib/quota";
 import { formatUsd } from "@/lib/money";
 import { NewKeyForm } from "@/components/forms";
 import { Card, Eyebrow, Pill } from "@/components/ui";
+import { DailyCallsChart, TopToolsChart, type DayUsage } from "@/components/usage-charts";
+
+const DAYS = 14;
+const DAY_MS = 86_400_000;
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -17,7 +21,8 @@ const fmtTime = (ms: number) =>
 export default async function Dashboard() {
   const user = await requireUser();
   const c = await db();
-  const [keys, usage, totals, listings, quota] = await Promise.all([
+  const since = startOfUtcDay() - (DAYS - 1) * DAY_MS;
+  const [keys, usage, totals, listings, quota, daily, top] = await Promise.all([
     c.execute({
       sql: "SELECT id, name, prefix, created_at, last_used_at FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
       args: [user.id],
@@ -32,7 +37,31 @@ export default async function Dashboard() {
     }),
     listingsBySeller(user.id),
     quotaStatus(user.id),
+    c.execute({
+      sql: `SELECT created_at / ${DAY_MS} AS d,
+              SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS ok,
+              SUM(CASE WHEN status = 'ok' THEN 0 ELSE 1 END) AS failed,
+              SUM(cost_micros) AS ai
+            FROM usage WHERE user_id = ? AND created_at >= ? GROUP BY d`,
+      args: [user.id, since],
+    }),
+    c.execute({
+      sql: `SELECT resource,
+              SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS calls,
+              SUM(CASE WHEN status = 'ok' THEN 0 ELSE 1 END) AS failed
+            FROM usage WHERE user_id = ? AND created_at >= ? GROUP BY resource ORDER BY calls DESC, failed DESC LIMIT 8`,
+      args: [user.id, since],
+    }),
   ]);
+
+  // One entry per UTC day, zero-filled, oldest first.
+  const byDay = new Map(daily.rows.map((r) => [Number(r.d), r]));
+  const days: DayUsage[] = Array.from({ length: DAYS }, (_, i) => {
+    const d = since / DAY_MS + i;
+    const r = byDay.get(d);
+    return { day: new Date(d * DAY_MS).toISOString().slice(0, 10), ok: Number(r?.ok ?? 0), failed: Number(r?.failed ?? 0), aiMicros: Number(r?.ai ?? 0) };
+  });
+  const topTools = top.rows.map((r) => ({ resource: String(r.resource), calls: Number(r.calls), failed: Number(r.failed), p50: null }));
 
   const stats = [
     { label: "Plan", value: "Free", toll: true },
@@ -44,9 +73,9 @@ export default async function Dashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-6 py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <Eyebrow>Dashboard</Eyebrow>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight">{user.email}</h1>
+          <h1 className="mt-3 break-all text-2xl font-semibold tracking-tight sm:text-3xl">{user.email}</h1>
         </div>
         <form action={logout}>
           <button className="text-sm text-dim hover:text-fg cursor-pointer">Sign out</button>
@@ -76,6 +105,15 @@ export default async function Dashboard() {
           </Link>
         </div>
       )}
+
+      <section>
+        <h2 className="text-xl font-semibold">Activity</h2>
+        <p className="mt-1 text-sm text-muted">Last {DAYS} days, all keys and the web UI together.</p>
+        <Card className="mt-4 grid gap-10 p-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <DailyCallsChart days={days} />
+          <TopToolsChart tools={topTools} />
+        </Card>
+      </section>
 
       <section>
         <h2 className="text-xl font-semibold">API keys</h2>
