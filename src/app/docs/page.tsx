@@ -182,6 +182,18 @@ npx tollvex run weather.current city=Lisbon`} />
   --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
         />
         <CodeBlock
+          title="stdio clients (Claude Desktop and others that launch a command)"
+          code={`{
+  "mcpServers": {
+    "tollvex": {
+      "command": "npx",
+      "args": ["-y", "tollvex-mcp"],
+      "env": { "TOLLVEX_API_KEY": "tvx_..." }
+    }
+  }
+}`}
+        />
+        <CodeBlock
           title="mcp.json (Cursor, Windsurf, Cline…)"
           code={`{
   "mcpServers": {

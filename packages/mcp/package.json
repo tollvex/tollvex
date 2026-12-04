@@ -1,0 +1,36 @@
+{
+  "name": "tollvex-mcp",
+  "version": "0.1.0",
+  "description": "Local (stdio) MCP server for Tollvex: free tools, data and models for AI agents. Bridges any stdio MCP client to tollvex.com.",
+  "type": "module",
+  "bin": {
+    "tollvex-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai",
+    "agents",
+    "tools",
+    "claude",
+    "free"
+  ],
+  "homepage": "https://tollvex.com/docs#mcp",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^20.19.43"
+  }
+}

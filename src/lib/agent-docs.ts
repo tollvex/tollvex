@@ -56,7 +56,14 @@ Cursor / other clients (\`mcp.json\`):
 { "mcpServers": { "tollvex": { "url": "${base}/mcp", "headers": { "Authorization": "Bearer tvx_..." } } } }
 \`\`\`
 
+Clients that only launch a command (stdio):
+\`\`\`json
+{ "mcpServers": { "tollvex": { "command": "npx", "args": ["-y", "tollvex-mcp"], "env": { "TOLLVEX_API_KEY": "tvx_..." } } } }
+\`\`\`
+
 MCP tools: \`search_tools\`, \`run_tool\`, \`get_usage\`.
+
+**SDKs.** \`npm install tollvex\` (TypeScript + CLI: \`npx tollvex run weather.current city=Lisbon\`) or \`pip install tollvex\`.
 
 **REST.**
 \`\`\`
