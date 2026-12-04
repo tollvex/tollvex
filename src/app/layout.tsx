@@ -44,6 +44,12 @@ async function Header() {
           )}
         </div>
       </div>
+      <nav className="flex gap-5 overflow-x-auto border-t border-line px-6 py-2 text-sm text-muted md:hidden">
+        <Link href="/market" className="hover:text-fg">Market</Link>
+        <Link href="/docs" className="hover:text-fg">Docs</Link>
+        <Link href="/sellers" className="whitespace-nowrap hover:text-fg">List an API</Link>
+        <Link href="/SKILL.md" className="font-mono text-xs leading-5 hover:text-fg">SKILL.md</Link>
+      </nav>
     </header>
   );
 }

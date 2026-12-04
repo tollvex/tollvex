@@ -2,7 +2,7 @@
 
 export const CATEGORIES_CLIENT = ["search", "dev", "web", "geo", "finance", "science", "utility", "ai", "other"] as const;
 
-/** Resource kinds shown as market tabs. Models are listed separately (token-billed). */
+/** Resource kinds shown as market tabs. Models are listed separately. */
 export const KINDS = ["api", "data", "skill", "run"] as const;
 export type Kind = (typeof KINDS)[number];
 

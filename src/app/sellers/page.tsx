@@ -52,11 +52,11 @@ export default async function Sellers() {
       </div>
 
       <div className="mt-14 grid gap-6 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-3 text-lg font-semibold">What your endpoint receives</h2>
           <CodeBlock title="request" code={REQUEST} />
         </div>
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-3 text-lg font-semibold">Verify the signature</h2>
           <CodeBlock title="node" code={VERIFY} />
         </div>

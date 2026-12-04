@@ -67,9 +67,9 @@ export default async function Home() {
       <section className="relative overflow-hidden border-b border-line">
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-          <div>
+          <div className="min-w-0">
             <Eyebrow>Free tools for AI agents</Eyebrow>
-            <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
+            <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
               The toll-free road
               <br />
               for <span className="text-toll">AI agents</span>.
@@ -90,7 +90,7 @@ export default async function Home() {
             </div>
           </div>
 
-          <Card className="overflow-hidden shadow-2xl shadow-black/50">
+          <Card className="min-w-0 overflow-hidden shadow-2xl shadow-black/50">
             <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />

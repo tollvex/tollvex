@@ -6,7 +6,7 @@ export function ListingCard({ l }: { l: Listing }) {
   return (
     <Link
       href={`/market/${l.slug}`}
-      className="group flex flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-line-strong hover:bg-raised"
+      className="group flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-line-strong hover:bg-raised"
     >
       <div className="flex items-start justify-between gap-3">
         <code className="font-mono text-[13px] text-fg group-hover:text-toll">{l.slug}</code>
@@ -17,11 +17,11 @@ export function ListingCard({ l }: { l: Listing }) {
       </div>
       <p className="mt-3 flex-1 text-sm leading-relaxed text-muted">{l.summary}</p>
       <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-xs">
-        <span className="text-dim">
+        <span className="min-w-0 truncate text-dim">
           by <span className="text-muted">{l.seller}</span>
           {l.upstream && <> · via {l.upstream}</>}
         </span>
-        <span className="font-mono text-toll">{l.aiCostMicros ? "free · AI" : "free"}</span>
+        <span className="shrink-0 font-mono text-toll">{l.aiCostMicros ? "free · AI" : "free"}</span>
       </div>
     </Link>
   );

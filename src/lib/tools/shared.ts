@@ -49,6 +49,10 @@ async function request(url: string, init: RequestInit & { timeoutMs?: number }, 
     const wait = Math.min(Number(res.headers.get("retry-after")) * 1000 || 1_500, 3_000);
     await new Promise((r) => setTimeout(r, wait));
     res = await go();
+  } else if ([502, 503, 504, 520, 521, 522, 523, 524].includes(res.status)) {
+    // Free upstreams blip; one quick retry clears most of these.
+    await new Promise((r) => setTimeout(r, 800));
+    res = await go();
   }
   if (res.status === 404) throw new UpstreamError("not found");
   if (!res.ok) {
@@ -165,10 +169,10 @@ export async function imfSeries(indicator: string, iso3: string): Promise<{ labe
 /** Geocoding shared by several geo tools. */
 export type Place = { name: string; country: string; country_code: string; region: string | null; type: string; latitude: number; longitude: number };
 
-export const OSM_ATTRIBUTION = "Geocoding: Photon, data © OpenStreetMap contributors (ODbL)";
+export const OSM_ATTRIBUTION = "Geocoding: Photon (Nominatim as fallback), data © OpenStreetMap contributors (ODbL)";
 
 /** Photon (komoot) search over OpenStreetMap, restricted to populated places by default. */
-export async function searchPlaces(query: string, limit = 5, placesOnly = true): Promise<Place[]> {
+async function photon(query: string, limit: number, placesOnly: boolean): Promise<Place[]> {
   const r = await getJson<{ features: { properties: Record<string, string>; geometry: { coordinates: [number, number] } }[] }>(
     `https://photon.komoot.io/api/?q=${q(query)}&limit=${limit}&lang=en${placesOnly ? "&osm_tag=place" : ""}`,
   );
@@ -182,6 +186,32 @@ export async function searchPlaces(query: string, limit = 5, placesOnly = true):
     latitude: Number(f.geometry.coordinates[1].toFixed(4)),
     longitude: Number(f.geometry.coordinates[0].toFixed(4)),
   }));
+}
+
+/** Nominatim (OSM Foundation), used only when Photon is down. Policy: max 1 req/s, identifying UA. */
+async function nominatim(query: string, limit: number): Promise<Place[]> {
+  const r = await getJson<{ name: string; display_name: string; lat: string; lon: string; type: string; address?: Record<string, string> }[]>(
+    `https://nominatim.openstreetmap.org/search?q=${q(query)}&format=jsonv2&limit=${limit}&addressdetails=1&accept-language=en`,
+  );
+  return r.map((p) => ({
+    name: p.name || p.display_name.split(",")[0],
+    country: p.address?.country ?? "",
+    country_code: (p.address?.country_code ?? "").toUpperCase(),
+    region: p.address?.state ?? null,
+    type: p.type,
+    latitude: Number(Number(p.lat).toFixed(4)),
+    longitude: Number(Number(p.lon).toFixed(4)),
+  }));
+}
+
+/** Place search: Photon first, Nominatim when Photon is unreachable. */
+export async function searchPlaces(query: string, limit = 5, placesOnly = true): Promise<Place[]> {
+  try {
+    return await photon(query, limit, placesOnly);
+  } catch (e) {
+    if (e instanceof UpstreamError && e.message === "not found") throw e;
+    return nominatim(query, limit);
+  }
 }
 
 export async function geocode(city: string): Promise<Place> {

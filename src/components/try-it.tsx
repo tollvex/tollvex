@@ -55,7 +55,7 @@ export function TryIt({ slug, example, signedIn }: { slug: string; example: obje
         disabled={busy}
         className="inline-flex h-10 items-center rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
       >
-        {busy ? "Running…" : "Run (billed)"}
+        {busy ? "Running…" : "Run"}
       </button>
       {result && (
         <pre
