@@ -83,20 +83,34 @@ export function toPublic(l: Listing | SellerListing): Listing {
   return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status };
 }
 
-export async function listListings(filter: { category?: string; kind?: string; q?: string } = {}): Promise<Listing[]> {
-  const c = await db();
-  const r = await c.execute(`${SELECT} WHERE l.status = 'live' ORDER BY l.created_at DESC`);
-  let all = [...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))];
+export type ListingFilter = { category?: string; kind?: string; q?: string };
+
+/**
+ * In-memory filter. Results that contain every query word come first, then
+ * those that contain at least one, so a loose query still finds something.
+ */
+export function filterListings(list: Listing[], filter: ListingFilter = {}): Listing[] {
+  let all = list;
   if (filter.kind) all = all.filter((l) => l.kind === filter.kind);
   if (filter.category) all = all.filter((l) => l.category === filter.category);
   if (filter.q) {
-    const words = filter.q.toLowerCase().split(/s+/).filter(Boolean);
-    all = all.filter((l) => {
-      const hay = `${l.slug} ${l.name} ${l.summary} ${l.description} ${l.category} ${l.kind} ${l.upstream ?? ""}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    });
+    const words = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const scored = all
+      .map((l) => {
+        const hay = `${l.slug} ${l.name} ${l.summary} ${l.description} ${l.category} ${l.kind} ${l.upstream ?? ""}`.toLowerCase();
+        return { l, hits: words.filter((w) => hay.includes(w)).length };
+      })
+      .filter((x) => x.hits > 0);
+    const full = scored.filter((x) => x.hits === words.length);
+    all = (full.length ? full : scored.sort((a, b) => b.hits - a.hits)).map((x) => x.l);
   }
   return all;
+}
+
+export async function listListings(filter: ListingFilter = {}): Promise<Listing[]> {
+  const c = await db();
+  const r = await c.execute(`${SELECT} WHERE l.status = 'live' ORDER BY l.created_at DESC`);
+  return filterListings([...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))], filter);
 }
 
 export async function getListing(slug: string): Promise<Listing | SellerListing | null> {

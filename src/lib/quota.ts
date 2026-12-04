@@ -35,19 +35,23 @@ export type QuotaStatus = {
 export async function quotaStatus(userId: string): Promise<QuotaStatus> {
   const c = await db();
   const day = startOfUtcDay();
-  const [mine, pool] = await Promise.all([
-    c.execute({
-      sql: `SELECT
-              COALESCE(SUM(CASE WHEN kind = 'tool' AND cost_micros = 0 THEN 1 ELSE 0 END), 0) AS calls,
-              COALESCE(SUM(cost_micros), 0) AS ai
-            FROM usage WHERE user_id = ? AND created_at >= ? AND status = 'ok'`,
-      args: [userId, day],
-    }),
-    c.execute({
-      sql: `SELECT COALESCE(SUM(cost_micros), 0) AS spent FROM usage WHERE created_at >= ? AND status = 'ok' AND ${CLAUDE_ROWS}`,
-      args: [day],
-    }),
-  ]);
+  // One round trip: on Workers every database request counts toward the per-invocation subrequest limit.
+  const [mine, pool] = await c.batch(
+    [
+      {
+        sql: `SELECT
+                COALESCE(SUM(CASE WHEN kind = 'tool' AND cost_micros = 0 THEN 1 ELSE 0 END), 0) AS calls,
+                COALESCE(SUM(cost_micros), 0) AS ai
+              FROM usage WHERE user_id = ? AND created_at >= ? AND status = 'ok'`,
+        args: [userId, day],
+      },
+      {
+        sql: `SELECT COALESCE(SUM(cost_micros), 0) AS spent FROM usage WHERE created_at >= ? AND status = 'ok' AND ${CLAUDE_ROWS}`,
+        args: [day],
+      },
+    ],
+    "read",
+  );
   return {
     tool_calls: { used: Number(mine.rows[0].calls), limit: LIMITS.toolCallsPerDay },
     ai_usd_micros: { used: Number(mine.rows[0].ai), limit: LIMITS.aiMicrosPerUserDay },

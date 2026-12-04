@@ -128,7 +128,7 @@ export type RunResult = {
   /** Where the data comes from and under which license; keep it when you show or reuse the output. */
   attribution?: string;
   latency_ms: number;
-  quota: QuotaStatus;
+  quota?: QuotaStatus;
 };
 
 /** Looks up a live listing and validates input against its schema. */
@@ -149,7 +149,7 @@ export async function executeListing(listing: Listing | SellerListing, input: Re
 }
 
 /** Run a listing for a caller, within the free daily limits. Failed calls do not count. */
-export async function runListing(caller: Caller, slug: string, rawInput: unknown): Promise<RunResult> {
+export async function runListing(caller: Caller, slug: string, rawInput: unknown, opts: { quota?: boolean } = {}): Promise<RunResult> {
   const { listing, input } = await prepareRun(slug, rawInput);
 
   // AI-backed tools (Claude skills) count their upstream cost against the AI limit; all others count as one call.
@@ -177,6 +177,7 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
     output,
     ...(listing.attribution ? { attribution: listing.attribution } : {}),
     latency_ms: latencyMs,
-    quota: await quotaStatus(caller.user.id),
+    // The playground skips this read to stay under the Workers subrequest limit.
+    ...(opts.quota === false ? {} : { quota: await quotaStatus(caller.user.id) }),
   };
 }

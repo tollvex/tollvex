@@ -44,15 +44,30 @@ function inputOf(body: Record<string, unknown>, maxTokens: number, stream: boole
 function toolCallsOf(out: Record<string, unknown>): ToolCall[] {
   const choices = out.choices as { message?: { tool_calls?: unknown[] } }[] | undefined;
   const raw = (choices?.[0]?.message?.tool_calls ?? out.tool_calls ?? []) as Record<string, unknown>[];
-  return raw.map((c, i) => {
-    const fn = (c.function as Record<string, unknown> | undefined) ?? c;
-    const args = fn.arguments;
-    return {
-      id: typeof c.id === "string" ? c.id : `call_${crypto.randomUUID().slice(0, 12)}_${i}`,
-      type: "function",
-      function: { name: String(fn.name ?? ""), arguments: typeof args === "string" ? args : JSON.stringify(args ?? {}) },
-    };
-  });
+  return raw
+    .map((c, i) => {
+      const fn = (c.function as Record<string, unknown> | undefined) ?? c;
+      return {
+        id: typeof c.id === "string" ? c.id : `call_${crypto.randomUUID().slice(0, 12)}_${i}`,
+        type: "function" as const,
+        function: { name: String(fn.name ?? ""), arguments: argsJson(fn.arguments) },
+      };
+    })
+    .filter((c) => c.function.name);
+}
+
+/**
+ * Arguments as a JSON object string. Some models emit broken JSON, and Workers AI
+ * rejects the whole conversation if such a call is sent back, so it becomes "{}".
+ */
+function argsJson(args: unknown): string {
+  if (typeof args !== "string") return JSON.stringify(args && typeof args === "object" ? args : {});
+  try {
+    const v = JSON.parse(args || "{}");
+    return JSON.stringify(v && typeof v === "object" ? v : {});
+  } catch {
+    return "{}";
+  }
 }
 
 function usageOf(u: unknown, promptChars: number, text: string): Usage {

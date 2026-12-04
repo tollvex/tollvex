@@ -139,7 +139,7 @@ function ModelsTable({ models }: { models: ReturnType<typeof availableModels> })
         </tbody>
       </table>
       <p className="border-t border-line px-5 py-3 text-xs text-dim">
-        OpenAI-compatible: <code className="font-mono">POST /api/v1/chat/completions</code>. Free; tokens count against your daily AI limit at the provider's list rate. See{" "}
+        OpenAI-compatible: <code className="font-mono">POST /api/v1/chat/completions</code>. Free; tokens count against your daily AI limit at the provider&apos;s list rate. See{" "}
         <Link href="/docs#models" className="text-toll">
           docs
         </Link>

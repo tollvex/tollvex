@@ -126,7 +126,7 @@ export default async function Docs() {
         <h2 id="models">Models API</h2>
         <p>
           OpenAI-compatible <code>POST /api/v1/chat/completions</code> with base URL <code>{base}/api/v1</code>.
-          Streaming is supported. Free; tokens count against your daily AI budget at the provider's list rate.
+          Streaming is supported. Free; tokens count against your daily AI budget at the provider&apos;s list rate.
         </p>
         {models.length ? (
           <p>

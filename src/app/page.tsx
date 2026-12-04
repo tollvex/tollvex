@@ -80,8 +80,8 @@ export default async function Home() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/signup">Get an API key</ButtonLink>
-              <ButtonLink href="/market" variant="ghost">
-                Browse the market
+              <ButtonLink href="/playground" variant="ghost">
+                Try the playground
               </ButtonLink>
             </div>
             <div className="mt-10 max-w-xl">
