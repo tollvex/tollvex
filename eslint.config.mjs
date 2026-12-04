@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Published packages have their own builds.
     "packages/**/dist/**",
+    // Standalone examples and templates follow their own runtime conventions.
+    "templates/**",
+    "examples/**",
     // Cloudflare build output
     ".open-next/**",
     ".wrangler/**",
