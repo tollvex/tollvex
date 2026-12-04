@@ -43,8 +43,6 @@ spent = before - (await bal());
 check("stream returns text + [DONE]", r.status === 200 && content.length > 0 && text.includes("data: [DONE]"), JSON.stringify(content));
 check("stream usage billed", !!usage && spent > 0, `usage=${JSON.stringify(usage)} charged=${spent} micros`);
 
-r = await fetch(BASE + "/api/v1/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: MODEL, messages: msgs, tools: [{ type: "function", function: { name: "x" } }] }) });
-check("tools refused with 400", r.status === 400, (await r.json()).error?.message);
 r = await fetch(BASE + "/api/v1/chat/completions", { method: "POST", headers: H, body: JSON.stringify({ model: "gpt-nope", messages: msgs }) });
 check("unknown model 404", r.status === 404);
 

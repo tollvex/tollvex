@@ -10,7 +10,7 @@ import {
 import { ApiError, authenticate, CORS_HEADERS, errorResponse, recordFailure, recordUsage } from "@/lib/gateway";
 import { aiBudget, resetsAt } from "@/lib/quota";
 import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
-import { workersAiChat, WorkersAiError } from "@/lib/workers-ai";
+import { workersAiChat, workersAiStream, WorkersAiError } from "@/lib/workers-ai";
 
 /** Minimum free AI budget left to start a model call; actual cost is counted from reported usage. */
 const MIN_BALANCE_MICROS = 1_000;
@@ -97,25 +97,31 @@ async function viaWorkersAi(
   started: number,
   bill: (u: ChatUsage | undefined) => Promise<number>,
 ) {
-  if (body.tools || body.functions) throw new ApiError(400, "invalid_request", "tool calling is not supported on Workers AI routes yet");
+  const hasTools = Array.isArray(body.tools) && body.tools.length > 0;
+  if (body.functions) throw new ApiError(400, "invalid_request", "use `tools` instead of the legacy `functions` on Workers AI routes");
   // These models reason before answering; Gemma 4 sometimes spends 1k+ tokens thinking on a one-line answer.
   const MIN_REASONING_BUDGET = 2_048;
   const requested = Number(body.max_completion_tokens ?? body.max_tokens ?? 4_096);
   const affordable = affordableOutputTokens(model, balance, estimatePromptTokens(body));
   if (affordable < 16) throw new ApiError(429, "daily_limit_reached", `Prompt too large for what is left of today's free AI limit. Resets at ${resetsAt()}.`);
   const maxTokens = Math.max(1, Math.min(Math.max(requested || 4_096, MIN_REASONING_BUDGET), affordable, model.maxOutput));
-
-  let r;
-  try {
-    r = await workersAiChat(model, body, maxTokens);
-  } catch (e) {
+  const fail = async (e: unknown): Promise<never> => {
     if (e instanceof WorkersAiError) {
       await recordFailure({ ...base, units: "0 tokens", error: e.message.slice(0, 300), latencyMs: Date.now() - started });
-      throw new ApiError(502, "upstream_error", `${e.message}`);
+      throw new ApiError(502, "upstream_error", e.message);
     }
     throw e;
+  };
+  const sseHeaders = { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" };
+
+  // Real token streaming for plain chat. With tools, the answer is produced whole and re-sent as chunks.
+  if (body.stream === true && !hasTools) {
+    const stream = await workersAiStream(model, body, maxTokens, (u) => bill(u)).catch(fail);
+    return new Response(stream, { headers: sseHeaders });
   }
-  if (!r.text.trim()) {
+
+  const r = await workersAiChat(model, body, maxTokens).catch(fail);
+  if (!r.text.trim() && !r.toolCalls.length) {
     // The whole budget went to hidden reasoning: no answer, so it does not count against the limit.
     await recordFailure({ ...base, units: `${r.usage.completion_tokens} reasoning tokens`, error: "empty answer", latencyMs: Date.now() - started });
     throw new ApiError(502, "empty_answer", `${model.id} used its ${maxTokens}-token budget on reasoning and gave no answer. Retry, or raise max_tokens.`);
@@ -124,13 +130,13 @@ async function viaWorkersAi(
   const id = `chatcmpl-${crypto.randomUUID()}`;
   const created = Math.floor(Date.now() / 1000);
   const usage = { prompt_tokens: r.usage.prompt_tokens, completion_tokens: r.usage.completion_tokens, total_tokens: r.usage.prompt_tokens + r.usage.completion_tokens };
+  const message = { role: "assistant", content: r.text || (r.toolCalls.length ? null : ""), ...(r.toolCalls.length ? { tool_calls: r.toolCalls } : {}) };
 
   if (body.stream === true) {
-    // Single-chunk stream: Workers AI streaming is not translated yet.
     const chunk = (delta: object, finish: string | null, extra = {}) =>
       `data: ${JSON.stringify({ id, object: "chat.completion.chunk", created, model: model.id, choices: [{ index: 0, delta, finish_reason: finish }], ...extra })}\n\n`;
-    const sse = chunk({ role: "assistant", content: r.text }, null) + chunk({}, r.finish, { usage }) + "data: [DONE]\n\n";
-    return new Response(sse, { headers: { ...CORS_HEADERS, "content-type": "text/event-stream", "cache-control": "no-cache" } });
+    const delta = { role: "assistant", content: r.text, ...(r.toolCalls.length ? { tool_calls: r.toolCalls.map((c, index) => ({ index, ...c })) } : {}) };
+    return new Response(chunk(delta, null) + chunk({}, r.finish, { usage }) + "data: [DONE]\n\n", { headers: sseHeaders });
   }
   return Response.json(
     {
@@ -138,7 +144,7 @@ async function viaWorkersAi(
       object: "chat.completion",
       created,
       model: model.id,
-      choices: [{ index: 0, message: { role: "assistant", content: r.text }, finish_reason: r.finish }],
+      choices: [{ index: 0, message, finish_reason: r.finish }],
       usage,
       tollvex: { ai_cost_usd_micros: cost, usage_estimated: r.usage.estimated },
     },
