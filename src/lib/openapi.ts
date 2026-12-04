@@ -90,6 +90,18 @@ export async function openApiSpec(base: string) {
           responses: { "200": { description: "Tool", content: { "application/json": { schema: { type: "object", properties: { data: { $ref: "#/components/schemas/Tool" } } } } } }, "404": err("No such tool") },
         },
       },
+      "/api/v1/tools/{slug}/reviews": {
+        get: {
+          operationId: "get_tool_reviews",
+          summary: "Rating, star breakdown and latest reviews of a tool",
+          security: [],
+          parameters: [
+            { name: "slug", in: "path", required: true, schema: { type: "string" } },
+            { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100, default: 20 } },
+          ],
+          responses: { "200": { description: "Reviews", content: { "application/json": { schema: { type: "object" } } } }, "404": err("No such tool") },
+        },
+      },
       "/api/v1/tools/{slug}/run": {
         post: {
           operationId: "run_tool",
@@ -197,6 +209,8 @@ export async function openApiSpec(base: string) {
             category: { type: "string" },
             summary: { type: "string" },
             attribution: { type: "string" },
+            rating: { type: ["object", "null"], properties: { average: { type: "number" }, count: { type: "integer" } } },
+            verified: { type: "boolean", description: "User listings only: seller email verified and 20+ calls in 7 days with 95%+ success" },
             input_schema: { type: "object" },
             example_input: { type: "object" },
           },

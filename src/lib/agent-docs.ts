@@ -70,6 +70,7 @@ MCP tools: \`search_tools\`, \`run_tool\`, \`get_usage\`.
 GET  ${base}/api/v1/tools                 # catalog, no key needed
 POST ${base}/api/v1/tools/{slug}/run      # body: {"input": {...}}
 POST ${base}/api/v1/batch                 # body: {"calls": [{"tool": "<slug>", "input": {...}}]}, up to 10 in parallel
+GET  ${base}/api/v1/tools/{slug}/reviews  # rating + reviews from people who ran it, no key needed
 GET  ${base}/api/v1/usage                 # today's limits + last 20 calls
 GET  ${base}/openapi.json                 # OpenAPI 3.1, one typed operation per tool
 \`\`\`

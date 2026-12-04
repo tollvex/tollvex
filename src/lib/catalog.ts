@@ -2,6 +2,7 @@ import "server-only";
 import { BUILTIN_TOOLS } from "./tools";
 import { isAvailable } from "./tools/shared";
 import { db } from "./db";
+import { ratingOf, ratingSummaries, verifiedSlugs, verifiedStats, type Rating, type VerifiedStats } from "./reviews";
 import type { Kind } from "./categories";
 import type { InputSchema } from "./schema";
 
@@ -21,6 +22,10 @@ export type Listing = {
   inputSchema: InputSchema;
   example: Record<string, unknown>;
   status: "live" | "paused";
+  /** Average of user reviews, null when there are none. */
+  rating?: Rating | null;
+  /** User listings only: meets the computed verified bar (see reviews.ts). */
+  verified?: boolean;
 };
 
 /** Seller listing with private fields, for the gateway and the owner only. */
@@ -79,8 +84,8 @@ function fromRow(r: Row): SellerListing {
 const SELECT = `SELECT l.*, u.email AS seller_email FROM listings l JOIN users u ON u.id = l.seller_id`;
 
 export function toPublic(l: Listing | SellerListing): Listing {
-  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status } = l;
-  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status };
+  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status, rating, verified } = l;
+  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status, rating, verified };
 }
 
 /** Public JSON shape of a tool, shared by the list and single-tool endpoints. */
@@ -93,6 +98,8 @@ export const toolJson = (t: Listing) => ({
   description: t.description,
   seller: t.seller,
   free: true,
+  rating: t.rating ?? null,
+  ...(t.firstParty ? {} : { verified: !!t.verified }),
   ...(t.attribution ? { attribution: t.attribution } : {}),
   input_schema: t.inputSchema,
   example_input: t.example,
@@ -124,8 +131,13 @@ export function filterListings(list: Listing[], filter: ListingFilter = {}): Lis
 
 export async function listListings(filter: ListingFilter = {}): Promise<Listing[]> {
   const c = await db();
-  const r = await c.execute(`${SELECT} WHERE l.status = 'live' ORDER BY l.created_at DESC`);
-  return filterListings([...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))], filter);
+  const [r, ratings, verified] = await Promise.all([c.execute(`${SELECT} WHERE l.status = 'live' ORDER BY l.created_at DESC`), ratingSummaries(), verifiedSlugs()]);
+  const all = [...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))].map((l) => ({
+    ...l,
+    rating: ratings.get(l.slug) ?? null,
+    ...(l.firstParty ? {} : { verified: verified.has(l.slug) }),
+  }));
+  return filterListings(all, filter);
 }
 
 export async function getListing(slug: string): Promise<Listing | SellerListing | null> {
@@ -134,6 +146,14 @@ export async function getListing(slug: string): Promise<Listing | SellerListing 
   const c = await db();
   const r = await c.execute({ sql: `${SELECT} WHERE l.slug = ?`, args: [slug] });
   return r.rows[0] ? fromRow(r.rows[0] as unknown as Row) : null;
+}
+
+/** getListing plus its rating and, for user listings, the verified numbers. For pages and the public API, not the hot path. */
+export async function getListingDetail(slug: string): Promise<((Listing | SellerListing) & { verifiedStats?: VerifiedStats }) | null> {
+  const l = await getListing(slug);
+  if (!l) return null;
+  const [rating, stats] = await Promise.all([ratingOf(slug), "sellerId" in l ? verifiedStats(slug, l.sellerId) : Promise.resolve(undefined)]);
+  return { ...l, rating, ...(stats ? { verified: stats.verified, verifiedStats: stats } : {}) };
 }
 
 export async function listingsBySeller(sellerId: string): Promise<SellerListing[]> {

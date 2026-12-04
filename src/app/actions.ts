@@ -11,7 +11,8 @@ import {
   requireUser,
   verifyPassword,
 } from "@/lib/auth";
-import { CATEGORIES, isBuiltinSlug, SLUG_RE } from "@/lib/catalog";
+import { CATEGORIES, getListing, isBuiltinSlug, SLUG_RE } from "@/lib/catalog";
+import { deleteReview, REVIEW_MAX, reviewEligibility, saveReview } from "@/lib/reviews";
 import { db, newId, now } from "@/lib/db";
 import { baseUrl } from "@/lib/base-url";
 import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verification";
@@ -195,5 +196,31 @@ export async function toggleListing(form: FormData) {
     args: [String(form.get("id")), user.id],
   });
   revalidatePath("/dashboard");
+  revalidatePath("/market");
+}
+
+export async function submitReview(_: FormState, form: FormData): Promise<FormState> {
+  const slug = String(form.get("slug") ?? "");
+  const user = await requireUser(`/market/${slug}`);
+  if (!user.email_verified_at) return { error: "Verify your email first, then you can review." };
+  const listing = await getListing(slug);
+  if (!listing || listing.status !== "live") return { error: "This tool is not available." };
+  const rating = Number(form.get("rating"));
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { error: "Pick 1 to 5 stars." };
+  const body = String(form.get("body") ?? "").trim().replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n");
+  if (body.length > REVIEW_MAX) return { error: `Keep it under ${REVIEW_MAX} characters.` };
+  const can = await reviewEligibility(user.id, slug, "sellerId" in listing ? listing.sellerId : undefined);
+  if (!can.ok) return { error: can.reason };
+  await saveReview(user.id, slug, rating, body);
+  revalidatePath(`/market/${slug}`);
+  revalidatePath("/market");
+  return { ok: can.existing ? "Review updated." : "Thanks, your review is posted." };
+}
+
+export async function removeReview(form: FormData) {
+  const slug = String(form.get("slug") ?? "");
+  const user = await requireUser(`/market/${slug}`);
+  await deleteReview(user.id, slug);
+  revalidatePath(`/market/${slug}`);
   revalidatePath("/market");
 }

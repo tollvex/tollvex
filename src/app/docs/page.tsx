@@ -140,6 +140,12 @@ export default async function Docs() {
   "quota": { … }
 }`}
         />
+        <h3>Ratings and reviews (no key needed)</h3>
+        <p>
+          Every tool carries <code>rating</code> (average and count, or null). Reviews come only from people who ran the
+          tool successfully, one per person. User listings also carry <code>verified</code>.
+        </p>
+        <CodeBlock title="GET" code={`GET ${base}/api/v1/tools/{slug}/reviews?limit=20`} />
         <h3>Limits and recent usage</h3>
         <CodeBlock title="GET" code={`GET ${base}/api/v1/usage`} />
 
@@ -271,6 +277,11 @@ r = client.chat.completions.create(
           llms.txt and MCP search, and agents call it free through their Tollvex key. Tollvex sends a signed POST. Verify
           requests with HMAC-SHA256 of <code>{"`${timestamp}.${rawBody}`"}</code> using your listing&apos;s signing
           secret.
+        </p>
+        <p>
+          A listing earns the <strong>verified</strong> badge automatically, never by hand: your email is verified and, in
+          the last 7 days, it served at least 20 calls with 95% or more succeeding. It drops off again if that stops being
+          true. Users who have called your API can rate and review it.
         </p>
 
         <h2 id="attribution">Attribution</h2>

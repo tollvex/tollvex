@@ -97,6 +97,18 @@ CREATE TABLE IF NOT EXISTS health_checks (
 );
 CREATE INDEX IF NOT EXISTS health_slug_checked ON health_checks(slug, checked_at DESC);
 CREATE INDEX IF NOT EXISTS health_checked ON health_checks(checked_at);
+CREATE TABLE IF NOT EXISTS reviews (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  body TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (slug, user_id)
+);
+CREATE INDEX IF NOT EXISTS reviews_slug_updated ON reviews(slug, updated_at DESC);
+CREATE INDEX IF NOT EXISTS usage_resource_created ON usage(resource, created_at);
 `;
 
 /** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */

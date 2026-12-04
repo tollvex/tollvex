@@ -6,6 +6,7 @@ const db = createClient({ url: process.env.DATABASE_URL ?? "file:./data/tollvex.
 const sub = "(SELECT id FROM users WHERE email LIKE '%@test.local')";
 const r = await db.batch(
   [
+    `DELETE FROM reviews WHERE user_id IN ${sub}`,
     `DELETE FROM usage WHERE user_id IN ${sub}`,
     `DELETE FROM ledger WHERE user_id IN ${sub}`,
     `DELETE FROM api_keys WHERE user_id IN ${sub}`,
