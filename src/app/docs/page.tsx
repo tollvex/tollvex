@@ -83,6 +83,12 @@ export default async function Docs() {
           Body is <code>{`{"input": {...}}`}</code> matching the tool&apos;s input schema. Defaults in the schema are
           filled in for you.
         </p>
+        <p>
+          Results are cached for a short time per tool (one minute for crypto prices, ten minutes for weather, up to a day
+          for reference data). A cached answer has <code>{`"cached": true`}</code> and <code>cache_age_s</code>. It still
+          counts as a call, but a cached AI skill uses none of your AI budget. Local utilities and live checks are never
+          cached.
+        </p>
         <CodeBlock
           title="response 200"
           code={`{

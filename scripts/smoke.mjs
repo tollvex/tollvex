@@ -63,6 +63,21 @@ check("upstream failure not counted", r.status === 502 && (await okCalls()) === 
 const usageApi = await (await fetch(BASE + "/api/v1/usage", { headers: H })).json();
 check("usage API shows quota and calls", usageApi.recent_usage.length > 0 && usageApi.quota?.tool_calls?.used >= 4, JSON.stringify(usageApi.quota?.tool_calls));
 
+// Result cache: an identical call (key order aside) is served from cache and still counted.
+const q = `tollvex cache test ${Date.now()}`;
+const c1 = await run("wikipedia.search", { query: q, limit: 3 });
+before = await okCalls();
+const c2 = await run("wikipedia.search", { limit: 3, query: q });
+check(
+  "second identical call served from cache and counted",
+  c1.status === 200 && !c1.json.cached && c2.status === 200 && c2.json.cached === true && typeof c2.json.cache_age_s === "number" &&
+    JSON.stringify(c1.json.output) === JSON.stringify(c2.json.output) && (await okCalls()) === before + 1,
+  `first cached=${c1.json.cached ?? false} second cached=${c2.json.cached} age=${c2.json.cache_age_s}s ${c2.json.latency_ms}ms vs ${c1.json.latency_ms}ms`,
+);
+const c3 = await run("hash.text", { text: q });
+const c4 = await run("hash.text", { text: q });
+check("uncached tools never report cached", c3.status === 200 && !c4.json.cached);
+
 // Batch: mixed good and bad calls, run in parallel, only successes count.
 const batch = async (calls, headers = H) => {
   const res = await fetch(`${BASE}/api/v1/batch`, { method: "POST", headers, body: JSON.stringify({ calls }) });

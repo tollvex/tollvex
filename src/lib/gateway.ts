@@ -7,6 +7,7 @@ import { SESSION_COOKIE, userFromApiKey, userFromSessionToken, type User } from 
 import { safeFetch } from "./net";
 import { assertAiBudget, assertToolCall, QuotaError, quotaStatus, type QuotaStatus } from "./quota";
 import { validateInput } from "./schema";
+import { cacheGet, cachePut } from "./cache";
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -127,6 +128,9 @@ export type RunResult = {
   output: unknown;
   /** Where the data comes from and under which license; keep it when you show or reuse the output. */
   attribution?: string;
+  /** Set when the output came from the result cache; cache_age_s is how old it is. */
+  cached?: true;
+  cache_age_s?: number;
   latency_ms: number;
   quota?: QuotaStatus;
 };
@@ -142,16 +146,31 @@ export async function prepareRun(slug: string, rawInput: unknown): Promise<{ lis
   }
 }
 
-/** Runs a listing. Throws the upstream error as-is. */
-export async function executeListing(listing: Listing | SellerListing, input: Record<string, unknown>, requestId: string): Promise<unknown> {
-  if (listing.firstParty) return BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!.run(input);
-  return callSeller(listing as SellerListing, input, requestId);
+/**
+ * Runs a listing, from the result cache when an identical first-party call is
+ * fresh there. Throws the upstream error as-is; errors are never cached.
+ */
+export async function executeListing(
+  listing: Listing | SellerListing,
+  input: Record<string, unknown>,
+  requestId: string,
+): Promise<{ output: unknown; cachedAgeSeconds?: number }> {
+  if (!listing.firstParty) return { output: await callSeller(listing as SellerListing, input, requestId) };
+  const hit = await cacheGet(listing.slug, input);
+  if (hit) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
+  const output = await BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!.run(input);
+  await cachePut(listing.slug, input, output);
+  return { output };
 }
+
+/** A cache hit costs no AI tokens, so AI tools count nothing for it. */
+const costOf = (listing: Listing, cached: boolean) => (cached ? 0 : (listing.aiCostMicros ?? 0));
+const cacheFields = (age?: number) => (age === undefined ? {} : { cached: true as const, cache_age_s: age });
 
 export const MAX_BATCH = 10;
 
 export type BatchItem =
-  | { index: number; tool: string; ok: true; request_id: string; output: unknown; attribution?: string; latency_ms: number }
+  | { index: number; tool: string; ok: true; request_id: string; output: unknown; attribution?: string; cached?: true; cache_age_s?: number; latency_ms: number }
   | { index: number; tool: string; ok: false; error: { code: string; message: string }; latency_ms: number };
 
 /**
@@ -192,10 +211,11 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
       const started = Date.now();
       const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: tool, kind: "tool" as const, units: "1 call (batch)" };
       try {
-        const output = await executeListing(p.listing, p.input, requestId);
+        const { output, cachedAgeSeconds } = await executeListing(p.listing, p.input, requestId);
         const latency = Date.now() - started;
-        rows.push(usageStmt(requestId, { ...base, costMicros: p.listing.aiCostMicros ?? 0, status: "ok", latencyMs: latency }));
-        return { index, tool, ok: true, request_id: requestId, output, ...(p.listing.attribution ? { attribution: p.listing.attribution } : {}), latency_ms: latency };
+        const cached = cachedAgeSeconds !== undefined;
+        rows.push(usageStmt(requestId, { ...base, units: cached ? "1 call (batch, cached)" : base.units, costMicros: costOf(p.listing, cached), status: "ok", latencyMs: latency }));
+        return { index, tool, ok: true, request_id: requestId, output, ...(p.listing.attribution ? { attribution: p.listing.attribution } : {}), ...cacheFields(cachedAgeSeconds), latency_ms: latency };
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         const latency = Date.now() - started;
@@ -209,7 +229,7 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
   // Quota after the batch, computed locally instead of a second read.
   const costs = results.filter((r) => r.ok).map((r) => {
     const p = prepared[r.index];
-    return { cost: p.ok ? (p.listing.aiCostMicros ?? 0) : 0, claude: r.tool.startsWith("skill.") };
+    return { cost: p.ok ? costOf(p.listing, "cached" in r && !!r.cached) : 0, claude: r.tool.startsWith("skill.") };
   });
   const sum = (xs: { cost: number }[]) => xs.reduce((s, x) => s + x.cost, 0);
   return {
@@ -236,8 +256,9 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   const started = Date.now();
   const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: slug, kind: "tool" as const, units: "1 call" };
   let output: unknown;
+  let cachedAgeSeconds: number | undefined;
   try {
-    output = await executeListing(listing, input, requestId);
+    ({ output, cachedAgeSeconds } = await executeListing(listing, input, requestId));
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     await recordFailure({ ...base, error: message.slice(0, 500), latencyMs: Date.now() - started });
@@ -245,12 +266,14 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   }
 
   const latencyMs = Date.now() - started;
-  await recordUsage({ ...base, costMicros: aiCost, latencyMs }, requestId);
+  const cached = cachedAgeSeconds !== undefined;
+  await recordUsage({ ...base, units: cached ? "1 call (cached)" : base.units, costMicros: costOf(listing, cached), latencyMs }, requestId);
   return {
     request_id: requestId,
     resource: slug,
     output,
     ...(listing.attribution ? { attribution: listing.attribution } : {}),
+    ...cacheFields(cachedAgeSeconds),
     latency_ms: latencyMs,
     // The playground skips this read to stay under the Workers subrequest limit.
     ...(opts.quota === false ? {} : { quota: await quotaStatus(caller.user.id) }),
