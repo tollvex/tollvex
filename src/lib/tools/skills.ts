@@ -97,7 +97,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
       required: ["fields"],
     },
     example: {
-      text: "Tollvex launched in December 2026 in San Francisco. It has 62 tools and charges per call.",
+      text: "Tollvex launched in December 2026 in San Francisco. It has 110 tools and is free to use.",
       fields: ["product", { name: "launch_year", type: "number" }, "city", { name: "tool_count", type: "number" }],
     },
     async run({ text, url, fields }) {

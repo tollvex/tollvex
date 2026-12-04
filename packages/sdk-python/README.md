@@ -1,6 +1,6 @@
 # tollvex
 
-Official Python client for [Tollvex](https://tollvex.com), the toll-free road for AI agents: one free API key for 60+ tools, data sources and models. Standard library only, Python 3.8+.
+Official Python client for [Tollvex](https://tollvex.com), the toll-free road for AI agents: one free API key for 100+ tools, data sources and models. Standard library only, Python 3.8+.
 
 ## Install
 

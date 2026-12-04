@@ -1,6 +1,6 @@
 # tollvex-mcp
 
-Local (stdio) MCP server for [Tollvex](https://tollvex.com), the toll-free road for AI agents: one free API key for 60+ tools, data sources and AI skills.
+Local (stdio) MCP server for [Tollvex](https://tollvex.com), the toll-free road for AI agents: one free API key for 100+ tools, data sources and AI skills.
 
 It bridges any MCP client that launches servers as a command to the Tollvex MCP endpoint (`https://tollvex.com/mcp`). If your client supports remote HTTP servers, you can also connect to that URL directly.
 

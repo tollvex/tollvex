@@ -9,6 +9,10 @@ import type { BuiltinTool } from "./shared";
 import { SKILL_TOOLS } from "./skills";
 import { UTILITY_TOOLS } from "./utility";
 import { ATTRIBUTIONS } from "./attributions";
+import { CULTURE_TOOLS } from "./culture";
+import { GOV_TOOLS } from "./gov";
+import { LOCAL_TOOLS } from "./local";
+import { MORE_TOOLS } from "./more";
 
 export type { BuiltinTool } from "./shared";
 
@@ -19,6 +23,10 @@ const ALL: BuiltinTool[] = [
   ...FINANCE_TOOLS,
   ...SCIENCE_TOOLS,
   ...UTILITY_TOOLS,
+  ...LOCAL_TOOLS,
+  ...GOV_TOOLS,
+  ...CULTURE_TOOLS,
+  ...MORE_TOOLS,
   ...SKILL_TOOLS,
   ...RUN_TOOLS,
 ];

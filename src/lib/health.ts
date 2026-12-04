@@ -16,7 +16,8 @@ import { validateInput } from "./schema";
 const DAY = 86_400_000;
 const KEEP_MS = 8 * DAY;
 /** Rough subrequests per check: geocoding tools may retry or fall back; runs call several tools. */
-const weight = (t: BuiltinTool) => (t.kind === "run" ? 10 : 3);
+const HEAVY: Record<string, number> = { "sec.financials": 10, "met.artworks": 13, "gbif.species": 4, "web.sitemap": 4, "web.robots": 2 };
+const weight = (t: BuiltinTool) => HEAVY[t.slug] ?? (t.upstream === "Computed" ? 1 : t.kind === "run" ? 10 : 3);
 const SLICE_BUDGET = 36;
 const CHECK_TIMEOUT_MS = 25_000;
 
