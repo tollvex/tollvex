@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { HoverLink } from "@/components/hover-link";
 import { listListings } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
 import { Eyebrow } from "@/components/ui";
@@ -92,9 +92,9 @@ export default async function Legal() {
                 ({slugs.map((s, i) => (
                   <span key={s}>
                     {i > 0 && ", "}
-                    <Link href={`/market/${s}`}>
+                    <HoverLink href={`/market/${s}`}>
                       <code>{s}</code>
-                    </Link>
+                    </HoverLink>
                   </span>
                 ))}
                 )

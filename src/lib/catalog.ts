@@ -137,15 +137,29 @@ export function filterListings(list: Listing[], filter: ListingFilter = {}): Lis
   return all;
 }
 
-export async function listListings(filter: ListingFilter = {}): Promise<Listing[]> {
+/** The full public catalog is the same for every visitor, so each isolate reuses it briefly instead of three DB queries per page. */
+const LIST_TTL_MS = 30_000;
+let listCache: { at: number; data: Promise<Listing[]> } | null = null;
+
+async function loadListings(): Promise<Listing[]> {
   const c = await db();
   const [r, ratings, verified] = await Promise.all([c.execute(`${SELECT} WHERE l.status = 'live' ORDER BY l.created_at DESC`), ratingSummaries(), verifiedSlugs()]);
-  const all = [...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))].map((l) => ({
+  return [...builtins(), ...r.rows.map((row) => toPublic(fromRow(row as unknown as Row)))].map((l) => ({
     ...l,
     rating: ratings.get(l.slug) ?? null,
     ...(l.firstParty ? {} : { verified: verified.has(l.slug) }),
   }));
-  return filterListings(all, filter);
+}
+
+export async function listListings(filter: ListingFilter = {}): Promise<Listing[]> {
+  if (!listCache || Date.now() - listCache.at > LIST_TTL_MS) {
+    const data = loadListings();
+    listCache = { at: Date.now(), data };
+    data.catch(() => {
+      if (listCache?.data === data) listCache = null;
+    });
+  }
+  return filterListings(await listCache.data, filter);
 }
 
 export async function getListing(slug: string): Promise<Listing | SellerListing | null> {

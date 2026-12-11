@@ -121,13 +121,23 @@ const MIGRATIONS: { table: string; column: string; ddl: string }[] = [
   { table: "api_keys", column: "allow_models", ddl: "ALTER TABLE api_keys ADD COLUMN allow_models INTEGER NOT NULL DEFAULT 1" },
 ];
 
+/**
+ * Bump when SCHEMA or MIGRATIONS change. A stored matching version skips the whole migration in one
+ * round trip (Turso refuses PRAGMA user_version writes, so it lives in a meta table).
+ */
+const SCHEMA_VERSION = "1";
+
 async function migrate(client: Client) {
+  const v = await client.execute("SELECT value FROM meta WHERE key = 'schema_version'").catch(() => null);
+  if (v?.rows[0]?.[0] === SCHEMA_VERSION) return;
   await client.executeMultiple(SCHEMA);
   for (const m of MIGRATIONS) {
     const cols = await client.execute(`PRAGMA table_info(${m.table})`);
     if (!cols.rows.some((r) => r.name === m.column)) await client.execute(m.ddl);
   }
   await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_github ON users(github_id)");
+  await client.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  await client.execute({ sql: "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", args: [SCHEMA_VERSION] });
 }
 
 type DbState = { client: Client; ready: Promise<void> };

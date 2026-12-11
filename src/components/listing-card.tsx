@@ -1,11 +1,11 @@
-import Link from "next/link";
+import { HoverLink } from "./hover-link";
 import type { Listing } from "@/lib/catalog";
 import { Stars, VerifiedBadge } from "./stars";
 import { Pill } from "./ui";
 
 export function ListingCard({ l }: { l: Listing }) {
   return (
-    <Link
+    <HoverLink
       href={`/market/${l.slug}`}
       className="group flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-line-strong hover:bg-raised"
     >
@@ -36,6 +36,6 @@ export function ListingCard({ l }: { l: Listing }) {
         </span>
         <span className="shrink-0 font-mono text-toll">{l.aiCostMicros ? "free · AI" : "free"}</span>
       </div>
-    </Link>
+    </HoverLink>
   );
 }

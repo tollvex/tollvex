@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HoverLink } from "@/components/hover-link";
 import { statusSummary, type ToolHealth } from "@/lib/health";
 import { Eyebrow } from "@/components/ui";
 
@@ -43,9 +44,9 @@ function Row({ t, now }: { t: ToolHealth; now: number }) {
   return (
     <div className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-0 md:grid-cols-[minmax(0,1.4fr)_auto_7rem_6rem_7rem]">
       <div className="min-w-0">
-        <Link href={`/market/${t.slug}`} className="font-mono text-sm hover:text-toll">
+        <HoverLink href={`/market/${t.slug}`} className="font-mono text-sm hover:text-toll">
           {t.slug}
-        </Link>
+        </HoverLink>
         <div className="truncate text-xs text-dim" title={t.last_error ?? undefined}>
           {t.last_error ? `Last error: ${t.last_error}` : t.probed ? `checked ${ago(t.last_checked_at, now)}` : "AI skill: from real calls, not probed"}
         </div>

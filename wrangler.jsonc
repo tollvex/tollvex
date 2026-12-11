@@ -27,6 +27,8 @@
 	},
 	// Tool health checks: worker.ts calls /api/internal/health, which probes the next slice of tools.
 	"triggers": { "crons": ["*/5 * * * *"] },
+	// Run next to the Turso database (aws-us-east-1): pages make several DB round trips each.
+	"placement": { "mode": "targeted", "region": "aws:us-east-1" },
 	"observability": {
 		"enabled": true
 	}

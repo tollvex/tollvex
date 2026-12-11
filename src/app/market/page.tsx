@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CATEGORIES, listListings } from "@/lib/catalog";
+import { CATEGORIES, filterListings, listListings } from "@/lib/catalog";
 import { KIND_LABEL, KINDS } from "@/lib/categories";
 import { availableModels } from "@/lib/models";
 import { ListingCard } from "@/components/listing-card";
@@ -9,6 +9,8 @@ import { ButtonLink, Eyebrow } from "@/components/ui";
 export const metadata: Metadata = { title: "Market" };
 
 const TABS = ["all", ...KINDS, "model", "service"] as const;
+/** Cards rendered before "Show all": the full catalog is hundreds of cards and slows the first paint. */
+const PAGE = 60;
 type Tab = (typeof TABS)[number];
 
 export default async function Market({ searchParams }: PageProps<"/market">) {
@@ -17,13 +19,14 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
   const tab: Tab = (TABS as readonly string[]).includes(String(sp.kind)) ? (sp.kind as Tab) : "all";
   const category = str(sp.category);
   const q = str(sp.q);
+  const showAll = sp.all === "1";
 
   const all = await listListings();
   const models = availableModels();
   const counts: Record<string, number> = { all: all.length + models.length, model: models.length, service: 0 };
   for (const k of KINDS) counts[k] = all.filter((l) => l.kind === k).length;
 
-  const tools = tab === "model" || tab === "service" ? [] : await listListings({ kind: tab === "all" ? undefined : tab, category, q });
+  const tools = tab === "model" || tab === "service" ? [] : filterListings(all, { kind: tab === "all" ? undefined : tab, category, q });
 
   const href = (next: { kind?: string; category?: string }) => {
     const p = new URLSearchParams();
@@ -99,11 +102,20 @@ export default async function Market({ searchParams }: PageProps<"/market">) {
           </form>
 
           {tools.length ? (
-            <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {tools.map((l) => (
-                <ListingCard key={l.slug} l={l} />
-              ))}
-            </div>
+            <>
+              <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {(showAll ? tools : tools.slice(0, PAGE)).map((l) => (
+                  <ListingCard key={l.slug} l={l} />
+                ))}
+              </div>
+              {!showAll && tools.length > PAGE && (
+                <div className="mt-10 text-center">
+                  <ButtonLink href={`${href({})}${href({}).includes("?") ? "&" : "?"}all=1`} variant="ghost">
+                    Show all {tools.length}
+                  </ButtonLink>
+                </div>
+              )}
+            </>
           ) : (
             <p className="mt-16 text-center text-muted">Nothing matches yet.</p>
           )}
