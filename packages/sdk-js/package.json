@@ -1,7 +1,7 @@
 {
   "name": "tollvex",
   "version": "0.1.0",
-  "description": "Official client and CLI for Tollvex, the toll-free road for AI agents: one free API key for tools, data and models.",
+  "description": "Official client and CLI for Tollvex, quantum-ready tools for AI agents: quantum hardware, randomness and simulation plus tools, data and models behind one free API key.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

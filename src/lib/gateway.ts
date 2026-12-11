@@ -187,9 +187,27 @@ export async function executeListing(
   if (!listing.firstParty) return { output: await callSeller(listing as SellerListing, input, requestId) };
   const hit = await cacheGet(listing.slug, input);
   if (hit) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
-  const output = await BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!.run(input);
+  const tool = BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!;
+  if (tool.globalDailyLimit) await assertGlobalLimit(tool.slug, tool.globalDailyLimit);
+  const output = await tool.run(input);
   await cachePut(listing.slug, input, output);
   return { output };
+}
+
+/**
+ * Some upstreams give a small free quota for the whole service (quantum hardware,
+ * hardware random numbers). Uncached successful calls today, across all users,
+ * must stay under the tool's global limit.
+ */
+async function assertGlobalLimit(slug: string, limit: number) {
+  const c = await db();
+  const r = await c.execute({
+    sql: "SELECT COUNT(*) AS n FROM usage WHERE resource = ? AND created_at >= ? AND status = 'ok' AND units NOT LIKE '%cached%'",
+    args: [slug, startOfUtcDay()],
+  });
+  if (Number(r.rows[0].n) >= limit) {
+    throw new ApiError(429, "upstream_quota_reached", `${slug} has a small shared free quota upstream and it is used up for today. Resets at ${resetsAt()}.`);
+  }
 }
 
 /** A cache hit costs no AI tokens, so AI tools count nothing for it. */
@@ -252,6 +270,7 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         const latency = Date.now() - started;
+        if (e instanceof ApiError) return { index, tool, ok: false, error: { code: e.code, message }, latency_ms: latency };
         rows.push(usageStmt(newId(), { ...base, costMicros: 0, status: "error", error: message.slice(0, 500), latencyMs: latency }));
         return { index, tool, ok: false, error: { code: "upstream_error", message: `${tool} failed: ${message}` }, latency_ms: latency };
       }
@@ -295,6 +314,7 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   try {
     ({ output, cachedAgeSeconds } = await executeListing(listing, input, requestId));
   } catch (e) {
+    if (e instanceof ApiError) throw e;
     const message = e instanceof Error ? e.message : String(e);
     await recordFailure({ ...base, error: message.slice(0, 500), latencyMs: Date.now() - started });
     throw new ApiError(502, "upstream_error", `${slug} failed: ${message}`);

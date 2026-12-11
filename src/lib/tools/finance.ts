@@ -1,6 +1,9 @@
 import "server-only";
 import { findCountry, getJson, imfSeries, q, UpstreamError, type BuiltinTool } from "./shared";
 
+/** On-chain and DeFi tools cover Robinhood Chain only (DefiLlama's chain name). */
+const RH_CHAIN = "Robinhood Chain";
+
 const IMF_ALIASES: Record<string, string> = {
   gdp_growth: "NGDP_RPCH",
   gdp_usd_bn: "NGDPD",
@@ -99,7 +102,7 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
       },
       required: ["symbols"],
     },
-    example: { symbols: ["BTC", "ETH", "SOL"], vs: "USD" },
+    example: { symbols: ["ETH", "BTC"], vs: "USD" },
     async run({ symbols, vs }) {
       const list = (symbols as unknown[]).map((s) => String(s).toUpperCase()).slice(0, 20);
       if (list.length === 0) throw new UpstreamError("symbols must not be empty");
@@ -131,7 +134,7 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
       properties: { symbol: { type: "string", description: "e.g. BTC, ETH, SOL" }, vs: { type: "string", default: "USD" } },
       required: ["symbol"],
     },
-    example: { symbol: "SOL", vs: "USD" },
+    example: { symbol: "ETH", vs: "USD" },
     async run({ symbol, vs }) {
       const base = String(symbol).toUpperCase() === "BTC" ? "XBT" : String(symbol).toUpperCase();
       const r = await getJson<{ error: string[]; result?: Record<string, { c: string[]; o: string; h: string[]; l: string[]; v: string[]; p: string[]; t: number[] }> }>(
@@ -157,36 +160,71 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "defi.chains",
-    name: "DeFi TVL by chain",
+    name: "Robinhood Chain DeFi TVL",
     kind: "data",
     category: "finance",
-    summary: "Total value locked on each blockchain, ranked.",
-    description: "DefiLlama chains endpoint.",
+    summary: "Total value locked on Robinhood Chain: today, 1/7/30-day change and daily history.",
+    description: "DefiLlama data for Robinhood Chain (chain id 4663). Rank is its position by TVL among all chains DefiLlama tracks.",
     upstream: "DefiLlama",
-    inputSchema: { type: "object", properties: { limit: { type: "integer", default: 20, minimum: 1, maximum: 100 } } },
-    example: { limit: 10 },
-    async run({ limit }) {
-      const r = await getJson<{ name: string; tvl: number; tokenSymbol: string | null }[]>("https://api.llama.fi/v2/chains");
-      return r
-        .sort((a, b) => b.tvl - a.tvl)
-        .slice(0, Number(limit))
-        .map((c, i) => ({ rank: i + 1, chain: c.name, tvl_usd: Math.round(c.tvl), token: c.tokenSymbol }));
+    inputSchema: { type: "object", properties: { days: { type: "integer", default: 30, minimum: 1, maximum: 365, description: "Days of daily history to return" } } },
+    example: { days: 7 },
+    async run({ days }) {
+      const [all, hist] = await Promise.all([
+        getJson<{ name: string; tvl: number }[]>("https://api.llama.fi/v2/chains"),
+        getJson<{ date: number; tvl: number }[]>(`https://api.llama.fi/v2/historicalChainTvl/${q(RH_CHAIN)}`),
+      ]);
+      const ranked = all.sort((a, b) => b.tvl - a.tvl);
+      const i = ranked.findIndex((c) => c.name === RH_CHAIN);
+      if (i < 0 || !hist.length) throw new UpstreamError("DefiLlama has no Robinhood Chain data right now");
+      const now = ranked[i].tvl;
+      const ago = (d: number) => hist[hist.length - 1 - d]?.tvl;
+      const pct = (old: number | undefined) => (old ? Math.round(((now - old) / old) * 10_000) / 100 : null);
+      return {
+        chain: RH_CHAIN,
+        chain_id: 4663,
+        tvl_usd: Math.round(now),
+        rank_among_chains: i + 1,
+        change_pct: { "1d": pct(ago(1)), "7d": pct(ago(7)), "30d": pct(ago(30)) },
+        history: hist.slice(-Number(days)).map((h) => ({ date: new Date(h.date * 1000).toISOString().slice(0, 10), tvl_usd: Math.round(h.tvl) })),
+        url: "https://defillama.com/chain/robinhood-chain",
+      };
     },
   },
   {
     slug: "defi.protocol",
-    name: "DeFi protocol TVL",
+    name: "Robinhood Chain DeFi protocols",
     kind: "api",
     category: "finance",
-    summary: "Current total value locked of a DeFi protocol (e.g. aave, uniswap, lido).",
-    description: "DefiLlama TVL endpoint. Pass the DefiLlama slug.",
+    summary: "DeFi protocols on Robinhood Chain ranked by TVL there, or one protocol's Robinhood Chain TVL.",
+    description: "DefiLlama data, Robinhood Chain only. Leave `protocol` empty for the ranking (optionally by category), or pass a DefiLlama slug such as morpho-blue.",
     upstream: "DefiLlama",
-    inputSchema: { type: "object", properties: { protocol: { type: "string", description: "DefiLlama slug, e.g. aave" } }, required: ["protocol"] },
-    example: { protocol: "lido" },
-    async run({ protocol }) {
-      const tvl = await getJson<number>(`https://api.llama.fi/tvl/${q(String(protocol).toLowerCase())}`);
-      if (typeof tvl !== "number") throw new UpstreamError("unknown protocol");
-      return { protocol, tvl_usd: Math.round(tvl), url: `https://defillama.com/protocol/${protocol}` };
+    inputSchema: {
+      type: "object",
+      properties: {
+        protocol: { type: "string", description: "DefiLlama slug, e.g. morpho-blue; empty lists the top protocols" },
+        category: { type: "string", description: "Optional category filter for the ranking, e.g. Lending, Dexs, Derivatives" },
+        limit: { type: "integer", default: 20, minimum: 1, maximum: 100 },
+      },
+    },
+    example: { limit: 5 },
+    async run({ protocol, category, limit }) {
+      const all = await getJson<{ name: string; slug: string; category: string; chains?: string[]; chainTvls?: Record<string, number>; url?: string }[]>(
+        "https://api.llama.fi/protocols",
+        { timeoutMs: 20_000 },
+      );
+      const onRh = all
+        .filter((p) => p.chains?.includes(RH_CHAIN))
+        .map((p) => ({ name: p.name, slug: p.slug, category: p.category, tvl_usd: Math.round(p.chainTvls?.[RH_CHAIN] ?? 0), website: p.url ?? null, defillama_url: `https://defillama.com/protocol/${p.slug}` }))
+        .sort((a, b) => b.tvl_usd - a.tvl_usd);
+      if (protocol) {
+        const s = String(protocol).toLowerCase();
+        const i = onRh.findIndex((p) => p.slug === s || p.name.toLowerCase() === s);
+        if (i < 0) throw new UpstreamError(`"${protocol}" is not listed on Robinhood Chain by DefiLlama`);
+        return { chain: RH_CHAIN, rank_on_chain: i + 1, ...onRh[i] };
+      }
+      const cat = category ? String(category).toLowerCase() : "";
+      const rows = onRh.filter((p) => !cat || p.category?.toLowerCase() === cat);
+      return { chain: RH_CHAIN, protocols_on_chain: onRh.length, protocols: rows.slice(0, Number(limit)).map((p, i) => ({ rank: i + 1, ...p })) };
     },
   },
   {

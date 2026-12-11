@@ -16,6 +16,10 @@ export type Listing = {
   /** Set on AI skills: worst-case Claude cost per call, counted against the free AI limit. */
   aiCostMicros?: number;
   attribution?: string;
+  /** First-party tools: what the upstream free plan allows or cannot do. */
+  limits?: string;
+  /** First-party tools: a shared daily cap across all users (small upstream quota). */
+  globalDailyLimit?: number;
   seller: string;
   firstParty: boolean;
   upstream: string | null;
@@ -49,6 +53,8 @@ const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((t) => (
   description: t.description,
   aiCostMicros: t.aiCostMicros,
   attribution: t.attribution,
+  limits: t.limits,
+  globalDailyLimit: t.globalDailyLimit,
   seller: "Tollvex",
   firstParty: true,
   upstream: t.upstream,
@@ -84,8 +90,8 @@ function fromRow(r: Row): SellerListing {
 const SELECT = `SELECT l.*, u.email AS seller_email FROM listings l JOIN users u ON u.id = l.seller_id`;
 
 export function toPublic(l: Listing | SellerListing): Listing {
-  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status, rating, verified } = l;
-  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, seller, firstParty, upstream, inputSchema, example, status, rating, verified };
+  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified } = l;
+  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified };
 }
 
 /** Public JSON shape of a tool, shared by the list and single-tool endpoints. */
@@ -101,6 +107,8 @@ export const toolJson = (t: Listing) => ({
   rating: t.rating ?? null,
   ...(t.firstParty ? {} : { verified: !!t.verified }),
   ...(t.attribution ? { attribution: t.attribution } : {}),
+  ...(t.limits ? { upstream_limits: t.limits } : {}),
+  ...(t.globalDailyLimit ? { shared_daily_cap: t.globalDailyLimit } : {}),
   input_schema: t.inputSchema,
   example_input: t.example,
 });

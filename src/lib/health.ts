@@ -17,17 +17,24 @@ const DAY = 86_400_000;
 const KEEP_MS = 8 * DAY;
 /** Rough subrequests per check: geocoding tools may retry or fall back; runs call several tools. */
 const HEAVY: Record<string, number> = { "sec.financials": 10, "met.artworks": 13, "gbif.species": 4, "web.sitemap": 4, "web.robots": 2 };
-const weight = (t: BuiltinTool) => HEAVY[t.slug] ?? (t.upstream === "Computed" ? 1 : t.kind === "run" ? 10 : 3);
+const weight = (t: BuiltinTool) =>
+  (t.probe ? t.probe.weight : undefined) ?? HEAVY[t.slug] ?? (t.upstream === "Computed" ? 1 : t.kind === "run" ? 10 : 3);
 const SLICE_BUDGET = 36;
 const CHECK_TIMEOUT_MS = 25_000;
 
-export const probed = (t: BuiltinTool) => isAvailable(t) && !t.aiCostMicros;
+export const probed = (t: BuiltinTool) => isAvailable(t) && !t.aiCostMicros && t.probe !== false;
+/** Tools with a probe interval wait that long between probes (small upstream quotas). */
+const due = (t: BuiltinTool, lastAt: number | undefined, at: number) => {
+  const every = t.probe ? t.probe.everyMinutes : undefined;
+  return !every || !lastAt || at - lastAt >= every * 60_000;
+};
 
 export async function runHealthSlice(): Promise<{ checked: { slug: string; ok: boolean; latency_ms: number; error?: string }[] }> {
   const c = await db();
   const last = await c.execute(`SELECT slug, MAX(checked_at) AS at FROM health_checks GROUP BY slug`);
   const lastAt = new Map(last.rows.map((r) => [String(r.slug), Number(r.at)]));
-  const queue = BUILTIN_TOOLS.filter(probed).sort((a, b) => (lastAt.get(a.slug) ?? 0) - (lastAt.get(b.slug) ?? 0));
+  const at = now();
+  const queue = BUILTIN_TOOLS.filter((t) => probed(t) && due(t, lastAt.get(t.slug), at)).sort((a, b) => (lastAt.get(a.slug) ?? 0) - (lastAt.get(b.slug) ?? 0));
 
   const slice: BuiltinTool[] = [];
   let budget = SLICE_BUDGET;
@@ -99,6 +106,9 @@ function stateOf(last: boolean | null, uptime: number | null): ToolHealth["state
 export async function statusSummary(): Promise<StatusSummary> {
   const c = await db();
   const t = now();
+  // Tools that are never probed (AI skills, scarce upstream quotas) get their status from real calls.
+  const unprobed = BUILTIN_TOOLS.filter((x) => isAvailable(x) && !probed(x)).map((x) => x.slug);
+  const marks = unprobed.map(() => "?").join(",") || "''";
   const hourStart = t - (t % 3_600_000);
   const from24 = hourStart - 23 * 3_600_000;
   const [rows, recent, skills] = await c.batch(
@@ -121,8 +131,8 @@ export async function statusSummary(): Promise<StatusSummary> {
                 SUM(CASE WHEN created_at >= ? AND status = 'ok' THEN 1 ELSE 0 END) AS ok24,
                 COUNT(*) AS n7, SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS ok7,
                 MAX(created_at) AS last_at
-              FROM usage WHERE created_at >= ? AND resource LIKE 'skill.%' GROUP BY resource`,
-        args: [t - DAY, t - DAY, t - 7 * DAY],
+              FROM usage WHERE created_at >= ? AND resource IN (${marks}) GROUP BY resource`,
+        args: [t - DAY, t - DAY, t - 7 * DAY, ...unprobed],
       },
     ],
     "read",

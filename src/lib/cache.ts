@@ -107,7 +107,11 @@ const TTL: Record<string, number> = {
   "skill.research_brief": 3600,
 };
 
-export const cacheTtl = (slug: string) => TTL[slug] ?? 0;
+/** Tools may declare their own TTL; set once by the tools index to avoid an import cycle. */
+const declared = new Map<string, number>();
+export const declareCacheTtl = (slug: string, seconds: number) => void declared.set(slug, seconds);
+
+export const cacheTtl = (slug: string) => TTL[slug] ?? declared.get(slug) ?? 0;
 
 /** JSON with sorted keys, so {a,b} and {b,a} share one cache entry. */
 function canonical(v: unknown): string {

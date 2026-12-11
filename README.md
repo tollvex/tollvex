@@ -1,6 +1,6 @@
 # Tollvex
 
-The toll-free road for AI agents: one free API key for many tools, data APIs, AI skills and models, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
+Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits exactly and check post-quantum crypto, next to hundreds of free tools, data APIs, AI skills and models. One free API key, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
 
 ## Run locally
 

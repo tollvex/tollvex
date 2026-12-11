@@ -6,7 +6,7 @@ import "server-only";
  * count each user's daily free AI limit. Check https://platform.claude.com/docs/en/about-claude/pricing
  * before changing the Claude rates.
  */
-export type ProviderId = "anthropic" | "openrouter" | "workers-ai";
+export type ProviderId = "anthropic" | "openrouter" | "workers-ai" | "groq" | "cerebras" | "gemini";
 
 type Provider = { keyEnv: string; label: string; baseUrl?: string };
 
@@ -15,7 +15,13 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
   openrouter: { keyEnv: "OPENROUTER_API_KEY", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1" },
   // Workers AI uses the Worker binding; this var only switches the routes on (set in wrangler.jsonc).
   "workers-ai": { keyEnv: "WORKERS_AI_ENABLED", label: "Cloudflare Workers AI" },
+  groq: { keyEnv: "GROQ_API_KEY", label: "Groq", baseUrl: "https://api.groq.com/openai/v1" },
+  cerebras: { keyEnv: "CEREBRAS_API_KEY", label: "Cerebras", baseUrl: "https://api.cerebras.ai/v1" },
+  gemini: { keyEnv: "GEMINI_API_KEY", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" },
 };
+
+/** One place a model can be served from. */
+export type Route = { provider: ProviderId; upstreamId: string };
 
 const usd = (perMillion: number) => Math.round(perMillion * 1_000_000);
 
@@ -31,20 +37,118 @@ export type ModelDef = {
   contextWindow: number;
   maxOutput: number;
   summary: string;
+  /** Tried in order when the primary provider errors, rate-limits or runs out of credit. */
+  fallbacks?: Route[];
 };
 
 export const MODELS: ModelDef[] = [
-  // Workers AI rates: Cloudflare list price per 1M tokens (2026-12-03).
+  // Rates for the daily free-limit count: OpenRouter list price for the same model (2026-12-11),
+  // or the provider's own list price where it serves the model directly.
   {
     id: "gpt-oss-120b",
     name: "GPT-OSS 120B",
-    provider: "workers-ai",
-    upstreamId: "@cf/openai/gpt-oss-120b",
+    provider: "groq",
+    upstreamId: "openai/gpt-oss-120b",
     inputMicrosPer1M: usd(0.35),
     outputMicrosPer1M: usd(0.75),
     contextWindow: 128000,
-    maxOutput: 8_192,
-    summary: "OpenAI open-weight reasoning model, on Cloudflare Workers AI.",
+    maxOutput: 32_768,
+    summary: "OpenAI open-weight reasoning model. Served by Groq, with Cerebras and Cloudflare Workers AI as fallbacks.",
+    fallbacks: [
+      { provider: "cerebras", upstreamId: "gpt-oss-120b" },
+      { provider: "workers-ai", upstreamId: "@cf/openai/gpt-oss-120b" },
+    ],
+  },
+  {
+    id: "qwen3.8-27b",
+    name: "Qwen 3.8 27B",
+    provider: "groq",
+    upstreamId: "qwen/qwen3.8-27b",
+    inputMicrosPer1M: usd(0.06),
+    outputMicrosPer1M: usd(1.96),
+    contextWindow: 131_072,
+    maxOutput: 32_768,
+    summary: "Alibaba Qwen 3.8 dense reasoning model, very fast. Served by Groq, with Cerebras as fallback.",
+    fallbacks: [{ provider: "cerebras", upstreamId: "qwen-3.8-27b" }],
+  },
+  {
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash",
+    provider: "gemini",
+    upstreamId: "gemini-3.8-flash",
+    inputMicrosPer1M: usd(0.825),
+    outputMicrosPer1M: usd(4.125),
+    contextWindow: 1_048_576,
+    maxOutput: 65_536,
+    summary: "Google's newest Flash model with a 1M-token context. Falls back to Gemini 3.5 Flash.",
+    fallbacks: [{ provider: "gemini", upstreamId: "gemini-3.5-flash" }],
+  },
+  {
+    id: "gemini-3.5-flash",
+    name: "Gemini 3.5 Flash",
+    provider: "gemini",
+    upstreamId: "gemini-3.5-flash",
+    inputMicrosPer1M: usd(1.5),
+    outputMicrosPer1M: usd(9),
+    contextWindow: 1_048_576,
+    maxOutput: 65_536,
+    summary: "Fast Google Gemini model with a 1M-token context.",
+    fallbacks: [{ provider: "gemini", upstreamId: "gemini-flash-latest" }],
+  },
+  {
+    id: "gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
+    provider: "openrouter",
+    upstreamId: "openai/gpt-6.2-sol",
+    inputMicrosPer1M: usd(2),
+    outputMicrosPer1M: usd(10),
+    contextWindow: 1_050_000,
+    maxOutput: 128_000,
+    summary: "OpenAI GPT-6.2 Sol via OpenRouter.",
+  },
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "openrouter",
+    upstreamId: "google/gemini-4-neon",
+    inputMicrosPer1M: usd(3),
+    outputMicrosPer1M: usd(15),
+    contextWindow: 1_048_576,
+    maxOutput: 65_536,
+    summary: "Google's Gemini 4 Neon via OpenRouter.",
+  },
+  {
+    id: "qwen4-max",
+    name: "Qwen 4 Max",
+    provider: "openrouter",
+    upstreamId: "qwen/qwen4-max",
+    inputMicrosPer1M: usd(1.425),
+    outputMicrosPer1M: usd(4.275),
+    contextWindow: 1_000_000,
+    maxOutput: 65_536,
+    summary: "Alibaba's largest Qwen 4 model via OpenRouter.",
+  },
+  {
+    id: "glm-5.4",
+    name: "GLM 5.4",
+    provider: "openrouter",
+    upstreamId: "z-ai/glm-5.4",
+    inputMicrosPer1M: usd(1.4),
+    outputMicrosPer1M: usd(4.4),
+    contextWindow: 1_048_576,
+    maxOutput: 65_536,
+    summary: "Z.ai GLM 5.4 via OpenRouter, strong at agentic coding.",
+  },
+  {
+    id: "kimi-k3.1-pro",
+    name: "Kimi K3.1 Pro",
+    provider: "openrouter",
+    upstreamId: "moonshotai/kimi-k3.1-pro",
+    inputMicrosPer1M: usd(0.253),
+    outputMicrosPer1M: usd(8.1),
+    contextWindow: 1_048_576,
+    maxOutput: 65_536,
+    summary: "Moonshot Kimi K3.1 Pro via OpenRouter, long-context agent model.",
   },
   {
     id: "llama-3.3-70b",
@@ -104,9 +208,13 @@ export const MODELS: ModelDef[] = [
   },
 ];
 
-export const providerKey = (m: ModelDef) => process.env[PROVIDERS[m.provider].keyEnv];
+export const providerKey = (m: Pick<ModelDef, "provider">) => process.env[PROVIDERS[m.provider].keyEnv];
 
-export const availableModels = () => MODELS.filter((m) => !!providerKey(m));
+/** Primary route then fallbacks, keeping only providers whose key is set. */
+export const modelRoutes = (m: ModelDef): Route[] =>
+  [{ provider: m.provider, upstreamId: m.upstreamId }, ...(m.fallbacks ?? [])].filter((r) => !!providerKey(r));
+
+export const availableModels = () => MODELS.filter((m) => modelRoutes(m).length > 0);
 
 export const findModel = (id: string) => availableModels().find((m) => m.id === id) ?? null;
 

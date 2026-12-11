@@ -9,9 +9,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Tollvex — the toll road for AI agents", template: "%s · Tollvex" },
+  title: { default: "Tollvex — quantum-ready tools for AI agents", template: "%s · Tollvex" },
   description:
-    "One free API key for the tools, data and models your AI agent needs. MCP and REST, no billing.",
+    "Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits and check post-quantum crypto, plus hundreds of free tools and models behind one API key. MCP and REST, no billing.",
 };
 
 async function Header() {
@@ -21,6 +21,7 @@ async function Header() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
         <Logo />
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
+          <Link href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/playground" className="hover:text-fg">Playground</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
@@ -46,6 +47,7 @@ async function Header() {
         </div>
       </div>
       <nav className="flex gap-5 overflow-x-auto border-t border-line px-6 py-2 text-sm text-muted md:hidden">
+        <Link href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
         <Link href="/market" className="hover:text-fg">Market</Link>
         <Link href="/playground" className="hover:text-fg">Playground</Link>
         <Link href="/docs" className="hover:text-fg">Docs</Link>
@@ -63,7 +65,7 @@ function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Logo />
-          <span>The toll-free road for AI agents.</span>
+          <span>Quantum-ready tools for AI agents.</span>
         </div>
         <div className="flex flex-wrap gap-x-6 gap-y-2">
           <Link href="/market" className="hover:text-fg">Market</Link>

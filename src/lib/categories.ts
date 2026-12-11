@@ -1,6 +1,6 @@
 /** Client-safe lists shared by the catalog, market UI and seller form. */
 
-export const CATEGORIES_CLIENT = ["search", "dev", "web", "geo", "finance", "science", "utility", "ai", "other"] as const;
+export const CATEGORIES_CLIENT = ["quantum", "search", "dev", "web", "security", "geo", "finance", "science", "gov", "media", "utility", "ai", "other"] as const;
 
 /** Resource kinds shown as market tabs. Models are listed separately. */
 export const KINDS = ["api", "data", "skill", "run"] as const;

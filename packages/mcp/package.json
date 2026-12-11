@@ -1,7 +1,7 @@
 {
   "name": "tollvex-mcp",
   "version": "0.1.0",
-  "description": "Local (stdio) MCP server for Tollvex: free tools, data and models for AI agents. Bridges any stdio MCP client to tollvex.com.",
+  "description": "Local (stdio) MCP server for Tollvex: quantum-ready tools for AI agents, plus free tools, data and models. Bridges any stdio MCP client to tollvex.com.",
   "type": "module",
   "bin": {
     "tollvex-mcp": "./dist/index.js"

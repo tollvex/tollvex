@@ -1,6 +1,6 @@
 # Tollvex examples
 
-Runnable examples for [Tollvex](https://tollvex.com), the toll-free road for AI agents. Each needs a free key from [tollvex.com/signup](https://tollvex.com/signup) in `TOLLVEX_API_KEY`.
+Runnable examples for [Tollvex](https://tollvex.com), quantum-ready tools for AI agents. Each needs a free key from [tollvex.com/signup](https://tollvex.com/signup) in `TOLLVEX_API_KEY`.
 
 | Example | What it shows |
 | --- | --- |

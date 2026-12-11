@@ -183,24 +183,24 @@ export const RUN_TOOLS: BuiltinTool[] = [
     name: "Crypto & macro snapshot",
     kind: "run",
     category: "finance",
-    summary: "Spot prices, FX rates, top DeFi chains and the busiest prediction markets in one call.",
+    summary: "Spot prices, FX rates, Robinhood Chain DeFi TVL and the busiest prediction markets in one call.",
     description: "Runs crypto.price, fx.rates, defi.chains and polymarket.markets in parallel. Sections that fail are reported, not hidden.",
     upstream: "Coinbase, ECB, DefiLlama, Polymarket",
     inputSchema: {
       type: "object",
-      properties: { coins: { type: "array", description: 'default ["BTC","ETH","SOL"]' }, currencies: { type: "array", description: 'default ["EUR","JPY","GBP"]' } },
+      properties: { coins: { type: "array", description: 'default ["ETH","BTC"]' }, currencies: { type: "array", description: 'default ["EUR","JPY","GBP"]' } },
     },
     example: {},
     async run({ coins, currencies }) {
-      const c = Array.isArray(coins) && coins.length ? coins : ["BTC", "ETH", "SOL"];
+      const c = Array.isArray(coins) && coins.length ? coins : ["ETH", "BTC"];
       const f = Array.isArray(currencies) && currencies.length ? currencies : ["EUR", "JPY", "GBP"];
       const [crypto, fx, defi, markets] = await Promise.all([
         settle(call("crypto.price", { symbols: c, vs: "USD" })),
         settle(call("fx.rates", { base: "USD", symbols: f })),
-        settle(call("defi.chains", { limit: 5 })),
+        settle(call("defi.chains", { days: 7 })),
         settle(call("polymarket.markets", { limit: 5 })),
       ]);
-      return { at: new Date().toISOString(), crypto, fx, defi_top_chains: defi, prediction_markets: markets };
+      return { at: new Date().toISOString(), crypto, fx, robinhood_chain_defi: defi, prediction_markets: markets };
     },
   },
 ];

@@ -24,9 +24,23 @@ export type BuiltinTool = {
   run: (input: Record<string, unknown>) => Promise<unknown>;
   /** Env var (an upstream API key) the tool needs; hidden from the catalog until it is set. */
   requiresEnv?: string;
+  /** Extra env vars that must also be set (for example a key and its secret). */
+  requiresEnvAll?: string[];
+  /** Result cache TTL in seconds (0 or unset: never cached). Overrides the table in cache.ts. */
+  cacheTtl?: number;
+  /**
+   * Health probe settings. `false`: never probed (scarce quota or slow upstream; status comes
+   * from real calls). `everyMinutes`: minimum gap between probes. `weight`: subrequests one probe makes.
+   */
+  probe?: false | { everyMinutes?: number; weight?: number };
+  /** Successful upstream calls allowed per UTC day across all users, to protect a small free quota. */
+  globalDailyLimit?: number;
+  /** Plain-language notes on what the upstream's free plan cannot do or how much it allows. */
+  limits?: string;
 };
 
-export const isAvailable = (t: BuiltinTool) => !t.requiresEnv || !!process.env[t.requiresEnv];
+export const isAvailable = (t: BuiltinTool) =>
+  (!t.requiresEnv || !!process.env[t.requiresEnv]) && (t.requiresEnvAll ?? []).every((k) => !!process.env[k]);
 
 export const q = encodeURIComponent;
 

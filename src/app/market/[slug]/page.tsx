@@ -185,6 +185,12 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
                 <span className="text-muted">Attribution.</span> {l.attribution} Returned with every result.
               </p>
             )}
+            {(l.limits || l.globalDailyLimit) && (
+              <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
+                <span className="text-muted">Upstream limits.</span> {l.limits}
+                {l.globalDailyLimit ? ` Shared by all Tollvex users: ${l.globalDailyLimit} fresh calls per day.` : ""}
+              </p>
+            )}
           </Card>
           {vs && !l.verified && (
             <p className="px-1 text-xs leading-relaxed text-dim">

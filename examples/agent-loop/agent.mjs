@@ -27,7 +27,7 @@ const api = async (url, body) => {
   return json;
 };
 
-// Two meta-tools give the model the whole catalog without loading 100+ schemas into the prompt.
+// Two meta-tools give the model the whole catalog without loading 300+ schemas into the prompt.
 const tools = [
   {
     type: "function",

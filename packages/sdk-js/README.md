@@ -1,6 +1,6 @@
 # tollvex
 
-Official JavaScript/TypeScript client and CLI for [Tollvex](https://tollvex.com), the toll-free road for AI agents: one free API key for 100+ tools, data sources and models. Zero dependencies, Node 18+.
+Official JavaScript/TypeScript client and CLI for [Tollvex](https://tollvex.com), quantum-ready tools for AI agents: real quantum hardware, quantum randomness and a circuit simulator, plus 300+ tools, data sources and models behind one free API key. Zero dependencies, Node 18+.
 
 ## Install
 

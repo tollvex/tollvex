@@ -9,7 +9,7 @@ import {
 } from "@/lib/anthropic-chat";
 import { ApiError, assertKeyLimit, assertModelScope, authenticate, CORS_HEADERS, errorResponse, recordFailure, recordUsage } from "@/lib/gateway";
 import { aiBudget, resetsAt } from "@/lib/quota";
-import { affordableOutputTokens, findModel, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
+import { affordableOutputTokens, findModel, modelRoutes, PROVIDERS, providerKey, tokenCost, type ModelDef } from "@/lib/models";
 import { workersAiChat, workersAiStream, WorkersAiError } from "@/lib/workers-ai";
 
 /** Minimum free AI budget left to start a model call; actual cost is counted from reported usage. */
@@ -42,8 +42,21 @@ export async function POST(req: Request) {
     const bill = (u: ChatUsage | undefined) => billTokens(model, base, u, Date.now() - started);
 
     if (model.provider === "anthropic") return await viaAnthropic(model, body, balance, base, started, bill);
-    if (model.provider === "workers-ai") return await viaWorkersAi(model, body, balance, base, started, bill);
-    return await viaOpenAICompatible(model, body, base, started, bill);
+
+    // Try the primary provider, then each fallback, when one is down, rate-limited or out of credit.
+    const routes = modelRoutes(model);
+    for (let i = 0; i < routes.length; i++) {
+      const m: ModelDef = { ...model, provider: routes[i].provider, upstreamId: routes[i].upstreamId };
+      try {
+        const res = m.provider === "workers-ai" ? await viaWorkersAi(m, body, balance, base, started, bill) : await viaOpenAICompatible(m, body, base, started, bill);
+        res.headers.set("x-tollvex-provider", PROVIDERS[m.provider].label);
+        return res;
+      } catch (e) {
+        const retryable = e instanceof ApiError && ([402, 408, 429].includes(e.status) || e.status >= 500);
+        if (!retryable || i === routes.length - 1) throw e;
+      }
+    }
+    throw new ApiError(503, "no_provider", `No provider is configured for ${model.id}`);
   } catch (e) {
     return errorResponse(e);
   }
@@ -162,21 +175,28 @@ async function viaOpenAICompatible(
   bill: (u: ChatUsage | undefined) => Promise<number>,
 ) {
   const stream = body.stream === true;
-  const upstream = await fetch(`${PROVIDERS[model.provider].baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${providerKey(model)}` },
-    body: JSON.stringify({
-      ...body,
-      model: model.upstreamId,
-      ...(stream ? { stream_options: { include_usage: true } } : {}),
-    }),
-    signal: AbortSignal.timeout(120_000),
-  });
+  const label = PROVIDERS[model.provider].label;
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${PROVIDERS[model.provider].baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${providerKey(model)}` },
+      body: JSON.stringify({
+        ...body,
+        model: model.upstreamId,
+        ...(stream ? { stream_options: { include_usage: true } } : {}),
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (e) {
+    await recordFailure({ ...base, units: "0 tokens", error: `${label}: ${String(e).slice(0, 200)}`, latencyMs: Date.now() - started });
+    throw new ApiError(504, "upstream_error", `${label} did not answer in time`);
+  }
 
   if (!upstream.ok) {
     const text = await upstream.text();
-    await recordFailure({ ...base, units: "0 tokens", error: `HTTP ${upstream.status}`, latencyMs: Date.now() - started });
-    throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error: ${text.slice(0, 300)}`);
+    await recordFailure({ ...base, units: "0 tokens", error: `${label} HTTP ${upstream.status}`, latencyMs: Date.now() - started });
+    throw new ApiError(upstream.status >= 500 ? 502 : upstream.status, "upstream_error", `Model provider error (${label}): ${text.slice(0, 300)}`);
   }
 
   if (!stream) {

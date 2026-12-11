@@ -54,7 +54,7 @@ export async function openApiSpec(base: string) {
     info: {
       title: "Tollvex API",
       version: "1.0.0",
-      summary: "The toll-free road for AI agents: one free API key for tools, data and models.",
+      summary: "Quantum-ready tools for AI agents: quantum hardware, randomness and simulation plus tools, data and models behind one free API key.",
       description: `Free, with daily limits per account: ${LIMITS.toolCallsPerDay} tool calls and an AI budget for skills and models. Every tool result carries an \`attribution\` naming its source and license; keep it when you show the output.`,
       contact: { url: `${base}/docs` },
       termsOfService: `${base}/legal`,
@@ -209,6 +209,8 @@ export async function openApiSpec(base: string) {
             category: { type: "string" },
             summary: { type: "string" },
             attribution: { type: "string" },
+            upstream_limits: { type: "string", description: "What the upstream's free plan allows or cannot do" },
+            shared_daily_cap: { type: "integer", description: "Fresh upstream calls per UTC day shared by all users (small upstream quotas such as quantum hardware)" },
             rating: { type: ["object", "null"], properties: { average: { type: "number" }, count: { type: "integer" } } },
             verified: { type: "boolean", description: "User listings only: seller email verified and 20+ calls in 7 days with 95%+ success" },
             input_schema: { type: "object" },

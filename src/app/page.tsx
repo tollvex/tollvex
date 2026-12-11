@@ -17,7 +17,7 @@ const KIND_BLURB: Record<Kind, string> = {
 };
 
 /** A cross-section of the catalog for the home page. */
-const FEATURED = ["run.domain_audit", "skill.research_brief", "github.repo", "osv.vulns", "polymarket.markets", "openalex.works"];
+const FEATURED = ["quantum.run", "quantum.random", "quantum.simulate", "pqc.check", "run.domain_audit", "skill.research_brief"];
 
 const STEPS = [
   {
@@ -38,6 +38,10 @@ const STEPS = [
 ];
 
 const FAQ = [
+  {
+    q: "Is the quantum part real?",
+    a: "Yes, and every result says which kind it is. quantum.run executes on IBM quantum processors and quantum.random reads a hardware quantum source at ANU. The simulator computes exact quantum mechanics on classical servers and is labelled as a simulator. Post-quantum crypto tools are classical algorithms built to resist quantum attacks.",
+  },
   {
     q: "Do I need an account with each provider?",
     a: "No. Tollvex holds the upstream relationships; your agent only needs a Tollvex key.",
@@ -60,7 +64,6 @@ export default async function Home() {
   const base = await baseUrl();
   const tools = await listListings();
   const models = availableModels();
-  const weather = tools.find((t) => t.slug === "weather.current");
 
   return (
     <>
@@ -68,20 +71,20 @@ export default async function Home() {
         <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-center">
           <div className="min-w-0">
-            <Eyebrow>Free tools for AI agents</Eyebrow>
+            <Eyebrow>Quantum + free tools for AI agents</Eyebrow>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
-              The toll-free road
+              Quantum-ready tools
               <br />
               for <span className="text-toll">AI agents</span>.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              One free API key for the tools, data and models your agent needs. MCP or REST, no card, no
-              billing.
+              Run circuits on real IBM quantum computers, draw true quantum randomness and simulate circuits exactly, next
+              to {tools.length}+ tools, data APIs and models. One free key, MCP or REST, no card.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/signup">Get an API key</ButtonLink>
-              <ButtonLink href="/playground" variant="ghost">
-                Try the playground
+              <ButtonLink href="/quantum" variant="ghost">
+                Explore quantum
               </ButtonLink>
             </div>
             <div className="mt-10 max-w-xl">
@@ -95,28 +98,31 @@ export default async function Home() {
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
               <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
-              <span className="ml-3 font-mono text-[11px] text-dim">one call, no toll</span>
+              <span className="ml-3 font-mono text-[11px] text-dim">a Bell pair, one call</span>
             </div>
             <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed">
               <span className="text-dim"># request</span>
               {"\n"}
-              <span className="text-toll">POST</span> /api/v1/tools/weather.current/run
+              <span className="text-toll">POST</span> /api/v1/tools/quantum.algorithms/run
               {"\n"}Authorization: Bearer tvx_••••••••
               {"\n\n"}
-              {`{ "input": { "city": "Lisbon" } }`}
+              {`{ "input": { "algorithm": "bell", "shots": 1000 } }`}
               {"\n\n"}
               <span className="text-dim"># response shape</span>
               {"\n"}
               {`{
-  "output": { "place": {…}, "current": {…} },
-  "attribution": "Weather data from MET Norway (CC BY 4.0) …",
+  "output": { "counts": { "00": …, "11": … },
+              "probabilities": { "00": 0.5, "11": 0.5 },
+              "backend": "tollvex-statevector-simulator" },
   "quota": { "tool_calls": { "used": 1, "limit": ${LIMITS.toolCallsPerDay} } },
   "request_id": "…"
 }`}
             </pre>
             <div className="flex items-center justify-between border-t border-line bg-raised px-5 py-3 text-xs">
-              <span className="text-muted">Price</span>
-              <span className="font-mono text-toll">{weather ? "free" : "—"}</span>
+              <span className="text-muted">Want real hardware?</span>
+              <Link href="/quantum" className="font-mono text-toll hover:underline">
+                quantum.run on IBM →
+              </Link>
             </div>
           </Card>
         </div>
