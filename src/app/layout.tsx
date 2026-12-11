@@ -21,16 +21,17 @@ async function Header() {
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
         <Logo />
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
-          <Link href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
-          <Link href="/market" className="hover:text-fg">Market</Link>
-          <Link href="/playground" className="hover:text-fg">Playground</Link>
-          <Link href="/docs" className="hover:text-fg">Docs</Link>
-          <Link href="/sellers" className="hover:text-fg">List an API</Link>
-          <Link href="/SKILL.md" className="font-mono text-xs hover:text-fg">SKILL.md</Link>
+          <Link prefetch href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
+          <Link prefetch href="/market" className="hover:text-fg">Market</Link>
+          <Link prefetch href="/playground" className="hover:text-fg">Playground</Link>
+          <Link prefetch href="/docs" className="hover:text-fg">Docs</Link>
+          <Link prefetch href="/sellers" className="hover:text-fg">List an API</Link>
+          <a href="/SKILL.md" className="font-mono text-xs hover:text-fg">SKILL.md</a>
         </nav>
         <div className="ml-auto flex items-center gap-3 text-sm">
           {user ? (
             <Link
+              prefetch
               href="/dashboard"
               className="flex items-center gap-2 rounded-md border border-line-strong px-3 h-9 hover:border-muted"
             >
@@ -47,12 +48,12 @@ async function Header() {
         </div>
       </div>
       <nav className="flex gap-5 overflow-x-auto border-t border-line px-6 py-2 text-sm text-muted md:hidden">
-        <Link href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
-        <Link href="/market" className="hover:text-fg">Market</Link>
-        <Link href="/playground" className="hover:text-fg">Playground</Link>
-        <Link href="/docs" className="hover:text-fg">Docs</Link>
-        <Link href="/sellers" className="whitespace-nowrap hover:text-fg">List an API</Link>
-        <Link href="/SKILL.md" className="font-mono text-xs leading-5 hover:text-fg">SKILL.md</Link>
+        <Link prefetch href="/quantum" className="text-toll hover:text-fg">Quantum</Link>
+        <Link prefetch href="/market" className="hover:text-fg">Market</Link>
+        <Link prefetch href="/playground" className="hover:text-fg">Playground</Link>
+        <Link prefetch href="/docs" className="hover:text-fg">Docs</Link>
+        <Link prefetch href="/sellers" className="whitespace-nowrap hover:text-fg">List an API</Link>
+        <a href="/SKILL.md" className="font-mono text-xs leading-5 hover:text-fg">SKILL.md</a>
       </nav>
     </header>
   );
@@ -71,7 +72,7 @@ function Footer() {
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
           <Link href="/sellers" className="hover:text-fg">List an API</Link>
-          <Link href="/llms.txt" className="font-mono hover:text-fg">llms.txt</Link>
+          <a href="/llms.txt" className="font-mono hover:text-fg">llms.txt</a>
           <Link href="/status" className="hover:text-fg">Status</Link>
           <Link href="/legal" className="hover:text-fg">Legal</Link>
         </div>

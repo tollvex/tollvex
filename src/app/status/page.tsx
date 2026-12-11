@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { HoverLink } from "@/components/hover-link";
 import { statusSummary, type ToolHealth } from "@/lib/health";
 import { Eyebrow } from "@/components/ui";
@@ -112,7 +111,7 @@ export default async function Status() {
         ))}
       </div>
       <p className="mt-4 text-xs text-dim">
-        Machine-readable: <Link href="/api/v1/status" className="font-mono hover:text-fg">/api/v1/status</Link>. Seller APIs
+        Machine-readable: <a href="/api/v1/status" className="font-mono hover:text-fg">/api/v1/status</a>. Seller APIs
         are not checked here.
       </p>
     </div>

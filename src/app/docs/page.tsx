@@ -44,7 +44,7 @@ export default async function Docs() {
         <p className="mt-4">
           Tollvex is one free API key for many tools. Agents connect through MCP or REST. There is no billing; each
           account has daily limits, and failed calls do not count. Agents can read the same instructions at{" "}
-          <Link href="/SKILL.md">/SKILL.md</Link> and <Link href="/llms.txt">/llms.txt</Link>.
+          <a href="/SKILL.md">/SKILL.md</a> and <a href="/llms.txt">/llms.txt</a>.
         </p>
 
         <h2 id="quickstart">Quickstart</h2>
@@ -173,7 +173,7 @@ print(r["output"], r.get("attribution"))`}
         <CodeBlock title="CLI" code={`npx tollvex search weather
 npx tollvex run weather.current city=Lisbon`} />
         <p>
-          The full API is described in <Link href="/openapi.json">/openapi.json</Link> (OpenAPI 3.1), with one typed
+          The full API is described in <a href="/openapi.json">/openapi.json</a> (OpenAPI 3.1), with one typed
           operation per tool, so OpenAPI-based agent frameworks and code generators can load every tool directly.
         </p>
 
