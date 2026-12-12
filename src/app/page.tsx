@@ -88,7 +88,7 @@ export default async function Home() {
         </div>
         <div className="pointer-events-none relative mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-6 pt-32 text-center sm:pt-16">
           <h1
-            className="hero-in text-balance text-[2.9rem] font-bold leading-[0.98] tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
+            className="hero-in max-w-[9ch] text-balance text-[2.9rem] font-bold leading-[1.02] tracking-[-0.035em] sm:max-w-none sm:leading-[0.98] sm:tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
             style={{ animationDelay: "2.7s" }}
           >
             One key for every tool

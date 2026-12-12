@@ -89,9 +89,9 @@ void main(){
   vec2 p=(gl_FragCoord.xy*2.-res)/res.y;float asp=res.x/res.y;
   gPort=smoothstep(1.5,.75,asp);
   float bob=.1*sin(t*.9);
-  gA=mix(vec3(-min(asp,2.4)*2.02-.1,.55,-7.6),vec3(-1.75,3.0,-15.),gPort)+vec3(0,bob,0);
-  gB=mix(vec3(min(asp,2.4)*2.14,-.55,-7.4),vec3(1.35,-3.3,-10.8),gPort)+vec3(0,-bob*.7,0);
-  gC=mix(vec3(min(asp,2.4)*3.3,3.0,-11.),vec3(1.9,3.55,-15.),gPort)+vec3(0,bob*1.4,0);
+  gA=mix(vec3(-min(asp,2.4)*2.02-.1,.55,-7.6),vec3(-3.,4.35,-24.),gPort)+vec3(0,bob,0);
+  gB=mix(vec3(min(asp,2.4)*2.14,-.55,-7.4),vec3(3.3,5.1,-28.),gPort)+vec3(0,-bob*.7,0);
+  gC=mix(vec3(min(asp,2.4)*3.3,3.0,-11.),vec3(0.,-30.,-9.),gPort)+vec3(0,bob*1.4,0);
   float k=clamp(u.x/3.,0.,1.),e=1.-pow(1.-k,2.7);
   vec3 ro=vec3(0,0,mix(62.,0.,e));ro.y+=u.y*1.2;ro.z-=u.y*1.6;
   vec3 rd=normalize(vec3(p,-mix(1.15,2.15,smoothstep(.35,1.,k))));
