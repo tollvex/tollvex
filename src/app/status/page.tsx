@@ -24,17 +24,18 @@ function ago(ms: number | null, now: number) {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
 
+/** One bar per hour. Two SVG paths instead of 24 elements: the page has hundreds of rows. */
 function Bars({ hours }: { hours: (number | null)[] }) {
+  const path = (want: (h: number | null) => boolean, height: number) => hours.map((h, i) => (want(h) ? `M${i * 8} ${20 - height}h6v${height}h-6z` : "")).join("");
+  const failed = hours.filter((h) => h === 0).length;
+  const text = `Last 24 hours: ${failed ? `failing in ${failed}` : "no failures"}, ${hours.filter((h) => h === null).length} without a check`;
   return (
-    <div className="flex h-5 items-end gap-[2px]" aria-label="Last 24 hours, one bar per hour">
-      {hours.map((h, i) => (
-        <span
-          key={i}
-          title={`${24 - i} h ago: ${h === null ? "no check" : h ? "ok" : "failing"}`}
-          className={`w-1.5 rounded-sm ${h === null ? "h-2 bg-line" : h ? "h-5 bg-ok/80" : "h-5 bg-bad"}`}
-        />
-      ))}
-    </div>
+    <svg viewBox="0 0 190 20" className="h-5 w-full" role="img" aria-label={text}>
+      <title>{text}</title>
+      <path className="fill-line" d={path((h) => h === null, 8)} />
+      <path className="fill-ok" d={path((h) => !!h, 20)} />
+      <path className="fill-bad" d={path((h) => h === 0, 20)} />
+    </svg>
   );
 }
 
