@@ -26,7 +26,7 @@ float strand(float x,float y,float id){return sin(x*.021-t*1.5+id)*(.72+.28*sin(
 `;
 
 const MOVE = `${PAGE}
-uniform float seedT;uniform vec4 hand;
+uniform float seedT;uniform float moved;
 layout(location=0) in vec4 a;layout(location=1) in vec2 b;
 out vec4 va;out vec2 vb;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -48,12 +48,10 @@ void main(){
     float y=p.y-d.x,w=exp(-y*y/3600.)*d.y*step(d.z,.5),s=seed<.5?-1.:1.;
     want=mix(want,vec2(s*150.,(s*strand(p.x,0.,d.w)*26.-y)*4.),w*.8);
   }
-  vec2 m=p-hand.xy;float r=length(m)+.001;
-  want+=(vec2(-m.y,m.x)/r*260.-m/r*60.)*exp(-r*r/16000.)*hand.z;
   v+=(want-v)*(1.-exp(-dt*4.5));
   p+=v*dt;
   // the page moved under the particles
-  p.y-=seedT>0.?hand.w:0.;
+  p.y-=seedT>0.?moved:0.;
   p=mod(p+40.,view+80.)-40.;
   va=vec4(p,v);vb=vec2(life,seed);
   gl_Position=vec4(0);
@@ -298,7 +296,6 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
   let dead = false;
   let slow = 0;
   let timer = 0;
-  const hand = { x: -999, y: -999, tx: -999, ty: -999, on: 0, want: 0 };
 
   const shape = (tex: WebGLTexture, fbo: WebGLFramebuffer, float: boolean) => {
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -380,7 +377,7 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     // move
     common(move, dt);
     gl.uniform1f(move.u("seedT"), (clock * 7.3) % 997);
-    gl.uniform4f(move.u("hand"), hand.x, hand.y, hand.on, moved);
+    gl.uniform1f(move.u("moved"), moved);
     gl.bindVertexArray(sets[cur].vao);
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, feedback);
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, sets[1 - cur].buf);
@@ -471,14 +468,6 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     const y = window.scrollY;
     const moved = y - scroll;
     scroll = y;
-    const k = 1 - Math.exp(-dt * 9);
-    if (hand.on < 0.02) {
-      hand.x = hand.tx;
-      hand.y = hand.ty;
-    }
-    hand.x += (hand.tx - hand.x) * k;
-    hand.y += (hand.ty - hand.y) * k;
-    hand.on += (hand.want - hand.on) * k;
     step(dt, moved);
     show();
   };
@@ -488,30 +477,13 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     raf = requestAnimationFrame(loop);
   };
 
-  const point = (e: PointerEvent) => {
-    hand.tx = e.clientX;
-    hand.ty = e.clientY;
-    hand.want = 1;
-  };
-  const press = (e: PointerEvent) => {
-    point(e);
-    // a click can open or close something
-    later(600);
-  };
-  const leave = () => void (hand.want = 0);
-  const lift = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") leave();
-  };
   const own = new ResizeObserver(resize);
   own.observe(canvas);
   const body = new ResizeObserver(() => ready && later());
   body.observe(document.body);
-  const on = { passive: true } as const;
-  window.addEventListener("pointermove", point, on);
-  window.addEventListener("pointerdown", press, on);
-  window.addEventListener("pointerup", lift, on);
-  window.addEventListener("pointercancel", lift, on);
-  document.documentElement.addEventListener("pointerleave", leave, on);
+  // a click can open or close something, so look again where the text is
+  const settle = () => later(600);
+  window.addEventListener("click", settle);
   document.addEventListener("visibilitychange", wake);
   wake();
 
@@ -521,11 +493,7 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     clearTimeout(timer);
     own.disconnect();
     body.disconnect();
-    window.removeEventListener("pointermove", point);
-    window.removeEventListener("pointerdown", press);
-    window.removeEventListener("pointerup", lift);
-    window.removeEventListener("pointercancel", lift);
-    document.documentElement.removeEventListener("pointerleave", leave);
+    window.removeEventListener("click", settle);
     document.removeEventListener("visibilitychange", wake);
     delete document.documentElement.dataset.current;
     for (const x of programs) gl!.deleteProgram(x.p);
