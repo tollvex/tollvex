@@ -9,7 +9,7 @@ export class EmailNotConfigured extends Error {}
 
 export async function sendEmail(msg: { to: string; replyTo?: string; subject: string; text: string; html: string }) {
   const key = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM ?? "Tollvex <noreply@tollvex.com>";
+  const from = process.env.EMAIL_FROM ?? "Dev Tollvex <dev@tollvex.com>";
   if (!key) {
     if (process.env.NODE_ENV !== "production" || process.env.TOLLVEX_EMAIL_LOG === "1") {
       console.log(`[email:dev] to=${msg.to} subject="${msg.subject}"\n${msg.text}`);
