@@ -68,6 +68,7 @@ function Footer() {
           <Link href="/market" className="hover:text-fg">Market</Link>
           <Link href="/docs" className="hover:text-fg">Docs</Link>
           <Link href="/sellers" className="hover:text-fg">List an API</Link>
+          <Link href="/services" className="hover:text-fg">Offer a service</Link>
           <a href="/llms.txt" className="font-mono hover:text-fg">llms.txt</a>
           <HoverLink href="/status" className="hover:text-fg">Status</HoverLink>
           <Link href="/legal" className="hover:text-fg">Legal</Link>

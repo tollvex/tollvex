@@ -19,8 +19,10 @@ import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verif
 import { assertPublicUrl } from "@/lib/net";
 import { isInputSchema } from "@/lib/schema";
 import { parseDailyLimit, parsePatterns } from "@/lib/keys";
+import { ApiError } from "@/lib/gateway";
+import { closeRequest, createService, parseServiceFields, requestService, setServiceStatus, updateService } from "@/lib/services";
 
-export type FormState = { error?: string; ok?: string; secret?: string } | undefined;
+export type FormState = { error?: string; ok?: string; secret?: string; href?: string } | undefined;
 
 const safeNext = (v: FormDataEntryValue | null) => {
   const s = typeof v === "string" ? v : "";
@@ -142,7 +144,7 @@ export async function createListing(_: FormState, form: FormData): Promise<FormS
 
   const slug = f("slug").toLowerCase();
   if (!SLUG_RE.test(slug)) return { error: 'Slug must look like "yourname.tool" (lowercase, digits, dashes).' };
-  if (isBuiltinSlug(slug)) return { error: "That slug is reserved." };
+  if (isBuiltinSlug(slug) || slug.startsWith("services.")) return { error: "That slug is reserved." };
 
   const name = f("name");
   const summary = f("summary");
@@ -223,4 +225,47 @@ export async function removeReview(form: FormData) {
   await deleteReview(user.id, slug);
   revalidatePath(`/market/${slug}`);
   revalidatePath("/market");
+}
+
+/** Creates a service, or updates the one named by the hidden `id` field. */
+export async function saveService(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser("/services#new");
+  if (!user.email_verified_at) return { error: NEEDS_VERIFIED };
+  const parsed = await parseServiceFields((k) => String(form.get(k) ?? ""));
+  if ("error" in parsed) return parsed;
+  const id = String(form.get("id") ?? "");
+  if (id) {
+    if (!(await updateService(user.id, id, parsed.fields))) return { error: "Service not found." };
+    revalidatePath("/dashboard");
+    return { ok: "Saved." };
+  }
+  const r = await createService(user.id, parsed.fields);
+  if ("error" in r) return r;
+  return { ok: "Your service is live.", href: `/services/${r.slug}` };
+}
+
+export async function changeServiceStatus(form: FormData) {
+  const user = await requireUser();
+  const status = String(form.get("status"));
+  if (status === "live" || status === "paused" || status === "deleted") await setServiceStatus(user.id, String(form.get("id")), status);
+  revalidatePath("/dashboard");
+}
+
+export async function sendServiceRequest(_: FormState, form: FormData): Promise<FormState> {
+  const slug = String(form.get("slug") ?? "");
+  const user = await requireUser(`/services/${encodeURIComponent(slug)}`);
+  try {
+    const r = await requestService(user, slug, form.get("message"));
+    return { ok: `Sent to ${r.provider}. They can answer you at ${user.email}.` };
+  } catch (e) {
+    if (e instanceof ApiError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function closeServiceRequest(form: FormData) {
+  const user = await requireUser();
+  const status = String(form.get("status"));
+  if (status === "done" || status === "declined") await closeRequest(user.id, String(form.get("id")), status);
+  revalidatePath("/dashboard");
 }

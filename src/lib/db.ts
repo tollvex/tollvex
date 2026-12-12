@@ -109,6 +109,33 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS reviews_slug_updated ON reviews(slug, updated_at DESC);
 CREATE INDEX IF NOT EXISTS usage_resource_created ON usage(resource, created_at);
+CREATE TABLE IF NOT EXISTS services (
+  id TEXT PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  provider_id TEXT NOT NULL REFERENCES users(id),
+  provider_name TEXT NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  description TEXT NOT NULL,
+  price TEXT NOT NULL,
+  turnaround TEXT NOT NULL,
+  url TEXT,
+  status TEXT NOT NULL DEFAULT 'live',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS services_provider ON services(provider_id);
+CREATE TABLE IF NOT EXISTS service_requests (
+  id TEXT PRIMARY KEY,
+  service_id TEXT NOT NULL REFERENCES services(id),
+  buyer_id TEXT NOT NULL REFERENCES users(id),
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  emailed INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS service_requests_service ON service_requests(service_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS service_requests_buyer ON service_requests(buyer_id, created_at DESC);
 `;
 
 /** Column additions for tables that already exist. Each runs once; the check makes them idempotent. */
@@ -125,7 +152,7 @@ const MIGRATIONS: { table: string; column: string; ddl: string }[] = [
  * Bump when SCHEMA or MIGRATIONS change. A stored matching version skips the whole migration in one
  * round trip (Turso refuses PRAGMA user_version writes, so it lives in a meta table).
  */
-const SCHEMA_VERSION = "1";
+const SCHEMA_VERSION = "2";
 
 async function migrate(client: Client) {
   const v = await client.execute("SELECT value FROM meta WHERE key = 'schema_version'").catch(() => null);

@@ -7,6 +7,7 @@ import { LIMITS } from "@/lib/quota";
 import { availableModels } from "@/lib/models";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
+import { ServiceCount } from "@/components/service-count";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
 
 const KIND_BLURB: Record<Kind, string> = {
@@ -153,7 +154,7 @@ export default async function Home() {
             See all
           </ButtonLink>
         </div>
-        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
           {[
             ...KINDS.map((k) => ({ kind: k as string, label: KIND_LABEL[k], n: tools.filter((t) => t.kind === k).length, blurb: KIND_BLURB[k] })),
             { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude and open models" },
@@ -164,6 +165,13 @@ export default async function Home() {
               <p className="mt-1 text-xs text-dim">{c.blurb}</p>
             </Link>
           ))}
+          <Link href="/market?kind=service" className="bg-surface p-5 hover:bg-raised">
+            <p className="font-mono text-2xl text-toll">
+              <ServiceCount />
+            </p>
+            <p className="mt-1 font-medium">{KIND_LABEL.service}</p>
+            <p className="mt-1 text-xs text-dim">Work by people, on request</p>
+          </Link>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {FEATURED.map((slug) => tools.find((t) => t.slug === slug))

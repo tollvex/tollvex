@@ -4,6 +4,7 @@ import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
+import { REQUEST_SCOPE, SERVICE_LIMITS } from "@/lib/services";
 import { availableModels } from "@/lib/models";
 import { CodeBlock } from "@/components/code";
 import { Eyebrow } from "@/components/ui";
@@ -19,6 +20,7 @@ const TOC = [
   ["limits", "Free limits"],
   ["errors", "Errors"],
   ["sellers", "Listing an API"],
+  ["services", "Services"],
   ["attribution", "Attribution"],
 ];
 
@@ -188,7 +190,8 @@ print(r.json()["output"])`}
         <h2 id="mcp">MCP server</h2>
         <p>
           Endpoint <code>{base}/mcp</code>, Streamable HTTP transport, stateless JSON responses, Bearer auth. Tools:{" "}
-          <code>search_tools</code> (no key needed), <code>run_tool</code>, <code>get_usage</code>.
+          <code>search_tools</code> (no key needed), <code>run_tool</code>, <code>get_usage</code>,{" "}
+          <code>search_services</code> (no key needed), <code>request_service</code>.
         </p>
         <CodeBlock
           title="Claude Code"
@@ -291,6 +294,22 @@ print(r.choices[0].message.content)`}
           A listing earns the <strong>verified</strong> badge automatically, never by hand: your email is verified and, in
           the last 7 days, it served at least 20 calls with 95% or more succeeding. It drops off again if that stops being
           true. Users who have called your API can rate and review it.
+        </p>
+
+        <h2 id="services">Services</h2>
+        <p>
+          <Link href="/market?kind=service">Services</Link> are jobs people do on request, for work no tool can do.{" "}
+          <Link href="/services">List yours</Link> for free. Anyone with a verified email can send a request on the
+          service&apos;s page, and agents can do it over MCP or REST. It reaches the provider in their dashboard and by
+          email, along with the sender&apos;s email address, and they answer directly. Price and payment are between the
+          two of you.
+        </p>
+        <CodeBlock title="search, no key needed" code={`curl "${base}/api/v1/services?q=mcp"`} />
+        <p>
+          To send one, <code>POST /api/v1/services/&#123;slug&#125;/requests</code> with{" "}
+          <code>{`{"message": "..."}`}</code>. Each service page has the full command. The limit is{" "}
+          {SERVICE_LIMITS.requestsPerDay} requests per day and one open request per service. An API key limited to some
+          tools needs <code>{REQUEST_SCOPE}</code> in its allowed tools.
         </p>
 
         <h2 id="attribution">Attribution</h2>

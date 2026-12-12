@@ -3,10 +3,12 @@
 import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useState, type MouseEvent } from "react";
 import type { CardItem } from "@/lib/catalog";
-import { CATEGORIES_CLIENT, KIND_LABEL, KINDS } from "@/lib/categories";
+import { CATEGORIES_CLIENT, KIND_LABEL, KINDS, SERVICE_CATEGORIES } from "@/lib/categories";
 import { ListingCard } from "./listing-card";
+import { ServiceCard, type ServiceCardItem } from "./service-card";
+import { ButtonLink } from "./ui";
 
-const TABS = ["all", ...KINDS, "model"] as const;
+const TABS = ["all", ...KINDS, "model", "service"] as const;
 type Tab = (typeof TABS)[number];
 type ModelRow = { id: string; summary: string; contextWindow: number };
 type Filters = { tab: Tab; category?: string; q: string; all?: boolean };
@@ -24,12 +26,12 @@ function hrefOf({ tab, category, q, all }: Filters) {
 }
 
 /** Same rule as the server's filterListings: cards with every word first, else the best partial matches. */
-function search(items: CardItem[], q: string): CardItem[] {
+function search<T>(items: T[], q: string, text: (l: T) => string): T[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return items;
   const scored = items
     .map((l) => {
-      const hay = `${l.slug} ${l.name} ${l.summary} ${l.category} ${l.kind} ${l.upstream ?? ""} ${l.seller}`.toLowerCase();
+      const hay = text(l).toLowerCase();
       return { l, hits: words.filter((w) => hay.includes(w)).length };
     })
     .filter((x) => x.hits > 0);
@@ -37,19 +39,23 @@ function search(items: CardItem[], q: string): CardItem[] {
   return (full.length ? full : scored.sort((a, b) => b.hits - a.hits)).map((x) => x.l);
 }
 
+const toolText = (l: CardItem) => `${l.slug} ${l.name} ${l.summary} ${l.category} ${l.kind} ${l.upstream ?? ""} ${l.seller}`;
+const serviceText = (s: ServiceCardItem) => `${s.name} ${s.summary} ${s.category} ${s.provider} service`;
+
 /** The market with its filters in the URL. Filtering happens here in the browser, so a click never waits for a server. */
 export function MarketBrowser({ items, models }: { items: CardItem[]; models: ModelRow[] }) {
   const sp = useSearchParams();
   const kind = sp.get("kind") ?? "all";
-  const [live, setLive] = useState<{ listings: CardItem[]; ratings: Record<string, CardItem["rating"]> } | null>(null);
+  const [live, setLive] = useState<{ listings: CardItem[]; services: ServiceCardItem[]; ratings: Record<string, CardItem["rating"]> } | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  // Community listings and ratings are not in the prerendered page; add them when they arrive.
+  // Community listings, services and ratings are not in the prerendered page; add them when they arrive.
   useEffect(() => {
     const ac = new AbortController();
     fetch("/api/site/market", { signal: ac.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j && setLive(j))
-      .catch(() => {});
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(setLive)
+      .catch(() => !ac.signal.aborted && setFailed(true));
     return () => ac.abort();
   }, []);
 
@@ -61,6 +67,8 @@ export function MarketBrowser({ items, models }: { items: CardItem[]; models: Mo
     <MarketView
       items={merged}
       models={models}
+      services={live?.services ?? null}
+      servicesFailed={failed}
       tab={(TABS as readonly string[]).includes(kind) ? (kind as Tab) : "all"}
       category={sp.get("category") ?? undefined}
       q={sp.get("q") ?? ""}
@@ -69,7 +77,9 @@ export function MarketBrowser({ items, models }: { items: CardItem[]; models: Mo
   );
 }
 
-export function MarketView({ items, models, tab, category, q, all }: { items: CardItem[]; models: ModelRow[] } & Filters) {
+type ViewProps = { items: CardItem[]; models: ModelRow[]; services?: ServiceCardItem[] | null; servicesFailed?: boolean } & Filters;
+
+export function MarketView({ items, models, services = null, servicesFailed, tab, category, q, all }: ViewProps) {
   const [text, setText] = useState(q);
   const [urlQ, setUrlQ] = useState(q);
   if (urlQ !== q) {
@@ -80,14 +90,20 @@ export function MarketView({ items, models, tab, category, q, all }: { items: Ca
   const query = useDeferredValue(text.trim());
 
   const counts = useMemo(() => {
-    const n: Record<string, number> = { all: items.length + models.length, model: models.length };
+    const nServices = services?.length ?? 0;
+    const n: Record<string, number> = { all: items.length + models.length + nServices, model: models.length, service: nServices };
     for (const k of KINDS) n[k] = items.filter((l) => l.kind === k).length;
     return n;
-  }, [items, models]);
+  }, [items, models, services]);
   const tools = useMemo(
-    () => (tab === "model" ? [] : search(items.filter((l) => (tab === "all" || l.kind === tab) && (!category || l.category === category)), query)),
+    () => (tab === "model" || tab === "service" ? [] : search(items.filter((l) => (tab === "all" || l.kind === tab) && (!category || l.category === category)), query, toolText)),
     [items, tab, category, query],
   );
+  // In "All", services only join in when you search; browsing them has its own tab.
+  const foundServices = useMemo(() => {
+    if (tab === "service") return search((services ?? []).filter((s) => !category || s.category === category), query, serviceText);
+    return tab === "all" && query && !category ? search(services ?? [], query, serviceText) : [];
+  }, [services, tab, category, query]);
 
   /** A normal link (open in new tab works) that only changes the URL, without asking the server for a page. */
   const to = (f: Partial<Filters>) => {
@@ -118,7 +134,7 @@ export function MarketView({ items, models, tab, category, q, all }: { items: Ca
             className={`-mb-px border-b-2 px-4 py-2.5 text-sm ${tab === t ? "border-toll text-fg" : "border-transparent text-muted hover:text-fg"}`}
           >
             {t === "all" ? "All" : KIND_LABEL[t]}
-            <span className="ml-1.5 font-mono text-xs text-dim">{counts[t]}</span>
+            {counts[t] > 0 && <span className="ml-1.5 font-mono text-xs text-dim">{counts[t]}</span>}
           </a>
         ))}
       </div>
@@ -134,11 +150,11 @@ export function MarketView({ items, models, tab, category, q, all }: { items: Ca
               value={text}
               onChange={(e) => type(e.target.value)}
               placeholder="Search…"
-              aria-label="Search tools"
+              aria-label={tab === "service" ? "Search services" : "Search tools"}
               className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-toll md:max-w-xs"
             />
             <div className="flex flex-wrap gap-2">
-              {[undefined, ...CATEGORIES_CLIENT].map((c) => (
+              {[undefined, ...(tab === "service" ? SERVICE_CATEGORIES : CATEGORIES_CLIENT)].map((c) => (
                 <a
                   key={c ?? "any"}
                   {...to({ category: c })}
@@ -151,7 +167,16 @@ export function MarketView({ items, models, tab, category, q, all }: { items: Ca
             </div>
           </form>
 
-          {tools.length ? (
+          {foundServices.length > 0 && (
+            <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {foundServices.map((s) => (
+                <ServiceCard key={s.slug} s={s} />
+              ))}
+            </div>
+          )}
+          {tab === "service" ? (
+            <ServicesNote state={servicesFailed ? "failed" : !services ? "loading" : foundServices.length ? "listed" : services.length ? "nomatch" : "empty"} />
+          ) : tools.length ? (
             <>
               <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {(all ? tools : tools.slice(0, PAGE)).map((l) => (
@@ -170,11 +195,29 @@ export function MarketView({ items, models, tab, category, q, all }: { items: Ca
               )}
             </>
           ) : (
-            <p className="mt-16 text-center text-muted">Nothing matches yet.</p>
+            !foundServices.length && <p className="mt-16 text-center text-muted">Nothing matches yet.</p>
           )}
         </>
       )}
     </>
+  );
+}
+
+const SERVICE_NOTE = {
+  failed: "Services could not be loaded. Refresh the page to try again.",
+  listed: "Do you do work like this? Listing it is free.",
+  nomatch: "No service matches yet. If you can do it, list it.",
+  empty: "No one has listed a service yet. Do you build MCP servers, review code or collect data? Be the first one people and agents find here.",
+};
+
+/** Under the services: what is going on, and the way to add one. */
+function ServicesNote({ state }: { state: keyof typeof SERVICE_NOTE | "loading" }) {
+  if (state === "loading") return <div className="mt-8 h-40 animate-pulse rounded-xl border border-line bg-surface" aria-busy="true" />;
+  return (
+    <div className="mt-8 flex flex-col items-center gap-5 rounded-xl border border-dashed border-line-strong px-6 py-10 text-center">
+      <p className="max-w-md text-muted">{SERVICE_NOTE[state]}</p>
+      {state !== "failed" && <ButtonLink href="/services">List your service</ButtonLink>}
+    </div>
   );
 }
 

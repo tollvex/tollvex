@@ -3,6 +3,8 @@ import { listListings, type Listing } from "./catalog";
 import { MAX_BATCH } from "./gateway";
 import { availableModels } from "./models";
 import { LIMITS } from "./quota";
+import { SERVICE_CATEGORIES } from "./categories";
+import { MESSAGE_MAX, MESSAGE_MIN } from "./services";
 
 /**
  * OpenAPI 3.1 description of the Tollvex REST API, built from the live
@@ -152,6 +154,50 @@ export async function openApiSpec(base: string) {
           },
         },
       },
+      "/api/v1/services": {
+        get: {
+          operationId: "list_services",
+          summary: "List or search services: work that people do on request",
+          security: [],
+          parameters: [
+            { name: "q", in: "query", schema: { type: "string" }, description: "Search words" },
+            { name: "category", in: "query", schema: { type: "string", enum: [...SERVICE_CATEGORIES] } },
+          ],
+          responses: {
+            "200": { description: "Services", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Service" } } } } } } },
+          },
+        },
+      },
+      "/api/v1/services/{slug}": {
+        get: {
+          operationId: "get_service",
+          summary: "Get one service",
+          security: [],
+          parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Service", content: { "application/json": { schema: { type: "object", properties: { data: { $ref: "#/components/schemas/Service" } } } } } }, "404": err("No such service") },
+        },
+      },
+      "/api/v1/services/{slug}/requests": {
+        post: {
+          operationId: "request_service",
+          summary: "Send a request to a service provider",
+          description: "Contacts a real person and shows them your account email; they answer by email. Get the user's approval first.",
+          parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: { type: "object", required: ["message"], properties: { message: { type: "string", minLength: MESSAGE_MIN, maxLength: MESSAGE_MAX } } } } },
+          },
+          responses: {
+            "201": { description: "Request sent", content: { "application/json": { schema: { type: "object" } } } },
+            "400": ERRORS["400"],
+            "401": ERRORS["401"],
+            "403": err("The key may not send requests (scope_denied) or the email is not verified"),
+            "404": err("No such service"),
+            "409": err("You already have an open request for this service"),
+            "429": err("Daily request limit reached"),
+          },
+        },
+      },
       "/api/v1/usage": {
         get: {
           operationId: "get_usage",
@@ -199,6 +245,22 @@ export async function openApiSpec(base: string) {
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer", description: "Your Tollvex API key (tvx_...). Create one free at " + `${base}/signup` } },
       schemas: {
+        Service: {
+          type: "object",
+          properties: {
+            slug: { type: "string" },
+            name: { type: "string" },
+            provider: { type: "string" },
+            category: { type: "string" },
+            summary: { type: "string" },
+            description: { type: "string" },
+            price: { type: "string", description: "In the provider's words" },
+            turnaround: { type: "string" },
+            url: { type: ["string", "null"] },
+            completed: { type: "integer", description: "Requests the provider marked as done" },
+            page: { type: "string" },
+          },
+        },
         Error: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } }, required: ["code", "message"] } } },
         Tool: {
           type: "object",

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { logout, revokeApiKey, toggleListing } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { listingsBySeller } from "@/lib/catalog";
+import { requestsReceived, requestsSent, servicesByProvider } from "@/lib/services";
+import { DashboardServices } from "@/components/dashboard-services";
 import { db } from "@/lib/db";
 import { quotaStatus, startOfUtcDay } from "@/lib/quota";
 import { formatUsd } from "@/lib/money";
@@ -24,7 +26,7 @@ export default async function Dashboard() {
   const c = await db();
   const since = startOfUtcDay() - (DAYS - 1) * DAY_MS;
   const today = startOfUtcDay();
-  const [keys, usage, totals, listings, quota, daily, top, perKey] = await Promise.all([
+  const [keys, usage, totals, listings, quota, daily, top, perKey, services, received, sent] = await Promise.all([
     c.execute({
       sql: "SELECT id, name, prefix, created_at, last_used_at, scopes, daily_limit, allow_models FROM api_keys WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC",
       args: [user.id],
@@ -62,6 +64,9 @@ export default async function Dashboard() {
             FROM usage WHERE user_id = ? AND created_at >= ? AND api_key_id IS NOT NULL GROUP BY api_key_id`,
       args: [today, user.id, since],
     }),
+    servicesByProvider(user.id),
+    requestsReceived(user.id),
+    requestsSent(user.id),
   ]);
   const keyStats = new Map(perKey.rows.map((r) => [String(r.api_key_id), { today: Number(r.today), ok: Number(r.ok), failed: Number(r.failed) }]));
 
@@ -247,6 +252,8 @@ export default async function Dashboard() {
           </Card>
         )}
       </section>
+
+      <DashboardServices services={services} received={received} sent={sent} />
     </div>
   );
 }

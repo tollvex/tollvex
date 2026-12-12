@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CodeBlock } from "@/components/code";
 import { NewListingForm } from "@/components/forms";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
@@ -34,6 +35,14 @@ export default function Sellers() {
       <p className="mt-4 max-w-2xl text-lg text-muted">
         Tollvex is free for agents. You list an endpoint once; Tollvex handles discovery, API keys, rate limits and
         usage logs, and agents call it through one key, over MCP or REST.
+      </p>
+
+      <p className="mt-3 text-sm text-dim">
+        No API, but work you do for others?{" "}
+        <Link href="/services" className="text-toll">
+          List a service instead
+        </Link>
+        .
       </p>
 
       <div className="mt-12 grid gap-4 md:grid-cols-3">

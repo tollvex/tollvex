@@ -6,7 +6,7 @@ import { Eyebrow } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Legal, sources and licenses" };
 
-const UPDATED = "2026-12-03";
+const UPDATED = "2026-12-12";
 
 export default function Legal() {
   const tools = builtins();
@@ -48,6 +48,11 @@ export default function Legal() {
           <li>
             APIs listed by other users are run by those users. Tollvex forwards the call and does not control or vouch
             for what they return.
+          </li>
+          <li>
+            Services are offered and delivered by other users. Tollvex only passes on your request: the agreement, the
+            payment and the result are between you and the provider. Tollvex may remove listings that are misleading,
+            illegal or spam.
           </li>
         </ul>
 
@@ -111,7 +116,8 @@ export default function Legal() {
         <p>
           Tollvex stores your email, a hash of your password and API keys, and a log of your calls (tool, time, status,
           latency) to enforce limits and show your usage. Tool inputs are sent to the upstream service that answers
-          them. Tollvex does not sell personal data.
+          them. If you offer or request a service, Tollvex also stores the listing and the request, and the provider sees
+          your email address with your request so they can answer you. Tollvex does not sell personal data.
         </p>
       </article>
     </div>

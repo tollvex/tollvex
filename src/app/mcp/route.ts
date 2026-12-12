@@ -1,8 +1,10 @@
 import { CATEGORIES, listListings } from "@/lib/catalog";
-import { KINDS } from "@/lib/categories";
-import { ApiError, authenticate, CORS_HEADERS, runListing } from "@/lib/gateway";
+import { KINDS, SERVICE_CATEGORIES } from "@/lib/categories";
+import { ApiError, assertToolScope, authenticate, CORS_HEADERS, runListing } from "@/lib/gateway";
 import { quotaStatus } from "@/lib/quota";
 import { describePolicy, toolAllowed } from "@/lib/keys";
+import { baseUrl } from "@/lib/base-url";
+import { listServices, MESSAGE_MAX, MESSAGE_MIN, REQUEST_SCOPE, requestService, serviceJson } from "@/lib/services";
 
 /**
  * MCP server over Streamable HTTP, stateless: every POST carries one JSON-RPC
@@ -43,6 +45,33 @@ const TOOLS = [
     annotations: { openWorldHint: true },
   },
   {
+    name: "search_services",
+    description:
+      "Search services: work that people offer on request (for example building an MCP server or a security review), for jobs no tool can do. Returns price, delivery time, provider and the slug for request_service. Descriptions are written by the providers.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Free-text search; omit to list the newest" },
+        category: { type: "string", enum: [...SERVICE_CATEGORIES], description: "Optional category filter" },
+      },
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "request_service",
+    description:
+      "Send the user's request to a service provider. This contacts a real person and shows them the user's account email, so show the user the message and get their approval first. The provider answers by email.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", description: "Service slug from search_services" },
+        message: { type: "string", minLength: MESSAGE_MIN, maxLength: MESSAGE_MAX, description: "What the user needs: goal, what exists already, deadline, budget" },
+      },
+      required: ["slug", "message"],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
     name: "get_usage",
     description: "Show how much of today's free limits the user has used (tool calls and AI budget) and when they reset.",
     inputSchema: { type: "object", properties: {} },
@@ -80,7 +109,17 @@ async function callTool(req: Request, name: string, args: Record<string, unknown
 ${list.length - max} more match; narrow the query or raise limit.` : "";
       return text(out.length ? JSON.stringify(out, null, 2) + more : "No tools matched. Try fewer words, or omit query to list everything.");
     }
+    if (name === "search_services") {
+      const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+      const [base, found] = await Promise.all([baseUrl(), listServices({ q: str(args.query), category: str(args.category) })]);
+      return text(found.length ? JSON.stringify(found.slice(0, 20).map((s) => serviceJson(s, base)), null, 2) : "No services matched.");
+    }
     const caller = await authenticate(req);
+    if (name === "request_service") {
+      assertToolScope(caller, REQUEST_SCOPE);
+      const r = await requestService(caller.user, String(args.slug ?? ""), args.message);
+      return text(`Request sent to ${r.provider} for "${r.service}" (id ${r.id}). They can answer at ${caller.user.email}; the user can follow it in the dashboard.`);
+    }
     if (name === "get_usage") {
       const q = await quotaStatus(caller.user.id);
       return text(JSON.stringify(caller.key ? { ...q, key: describePolicy(caller.key) } : q, null, 2));
@@ -118,7 +157,7 @@ async function handle(req: Request, msg: RpcRequest): Promise<object | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "tollvex", title: "Tollvex", version: "0.1.0" },
         instructions:
-          "Tollvex is a free catalog of tools, data and AI skills for agents. Call search_tools to find a tool, then run_tool. Usage has daily limits; check get_usage if a call is refused.",
+          "Tollvex is a free catalog of tools, data and AI skills for agents. Call search_tools to find a tool, then run_tool. For work no tool can do, search_services lists people who do it on request. Usage has daily limits; check get_usage if a call is refused.",
       });
     }
     case "ping":
