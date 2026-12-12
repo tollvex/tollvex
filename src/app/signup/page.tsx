@@ -12,8 +12,8 @@ export default function Signup() {
   return (
     <div className="mx-auto max-w-sm px-6 py-20">
       <Mark size={36} />
-      <h1 className="mt-6 text-2xl font-semibold">Create your Tollvex account</h1>
-      <p className="mt-2 text-sm text-muted">Free. Verify your email to get an API key.</p>
+      <h1 className="mt-6 text-4xl font-bold tracking-[-0.04em]">Create your account</h1>
+      <p className="mt-2 text-sm text-muted">Free. We email you a code, then you get your key.</p>
       <div className="mt-8">
         <Suspense fallback={<AuthPanelView mode="signup" github={github} />}>
           <AuthPanel mode="signup" github={github} />

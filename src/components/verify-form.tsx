@@ -27,7 +27,7 @@ export function VerifyForm({ next, code }: { next: string; code?: string }) {
         {state?.error && <p className="text-sm text-bad">{state.error}</p>}
         <button
           disabled={pending}
-          className="h-10 w-full rounded-md bg-toll text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+          className="h-10 w-full rounded-full bg-toll text-sm font-medium text-ink hover:bg-fg disabled:opacity-50 cursor-pointer"
         >
           {pending ? "Checking…" : "Verify email"}
         </button>

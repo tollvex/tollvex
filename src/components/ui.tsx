@@ -19,18 +19,14 @@ export function ButtonLink({
 
 function btn(variant: "primary" | "ghost" | "danger") {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-md px-4 h-10 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
-  if (variant === "primary") return `${base} bg-toll text-ink hover:bg-[#ffc24d]`;
+    "inline-flex items-center justify-center gap-2 rounded-full px-4 h-10 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+  if (variant === "primary") return `${base} bg-toll text-ink hover:bg-fg`;
   if (variant === "danger") return `${base} border border-line text-bad hover:border-bad`;
   return `${base} border border-line-strong text-fg hover:border-muted hover:bg-raised`;
 }
 
 export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
   return <div className={`rounded-xl border border-line bg-surface ${className}`}>{children}</div>;
-}
-
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="font-mono text-xs uppercase tracking-[0.18em] text-toll">{children}</p>;
 }
 
 export function Pill({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "toll" | "ok" | "bad" }) {

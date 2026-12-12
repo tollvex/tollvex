@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { HoverLink } from "@/components/hover-link";
 import { statusSummary, type ToolHealth } from "@/lib/health";
-import { Eyebrow } from "@/components/ui";
+import { Lead, PageHead } from "@/components/page-head";
 
-export const metadata: Metadata = { title: "Status", description: "Live health of every Tollvex tool, checked every few minutes." };
+export const metadata: Metadata = { title: "Status", description: "The health of every Tollvex tool, checked about every 30 minutes." };
 export const dynamic = "force-dynamic";
 
 const STATE = {
@@ -47,7 +47,7 @@ function Row({ t, now }: { t: ToolHealth; now: number }) {
           {t.slug}
         </HoverLink>
         <div className="truncate text-xs text-dim" title={t.last_error ?? undefined}>
-          {t.last_error ? `Last error: ${t.last_error}` : t.probed ? `checked ${ago(t.last_checked_at, now)}` : "AI skill: from real calls, not probed"}
+          {t.last_error ? `Last error: ${t.last_error}` : t.probed ? `checked ${ago(t.last_checked_at, now)}` : "AI skill, from real calls"}
         </div>
       </div>
       <div className={`flex items-center gap-2 text-xs ${s.text}`}>
@@ -71,12 +71,9 @@ export default async function Status() {
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-14">
-      <Eyebrow>Status</Eyebrow>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight">Tool health</h1>
-      <p className="mt-4 max-w-2xl text-muted">
-        Every tool is called with its example input every 30 minutes or so. The bars show the last 24 hours, one per
-        hour. AI skills are not probed because each call costs tokens; their status comes from real calls.
-      </p>
+      <PageHead title="Status">
+        <Lead>Every tool runs its own example about every 30 minutes. AI skills are judged by real calls instead.</Lead>
+      </PageHead>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-line p-4">
@@ -111,8 +108,7 @@ export default async function Status() {
         ))}
       </div>
       <p className="mt-4 text-xs text-dim">
-        Machine-readable: <a href="/api/v1/status" className="font-mono hover:text-fg">/api/v1/status</a>. Seller APIs
-        are not checked here.
+        Also as JSON: <a href="/api/v1/status" className="font-mono text-toll hover:underline">/api/v1/status</a>. APIs listed by users are not checked here.
       </p>
     </div>
   );

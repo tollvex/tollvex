@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import { SESSION_SCRIPT } from "@/lib/session-script";
 import { HoverLink } from "@/components/hover-link";
 import { SessionSync } from "@/components/session-sync";
+import { DotScene } from "@/components/landing/dot-scene";
 import { Logo } from "@/components/logo";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Tollvex — quantum-ready tools for AI agents", template: "%s · Tollvex" },
+  title: { default: "Tollvex: one key for every tool", template: "%s · Tollvex" },
   description:
-    "Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits and check post-quantum crypto, plus hundreds of free tools and models behind one API key. MCP and REST, no billing.",
+    "Give your AI agent hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
 };
 
 /** Same markup for everyone; CSS shows the signed-in or signed-out half (session-sync.tsx). */
 function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-bg/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-6">
         <Logo />
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
@@ -33,12 +34,12 @@ function Header() {
         <div className="ml-auto flex items-center gap-3 text-sm">
           <HoverLink
             href="/dashboard"
-            className="when-in flex items-center gap-2 rounded-md border border-line-strong px-3 h-9 hover:border-muted"
+            className="when-in flex items-center gap-2 rounded-full border border-line-strong px-3 h-9 hover:border-muted"
           >
             <span className="text-muted">Dashboard</span>
           </HoverLink>
           <Link href="/login" className="when-out text-muted hover:text-fg">Sign in</Link>
-          <Link href="/signup" className="when-out rounded-md bg-toll px-3 h-9 inline-flex items-center font-medium text-ink hover:bg-[#ffc24d]">
+          <Link href="/signup" className="when-out rounded-full bg-toll px-3 h-9 inline-flex items-center font-medium text-ink hover:bg-fg">
             Get API key
           </Link>
         </div>
@@ -55,24 +56,44 @@ function Header() {
   );
 }
 
+const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
+  { title: "Tools", links: [["Market", "/market"], ["Quantum", "/quantum"], ["Playground", "/playground"], ["Services", "/market?kind=service"]] },
+  { title: "Build", links: [["Docs", "/docs"], ["SKILL.md", "/SKILL.md"], ["llms.txt", "/llms.txt"], ["OpenAPI", "/openapi.json"]] },
+  { title: "Offer", links: [["List an API", "/sellers"], ["Offer a service", "/services"]] },
+  { title: "Tollvex", links: [["Status", "/status"], ["Legal", "/legal"]] },
+];
+
 function Footer() {
   return (
-    <footer className="mt-24 border-t border-line">
-      <div className="stripes h-1.5 opacity-80" />
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10 text-sm text-dim md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-3">
-          <Logo />
-          <span>Quantum-ready tools for AI agents.</span>
+    <footer className="mt-24">
+      <div className="mx-auto max-w-6xl px-6">
+        <div className="grid gap-10 border-t border-line pt-12 md:grid-cols-[1.4fr_3fr]">
+          <div>
+            <Logo />
+            <p className="mt-3 text-sm text-muted">One key for every tool.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            {FOOTER.map((c) => (
+              <div key={c.title}>
+                <p className="text-sm font-semibold">{c.title}</p>
+                <ul className="mt-3 space-y-2.5 text-sm text-muted">
+                  {c.links.map(([label, href]) => (
+                    <li key={href}>
+                      {/\.(md|txt|json)$/.test(href) ? (
+                        <a href={href} className="hover:text-toll">{label}</a>
+                      ) : (
+                        <HoverLink href={href} className="hover:text-toll">{label}</HoverLink>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link href="/market" className="hover:text-fg">Market</Link>
-          <Link href="/docs" className="hover:text-fg">Docs</Link>
-          <Link href="/sellers" className="hover:text-fg">List an API</Link>
-          <Link href="/services" className="hover:text-fg">Offer a service</Link>
-          <a href="/llms.txt" className="font-mono hover:text-fg">llms.txt</a>
-          <HoverLink href="/status" className="hover:text-fg">Status</HoverLink>
-          <Link href="/legal" className="hover:text-fg">Legal</Link>
-        </div>
+      </div>
+      <div className="h-[300px] md:h-[520px]">
+        <DotScene scene="HORIZON" cell={7} />
       </div>
     </footer>
   );
@@ -80,7 +101,7 @@ function Footer() {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${instrument.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
       </head>

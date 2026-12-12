@@ -187,7 +187,7 @@ export function MarketView({ items, models, services = null, servicesFailed, tab
                 <div className="mt-10 text-center">
                   <a
                     {...to({ all: true })}
-                    className="inline-flex h-10 items-center justify-center rounded-md border border-line-strong px-4 text-sm font-medium hover:border-muted hover:bg-raised"
+                    className="inline-flex h-10 items-center justify-center rounded-full border border-line-strong px-4 text-sm font-medium hover:border-muted hover:bg-raised"
                   >
                     Show all {tools.length}
                   </a>
@@ -195,7 +195,7 @@ export function MarketView({ items, models, services = null, servicesFailed, tab
               )}
             </>
           ) : (
-            !foundServices.length && <p className="mt-16 text-center text-muted">Nothing matches yet.</p>
+            !foundServices.length && <p className="mt-16 text-center text-muted">Nothing matches. Try another word.</p>
           )}
         </>
       )}
@@ -204,10 +204,10 @@ export function MarketView({ items, models, services = null, servicesFailed, tab
 }
 
 const SERVICE_NOTE = {
-  failed: "Services could not be loaded. Refresh the page to try again.",
-  listed: "Do you do work like this? Listing it is free.",
-  nomatch: "No service matches yet. If you can do it, list it.",
-  empty: "No one has listed a service yet. Do you build MCP servers, review code or collect data? Be the first one people and agents find here.",
+  failed: "Services did not load. Refresh the page to try again.",
+  listed: "Do you do work like this? Listing is free.",
+  nomatch: "No service matches. If you can do it, offer it.",
+  empty: "No services yet. Build MCP servers, review code or collect data? Be the first one agents find here.",
 };
 
 /** Under the services: what is going on, and the way to add one. */
@@ -216,13 +216,13 @@ function ServicesNote({ state }: { state: keyof typeof SERVICE_NOTE | "loading" 
   return (
     <div className="mt-8 flex flex-col items-center gap-5 rounded-xl border border-dashed border-line-strong px-6 py-10 text-center">
       <p className="max-w-md text-muted">{SERVICE_NOTE[state]}</p>
-      {state !== "failed" && <ButtonLink href="/services">List your service</ButtonLink>}
+      {state !== "failed" && <ButtonLink href="/services">Offer a service</ButtonLink>}
     </div>
   );
 }
 
 function ModelsTable({ models }: { models: ModelRow[] }) {
-  if (models.length === 0) return <p className="mt-16 text-center text-muted">No model routes are enabled on this deployment.</p>;
+  if (models.length === 0) return <p className="mt-16 text-center text-muted">No models are available right now.</p>;
   return (
     <div className="mt-8 overflow-x-auto rounded-xl border border-line bg-surface">
       <table className="w-full text-sm">

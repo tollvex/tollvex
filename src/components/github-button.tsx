@@ -9,7 +9,7 @@ export function GithubButton({ next }: { next?: string }) {
       {/* A plain link: the route redirects to GitHub, so client-side navigation must not intercept it. */}
       <a
         href={href}
-        className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-line-strong text-sm font-medium hover:border-muted"
+        className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-line-strong text-sm font-medium hover:border-muted"
       >
         <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
           <path d={GITHUB_PATH} />

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { HoverLink } from "@/components/hover-link";
 import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
-import { Eyebrow } from "@/components/ui";
+import { PageHead } from "@/components/page-head";
 
-export const metadata: Metadata = { title: "Legal, sources and licenses" };
+export const metadata: Metadata = { title: "Legal" };
 
 const UPDATED = "2026-12-12";
 
@@ -23,8 +23,7 @@ export default function Legal() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-14">
       <article className="prose-doc">
-        <Eyebrow>Legal</Eyebrow>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">Terms, sources and licenses</h1>
+        <PageHead title="Terms, sources and privacy" />
         <p className="mt-4 text-sm text-dim">Last updated {UPDATED}.</p>
 
         <h2 id="terms">Terms of use</h2>

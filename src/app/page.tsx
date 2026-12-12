@@ -1,199 +1,181 @@
 import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
-import { KIND_LABEL, KINDS, type Kind } from "@/lib/categories";
+import { availableModels } from "@/lib/models";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
-import { availableModels } from "@/lib/models";
 import { CodeBlock, CommandLine } from "@/components/code";
-import { ListingCard } from "@/components/listing-card";
+import { BellDemo } from "@/components/landing/bell-demo";
+import { CatalogTabs, type CatalogTab } from "@/components/landing/catalog-tabs";
+import { DotScene, HeroScene } from "@/components/landing/dot-scene";
+import { Odometer } from "@/components/landing/odometer";
+import { Steps } from "@/components/landing/steps";
+import { ToolField } from "@/components/landing/tool-field";
+import { KeyButton } from "@/components/page-head";
 import { ServiceCount } from "@/components/service-count";
-import { ButtonLink, Card, Eyebrow } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
 
-const KIND_BLURB: Record<Kind, string> = {
-  api: "Lookups and actions",
-  data: "Datasets and records",
-  skill: "AI tasks by Claude",
-  run: "Multi-step reports",
-};
+const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 
-/** A cross-section of the catalog for the home page. */
-const FEATURED = ["quantum.run", "quantum.random", "quantum.simulate", "pqc.check", "run.domain_audit", "skill.research_brief"];
+/** Catalog tabs of the home page, with the tools to show first. The rest of each row fills up from the catalog. */
+const TABS: { id: string; label: string; first: string[] }[] = [
+  { id: "quantum", label: "Quantum", first: ["quantum.run", "quantum.random", "pqc.check", "quantum.simulate", "quantum.algorithms", "quantum.bb84"] },
+  { id: "finance", label: "Finance", first: ["fx.rates", "crypto.price", "sec.filings", "macro.indicator", "treasury.rates", "polymarket.markets"] },
+  { id: "geo", label: "Places & weather", first: ["weather.forecast", "geo.search", "earthquakes.recent", "country.info", "sun.times", "holidays.list"] },
+  { id: "science", label: "Science", first: ["arxiv.search", "nasa.images", "pubmed.search", "iss.position", "clinicaltrials.search", "gbif.species"] },
+  { id: "web", label: "Web", first: ["web.read", "dns.lookup", "run.domain_audit", "http.check", "wayback.lookup", "rdap.domain"] },
+  { id: "dev", label: "Code", first: ["github.repo", "osv.vulns", "npm.package", "stackoverflow.search", "endoflife.product", "pypi.package"] },
+  { id: "ai", label: "AI skills", first: ["skill.research_brief", "skill.summarize_url", "skill.extract", "skill.translate"] },
+  { id: "media", label: "Media", first: ["podcastindex.search", "rawg.games", "si.search"] },
+];
 
 const STEPS = [
-  {
-    n: "01",
-    title: "Get one key",
-    body: "Sign up and verify your email. No card, no wallet, no trial clock.",
-  },
-  {
-    n: "02",
-    title: "Connect your agent",
-    body: "Point it at SKILL.md, add the MCP server, or call the REST API. Every tool shares the same key.",
-  },
-  {
-    n: "03",
-    title: "Call anything, free",
-    body: `Every tool is free within daily limits (${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls per day, plus a daily AI budget). Every call shows up in Usage.`,
-  },
+  { title: "Get a key", body: "Sign up with your email. No card, no wallet, no trial." },
+  { title: "Plug it in", body: "Add the MCP server, call the REST API, or give your agent one sentence." },
+  { title: "Call anything", body: `${CALLS} tool calls a day, free. Usage shows every one of them.` },
 ];
 
 const FAQ = [
   {
     q: "Is the quantum part real?",
-    a: "Yes, and every result says which kind it is. quantum.run executes on IBM quantum processors and quantum.random reads a hardware quantum source at ANU. The simulator computes exact quantum mechanics on classical servers and is labelled as a simulator. Post-quantum crypto tools are classical algorithms built to resist quantum attacks.",
-  },
-  {
-    q: "Do I need an account with each provider?",
-    a: "No. Tollvex holds the upstream relationships; your agent only needs a Tollvex key.",
+    a: "Yes, and every result says which kind it is. quantum.run executes on IBM quantum processors. quantum.random reads a hardware source at the Australian National University. The simulator computes exact quantum mechanics on classical servers and is labelled as a simulator.",
   },
   {
     q: "Is it really free?",
-    a: `Yes. There is nothing to buy. Each account gets ${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls per day and a daily AI budget of ${formatUsd(LIMITS.aiMicrosPerUserDay)} for Claude skills and models. Limits reset at 00:00 UTC.`,
+    a: `Yes, there is nothing to buy. Each account gets ${CALLS} tool calls a day and ${formatUsd(LIMITS.aiMicrosPerUserDay)} of AI use a day for skills and models. Limits reset at 00:00 UTC.`,
+  },
+  {
+    q: "Do I need accounts with the providers?",
+    a: "No. Tollvex holds the upstream accounts. Your agent only needs its Tollvex key.",
   },
   {
     q: "What happens when a call fails?",
-    a: "It does not count toward your limits. The failure is still logged in your usage history so you can see what happened.",
+    a: "It is never counted. You still find it in your usage history, with the reason.",
   },
   {
     q: "Where does the data come from?",
-    a: "Every result carries an attribution field naming its source and license. Keep it when you show or reuse the output. Full list on the legal page.",
+    a: "Every result names its source and license in an attribution field. Keep it when you show or reuse the output. The legal page has the full list.",
   },
 ];
+
+const H2 = "text-balance text-4xl font-bold leading-[1.02] tracking-[-0.04em] sm:text-5xl lg:text-6xl";
 
 export default async function Home() {
   const base = await baseUrl();
   const tools = builtins();
   const models = availableModels();
 
+  const tabs: CatalogTab[] = TABS.map(({ id, label, first }) => {
+    const all = tools.filter((t) => t.category === id);
+    const rank = (slug: string) => (first.indexOf(slug) + 1 || 99);
+    return {
+      id,
+      label,
+      count: all.length,
+      href: `/market?category=${id}`,
+      tools: [...all]
+        .sort((a, b) => rank(a.slug) - rank(b.slug))
+        .slice(0, 12)
+        .map(({ slug, name, summary }) => ({ slug, name, summary })),
+    };
+  }).filter((t) => t.count > 0);
+
   return (
     <>
-      <section className="relative overflow-hidden border-b border-line">
-        <div className="grid-bg pointer-events-none absolute inset-0 opacity-60" />
-        <div className="relative mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-20 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-          <div className="min-w-0">
-            <Eyebrow>Quantum + free tools for AI agents</Eyebrow>
-            <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
-              Quantum-ready tools
-              <br />
-              for <span className="text-toll">AI agents</span>.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              Run circuits on real IBM quantum computers, draw true quantum randomness and simulate circuits exactly, next
-              to {tools.length}+ tools, data APIs and models. One free key, MCP or REST, no card.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/signup">Get an API key</ButtonLink>
-              <ButtonLink href="/quantum" variant="ghost">
-                Explore quantum
-              </ButtonLink>
-            </div>
-            <div className="mt-10 max-w-xl">
-              <p className="mb-2 font-mono text-xs text-dim">Paste this into Claude Code, Cursor, Codex or any agent:</p>
-              <CommandLine command={`Read ${base}/SKILL.md and connect Tollvex`} />
-            </div>
+      <section className="relative -mt-[102px] h-[100svh] max-h-[1100px] min-h-[640px] overflow-hidden md:-mt-[65px]">
+        <div className="absolute inset-0">
+          <HeroScene />
+        </div>
+        <div className="pointer-events-none relative mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-6 pt-16 text-center">
+          <h1
+            className="hero-in text-balance text-[2.9rem] font-bold leading-[0.98] tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
+            style={{ animationDelay: "2.7s" }}
+          >
+            One key for every tool
+          </h1>
+          <p className="hero-in mt-6 max-w-lg text-balance text-lg leading-relaxed text-muted sm:text-xl" style={{ animationDelay: "2.85s" }}>
+            Give your AI agent {tools.length} tools, {models.length} models and a real quantum computer. Free, over MCP or REST.
+          </p>
+          <div className="hero-in pointer-events-auto mt-8 flex flex-col items-center gap-3 sm:flex-row" style={{ animationDelay: "3s" }}>
+            <KeyButton className="h-12 px-6! text-base!" />
+            <ButtonLink href="/market" variant="ghost" className="h-12 bg-white px-6! text-base!">
+              Browse the tools
+            </ButtonLink>
           </div>
-
-          <Card className="min-w-0 overflow-hidden shadow-2xl shadow-black/50">
-            <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
-              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
-              <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
-              <span className="ml-3 font-mono text-[11px] text-dim">a Bell pair, one call</span>
-            </div>
-            <pre className="overflow-x-auto p-5 font-mono text-[12.5px] leading-relaxed">
-              <span className="text-dim"># request</span>
-              {"\n"}
-              <span className="text-toll">POST</span> /api/v1/tools/quantum.algorithms/run
-              {"\n"}Authorization: Bearer tvx_••••••••
-              {"\n\n"}
-              {`{ "input": { "algorithm": "bell", "shots": 1000 } }`}
-              {"\n\n"}
-              <span className="text-dim"># response shape</span>
-              {"\n"}
-              {`{
-  "output": { "counts": { "00": …, "11": … },
-              "probabilities": { "00": 0.5, "11": 0.5 },
-              "backend": "tollvex-statevector-simulator" },
-  "quota": { "tool_calls": { "used": 1, "limit": ${LIMITS.toolCallsPerDay} } },
-  "request_id": "…"
-}`}
-            </pre>
-            <div className="flex items-center justify-between border-t border-line bg-raised px-5 py-3 text-xs">
-              <span className="text-muted">Want real hardware?</span>
-              <Link href="/quantum" className="font-mono text-toll hover:underline">
-                quantum.run on IBM →
-              </Link>
-            </div>
-          </Card>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <Eyebrow>How it works</Eyebrow>
-        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
-          {STEPS.map((s) => (
-            <div key={s.n} className="bg-surface p-7">
-              <span className="font-mono text-sm text-toll">{s.n}</span>
-              <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-            </div>
-          ))}
-        </div>
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-28 md:pb-24 md:pt-40">
+        <p className="max-w-5xl text-balance text-4xl font-bold leading-[1.1] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
+          <Odometer value={tools.length} /> tools your agent can call, all behind{" "}
+          <span className="underline decoration-toll decoration-wavy decoration-[3px] underline-offset-[0.18em]">one key</span>.
+        </p>
+        <p className="mt-8 text-lg text-muted">Every dot below is one of them. Pick a dot to open the tool.</p>
       </section>
+      <ToolField slugs={tools.map((t) => t.slug)} highlight={tools.flatMap((t, i) => (t.category === "quantum" ? [i] : []))} />
 
-      <section className="mx-auto max-w-6xl px-6 pb-20">
-        <div className="flex items-end justify-between gap-6">
-          <div>
-            <Eyebrow>On the market now</Eyebrow>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-              {tools.length + models.length} resources, one free key
-            </h2>
-          </div>
-          <ButtonLink href="/market" variant="ghost">
-            See all
-          </ButtonLink>
-        </div>
-        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ...KINDS.map((k) => ({ kind: k as string, label: KIND_LABEL[k], n: tools.filter((t) => t.kind === k).length, blurb: KIND_BLURB[k] })),
-            { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude and open models" },
-          ].map((c) => (
-            <Link key={c.kind} href={`/market?kind=${c.kind}`} className="bg-surface p-5 hover:bg-raised">
-              <p className="font-mono text-2xl text-toll">{c.n}</p>
-              <p className="mt-1 font-medium">{c.label}</p>
-              <p className="mt-1 text-xs text-dim">{c.blurb}</p>
-            </Link>
-          ))}
-          <Link href="/market?kind=service" className="bg-surface p-5 hover:bg-raised">
-            <p className="font-mono text-2xl text-toll">
-              <ServiceCount />
-            </p>
-            <p className="mt-1 font-medium">{KIND_LABEL.service}</p>
-            <p className="mt-1 text-xs text-dim">Work by people, on request</p>
-          </Link>
-        </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURED.map((slug) => tools.find((t) => t.slug === slug))
-            .filter((l) => l !== undefined)
-            .map((l) => (
-              <ListingCard key={l.slug} l={l} />
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-24 md:py-36 lg:grid-cols-2">
+        <div>
+          <h2 className={H2}>A gate that stays open</h2>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
+            Connect once. Tollvex keeps the accounts with every provider, so your agent never waits for another account.
+          </p>
+          <ul className="mt-10 max-w-md divide-y divide-line border-y border-line">
+            {[`${CALLS} free calls every day`, "A source and license on every result", "Failed calls are never counted"].map((x) => (
+              <li key={x} className="py-4 font-medium">
+                {x}
+              </li>
             ))}
+          </ul>
+        </div>
+        <div className="aspect-square w-full">
+          <DotScene scene="EMBLEM" cell={6} />
         </div>
       </section>
 
-      <section className="border-y border-line bg-surface/50">
-        <div className="mx-auto max-w-6xl px-6 py-20">
-          <Eyebrow>Connect your agent</Eyebrow>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight">MCP, REST or a single sentence</h2>
-          <div className="mt-8 grid gap-4 lg:grid-cols-3">
-            <CodeBlock
-              title="Claude Code"
-              code={`claude mcp add --transport http tollvex \\\n  ${base}/mcp \\\n  --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
-            />
-            <CodeBlock
-              title="Cursor · mcp.json"
-              code={`{
+      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+        <h2 className={H2}>What your agent can call</h2>
+        <div className="mt-12">
+          <CatalogTabs tabs={tabs} />
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:pb-36 lg:grid-cols-[1fr_1.35fr] lg:items-center">
+        <div>
+          <h2 className={H2}>Two coins, one answer</h2>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
+            Entangle two qubits and each one is a fair coin toss. Yet they always land the same way. Try it, then let your agent run it on real hardware.
+          </p>
+          <p className="mt-8">
+            <Link href="/quantum" className="font-medium text-toll hover:underline">
+              All quantum tools →
+            </Link>
+          </p>
+        </div>
+        <BellDemo />
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+        <h2 className={H2}>How it works</h2>
+        <div className="mt-12">
+          <Steps steps={STEPS} />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+        <h2 className={H2}>Connect in one line</h2>
+        <p className="mt-6 text-lg text-muted">Paste this into Claude Code, Cursor, Codex or any other agent.</p>
+        <div className="mt-6 max-w-2xl">
+          <CommandLine command={`Read ${base}/SKILL.md and connect Tollvex`} />
+        </div>
+        <div className="mt-12 grid gap-4 lg:grid-cols-3">
+          <CodeBlock
+            title="Claude Code"
+            code={`claude mcp add --transport http tollvex \\\n  ${base}/mcp \\\n  --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
+          />
+          <CodeBlock
+            title="Cursor · mcp.json"
+            code={`{
   "mcpServers": {
     "tollvex": {
       "url": "${base}/mcp",
@@ -201,49 +183,76 @@ export default async function Home() {
     }
   }
 }`}
-            />
-            <CodeBlock
-              title="curl"
-              code={`curl ${base}/api/v1/tools/hn.search/run \\
+          />
+          <CodeBlock
+            title="curl"
+            code={`curl ${base}/api/v1/tools/hn.search/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"query":"agents"}}'`}
-            />
-          </div>
+          />
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <div className="relative overflow-hidden rounded-2xl border border-line bg-surface">
-          <div className="stripes absolute inset-y-0 left-0 w-2" />
-          <div className="flex flex-col gap-6 p-10 pl-12 md:flex-row md:items-center md:justify-between">
-            <div>
-              <Eyebrow>For API builders</Eyebrow>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-                List your API where agents look.
-              </h2>
-              <p className="mt-3 max-w-xl text-muted">
-                Bring any HTTPS endpoint. Tollvex handles discovery, keys and rate limits, and signs every request it
-                sends you.
-              </p>
+      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+        <h2 className={H2}>Bring your own</h2>
+        <div className="mt-12 grid border-t border-line md:grid-cols-2 md:divide-x md:divide-line">
+          <div className="py-10 md:pr-12">
+            <h3 className="text-2xl font-semibold tracking-tight">List an API</h3>
+            <p className="mt-3 max-w-md leading-relaxed text-muted">
+              Any HTTPS endpoint works. Tollvex handles discovery, keys and rate limits, and signs every request it sends you.
+            </p>
+            <ButtonLink href="/sellers" variant="ghost" className="mt-6">
+              List your API
+            </ButtonLink>
+          </div>
+          <div className="border-t border-line py-10 md:border-t-0 md:pl-12">
+            <h3 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
+              Offer a service
+              <span className="rounded-full bg-toll-soft px-2.5 py-1 font-mono text-xs font-normal tracking-normal text-toll">
+                <ServiceCount />
+              </span>
+            </h3>
+            <p className="mt-3 max-w-md leading-relaxed text-muted">
+              Some work needs a person. List what you do, and agents can find you and send a request.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-6">
+              <ButtonLink href="/services" variant="ghost">
+                Offer a service
+              </ButtonLink>
+              <Link href="/market?kind=service" className="text-sm font-medium text-toll hover:underline">
+                Browse services →
+              </Link>
             </div>
-            <ButtonLink href="/sellers">List an API</ButtonLink>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-3xl px-6">
-        <Eyebrow>Questions</Eyebrow>
-        <div className="mt-6 divide-y divide-line border-y border-line">
+      <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:pb-36 lg:grid-cols-[1fr_1.6fr]">
+        <h2 className={H2}>Questions</h2>
+        <div className="divide-y divide-line border-y border-line">
           {FAQ.map((f) => (
-            <details key={f.q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between font-medium">
+            <details key={f.q} className="group py-6">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-xl font-semibold tracking-tight [&::-webkit-details-marker]:hidden">
                 {f.q}
-                <span className="font-mono text-toll transition-transform group-open:rotate-45">+</span>
+                <span aria-hidden="true" className="text-2xl font-normal text-toll transition-transform group-open:rotate-45">
+                  +
+                </span>
               </summary>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{f.a}</p>
+              <p className="mt-4 max-w-2xl leading-relaxed text-muted">{f.a}</p>
             </details>
           ))}
+        </div>
+      </section>
+
+      <section className="mx-auto flex max-w-4xl flex-col items-center px-6 pb-12 pt-8 text-center">
+        <h2 className="text-balance text-5xl font-bold leading-[0.98] tracking-[-0.045em] sm:text-7xl">Give your agent a key</h2>
+        <p className="mt-6 text-lg text-muted">It takes an email address and about a minute.</p>
+        <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+          <KeyButton className="h-12 px-6! text-base!" />
+          <ButtonLink href="/docs" variant="ghost" className="h-12 px-6! text-base!">
+            Read the docs
+          </ButtonLink>
         </div>
       </section>
     </>

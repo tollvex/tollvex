@@ -56,7 +56,7 @@ export async function openApiSpec(base: string) {
     info: {
       title: "Tollvex API",
       version: "1.0.0",
-      summary: "Quantum-ready tools for AI agents: quantum hardware, randomness and simulation plus tools, data and models behind one free API key.",
+      summary: "One free key for hundreds of tools, AI models and a real quantum computer.",
       description: `Free, with daily limits per account: ${LIMITS.toolCallsPerDay} tool calls and an AI budget for skills and models. Every tool result carries an \`attribution\` naming its source and license; keep it when you show the output.`,
       contact: { url: `${base}/docs` },
       termsOfService: `${base}/legal`,

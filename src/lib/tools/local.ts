@@ -962,7 +962,7 @@ export const LOCAL_TOOLS: BuiltinTool[] = [
     summary: "Turn text into a slug, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, Title Case or Sentence case.",
     description: "Splits on spaces, punctuation and camelCase boundaries; accents are removed for the code-style cases.",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-    example: { text: "Tollvex: quantum-ready tools for AI agents" },
+    example: { text: "Tollvex: one key for every tool" },
     async run({ text }) {
       const t = capText(text, "text", 10_000);
       const w = words(t);

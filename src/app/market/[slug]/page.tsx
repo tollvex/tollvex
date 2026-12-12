@@ -37,19 +37,19 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-mono text-3xl font-semibold tracking-tight">{l.slug}</h1>
+            <h1 className="min-w-0 break-words font-mono text-3xl font-semibold tracking-tight sm:text-4xl">{l.slug}</h1>
             <Pill>{l.category}</Pill>
-            {l.firstParty && <Pill tone="toll">first-party</Pill>}
+            {l.firstParty && <Pill tone="toll">by Tollvex</Pill>}
             {verified && <VerifiedBadge />}
           </div>
           <p className="mt-2 text-xl text-fg">{l.name}</p>
           <RatingLine />
           <p className="mt-4 max-w-2xl leading-relaxed text-muted">{l.description || l.summary}</p>
 
-          <h2 className="mt-12 mb-3 text-lg font-semibold">Try it</h2>
+          <h2 className="mt-12 mb-4 text-2xl font-semibold tracking-tight">Try it</h2>
           <TryIt slug={l.slug} example={l.example} />
 
-          <h2 className="mt-12 mb-3 text-lg font-semibold">Call it</h2>
+          <h2 className="mt-12 mb-4 text-2xl font-semibold tracking-tight">Call it</h2>
           <div className="space-y-4">
             <CodeBlock
               title="curl"
@@ -64,12 +64,12 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
             />
           </div>
 
-          <h2 className="mt-12 mb-3 text-lg font-semibold">Input schema</h2>
+          <h2 className="mt-12 mb-4 text-2xl font-semibold tracking-tight">Input</h2>
           <CodeBlock title="JSON Schema" code={JSON.stringify(l.inputSchema, null, 2)} />
 
           <section id="reviews" className="scroll-mt-24">
-            <h2 className="mt-12 mb-1 text-lg font-semibold">Reviews</h2>
-            <p className="mb-5 text-sm text-dim">Only people who have run this tool successfully can review it.</p>
+            <h2 className="mt-12 mb-1 text-2xl font-semibold tracking-tight">Reviews</h2>
+            <p className="mb-5 text-sm text-dim">Only people who ran this tool can review it.</p>
             <ToolReviews max={REVIEW_MAX} />
           </section>
         </div>
@@ -78,10 +78,10 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
           <Card className="p-6">
             <p className="text-sm text-muted">Price</p>
             <p className="mt-1 font-mono text-3xl text-toll">Free</p>
-            <p className="text-sm text-dim">{l.aiCostMicros ? `counts up to ${formatUsd(l.aiCostMicros)} against your daily AI limit` : "counts as one call against your daily limit"}</p>
+            <p className="text-sm text-dim">{l.aiCostMicros ? `Uses up to ${formatUsd(l.aiCostMicros)} of your daily AI limit` : "Uses one call of your daily limit"}</p>
             <dl className="mt-6 space-y-3 border-t border-line pt-4 text-sm">
               <div className="flex justify-between">
-                <dt className="text-dim">Seller</dt>
+                <dt className="text-dim">Listed by</dt>
                 <dd>{l.seller}</dd>
               </div>
               {l.upstream && (
@@ -106,24 +106,24 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
               )}
               <div className="flex justify-between">
                 <dt className="text-dim">Failed calls</dt>
-                <dd>do not count</dd>
+                <dd>Never counted</dd>
               </div>
             </dl>
             {l.attribution && (
               <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
-                <span className="text-muted">Attribution.</span> {l.attribution} Returned with every result.
+                <span className="text-muted">Source.</span> {l.attribution} This credit comes with every result.
               </p>
             )}
             {(l.limits || l.globalDailyLimit) && (
               <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
-                <span className="text-muted">Upstream limits.</span> {l.limits}
-                {l.globalDailyLimit ? ` Shared by all Tollvex users: ${l.globalDailyLimit} fresh calls per day.` : ""}
+                <span className="text-muted">Limits.</span> {l.limits}
+                {l.globalDailyLimit ? ` All users share ${l.globalDailyLimit} fresh calls a day.` : ""}
               </p>
             )}
           </Card>
           {vs && !verified && (
             <p className="px-1 text-xs leading-relaxed text-dim">
-              Not verified yet. Listings get the verified badge when the seller&apos;s email is verified and the last 7 days show at least {VERIFIED_MIN_CALLS} calls with {VERIFIED_MIN_SUCCESS * 100}% or more succeeding.
+              Not verified yet. The badge needs a verified email and at least {VERIFIED_MIN_CALLS} calls in the last 7 days, {VERIFIED_MIN_SUCCESS * 100}% of them successful.
             </p>
           )}
         </aside>

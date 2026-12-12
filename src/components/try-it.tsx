@@ -37,7 +37,7 @@ export function TryIt({ slug, example }: { slug: string; example: object }) {
       <Link href={`/login?next=/market/${slug}`} className="text-toll">
         Sign in
       </Link>{" "}
-      to run this tool from the browser. Calls count toward your daily free limits like any API call.
+      to run this tool right here. It uses one call of your daily limit.
     </div>
     <div className="when-in space-y-3">
       <textarea
@@ -50,7 +50,7 @@ export function TryIt({ slug, example }: { slug: string; example: object }) {
       <button
         onClick={run}
         disabled={busy}
-        className="inline-flex h-10 items-center rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+        className="inline-flex h-10 items-center rounded-full bg-toll px-4 text-sm font-medium text-ink hover:bg-fg disabled:opacity-50 cursor-pointer"
       >
         {busy ? "Running…" : "Run"}
       </button>

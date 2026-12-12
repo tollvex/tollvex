@@ -61,7 +61,7 @@ export function ToolReviews({ max }: { max: number }) {
   if (!live)
     return failed ? (
       <p className={box}>
-        Reviews could not be loaded.{" "}
+        Reviews did not load.{" "}
         <button onClick={reload} className="cursor-pointer text-toll">
           Try again
         </button>

@@ -7,9 +7,9 @@ import { LIMITS } from "@/lib/quota";
 import { REQUEST_SCOPE, SERVICE_LIMITS } from "@/lib/services";
 import { availableModels } from "@/lib/models";
 import { CodeBlock } from "@/components/code";
-import { Eyebrow } from "@/components/ui";
+import { PageHead } from "@/components/page-head";
 
-export const metadata: Metadata = { title: "Docs" };
+export const metadata: Metadata = { title: "Docs", description: "How to connect an AI agent to Tollvex over MCP or REST, with limits, errors and examples." };
 
 const TOC = [
   ["quickstart", "Quickstart"],
@@ -19,7 +19,7 @@ const TOC = [
   ["models", "Models API"],
   ["limits", "Free limits"],
   ["errors", "Errors"],
-  ["sellers", "Listing an API"],
+  ["sellers", "Your own API"],
   ["services", "Services"],
   ["attribution", "Attribution"],
 ];
@@ -41,22 +41,20 @@ export default async function Docs() {
       </nav>
 
       <article className="prose-doc min-w-0 max-w-3xl">
-        <Eyebrow>Documentation</Eyebrow>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight">Tollvex docs</h1>
-        <p className="mt-4">
-          Tollvex is one free API key for many tools. Agents connect through MCP or REST. There is no billing; each
-          account has daily limits, and failed calls do not count. Agents can read the same instructions at{" "}
+        <PageHead title="Docs" />
+        <p className="mt-5">
+          One free key, over MCP or REST. Each account has daily limits, and failed calls are never counted. Agents can read the same
+          instructions at{" "}
           <a href="/SKILL.md">/SKILL.md</a> and <a href="/llms.txt">/llms.txt</a>.
         </p>
 
         <h2 id="quickstart">Quickstart</h2>
         <ul>
           <li>
-            <Link href="/signup">Create an account</Link>
- and verify your email.
+            <Link href="/signup">Create an account</Link> and verify your email.
           </li>
           <li>
-            Create an API key in the <Link href="/dashboard">dashboard</Link> and export it as{" "}
+            Create a key in the <Link href="/dashboard">dashboard</Link> and export it as{" "}
             <code>TOLLVEX_API_KEY</code>.
           </li>
           <li>Make a call:</li>
@@ -71,18 +69,16 @@ export default async function Docs() {
 
         <h2 id="auth">Authentication</h2>
         <p>
-          Send your key as <code>Authorization: Bearer tvx_…</code> (or <code>x-api-key: tvx_…</code>). Keys are shown
-          once when created; Tollvex stores only a hash. Revoke a key from the dashboard at any time.
+          Send your key as <code>Authorization: Bearer tvx_…</code> (or <code>x-api-key: tvx_…</code>). You see a key
+          once, when you create it. Tollvex keeps only a hash. You can revoke a key in the dashboard at any time.
         </p>
 
-        <h3>Per-key limits</h3>
+        <h3>Limit a key</h3>
         <p>
-          Each key can be narrowed in the dashboard: allowed tools (slugs or patterns such as <code>weather.*</code>), its
-          own daily call limit on top of the account limit, and whether it may use the models API. Give an agent a key
-          that can only do its job. A call outside the key&apos;s tools returns <code>403 scope_denied</code>; a key past
-          its own limit returns <code>429 key_limit_reached</code>. <code>GET /api/v1/usage</code> shows the policy and
-          today&apos;s count for the key you call it with, and MCP <code>search_tools</code> lists only the tools that key
-          may run.
+          In the dashboard you can give a key its own list of tools (names or patterns such as <code>weather.*</code>), its own daily limit, and
+          turn models on or off. That way an agent can only do its job. A call outside the key&apos;s tools returns <code>403 scope_denied</code>. A key past
+          its own limit returns <code>429 key_limit_reached</code>. <code>GET /api/v1/usage</code> shows the limits and
+          today&apos;s count of the key you use, and MCP <code>search_tools</code> lists only the tools that key may run.
         </p>
 
         <h2 id="tools">Tools API</h2>
@@ -92,15 +88,12 @@ export default async function Docs() {
         <CodeBlock title="curl" code={`curl ${base}/api/v1/tools/weather.current`} />
         <h3>Run a tool</h3>
         <p>
-          Body is <code>{`{"input": {...}}`}</code> matching the tool&apos;s input schema. Defaults in the schema are
-          filled in for you.
+          Send <code>{`{"input": {...}}`}</code> that fits the tool&apos;s input schema. Defaults are filled in for you.
         </p>
         <p>
-          Results are cached for a short time per tool (one minute for crypto prices, ten minutes for weather, up to a day
-          for reference data). A cached answer has <code>{`"cached": true`}</code> and <code>cache_age_s</code>. If a source is
-          down or refusing calls, you get the last good answer for the same input with <code>{`"stale": true`}</code> when
-          there is a recent one. It still
-          counts as a call, but a cached AI skill uses none of your AI budget. Local utilities and live checks are never
+          Results are cached for a short time: a minute for crypto prices, ten minutes for weather, up to a day for reference data. A cached answer has <code>{`"cached": true`}</code> and <code>cache_age_s</code>. If a source is
+          down, you get the last good answer for the same input, marked <code>{`{"stale": true}`}</code>, when there is a recent one. A cached
+          answer still counts as a call, but a cached AI skill uses none of your AI limit. Local utilities and live checks are never
           cached.
         </p>
         <CodeBlock
@@ -121,8 +114,8 @@ export default async function Docs() {
         />
         <h3>Run several tools at once</h3>
         <p>
-          Up to {MAX_BATCH} calls in parallel in one request. The batch must fit in your remaining daily limits; after
-          that each call succeeds or fails on its own, and only successful calls count.
+          Send up to {MAX_BATCH} calls in one request. The batch must fit in what is left of your daily limits. Each call succeeds or fails on
+          its own, and only successful calls count.
         </p>
         <CodeBlock
           title="curl"
@@ -148,15 +141,15 @@ export default async function Docs() {
         />
         <h3>Ratings and reviews (no key needed)</h3>
         <p>
-          Every tool carries <code>rating</code> (average and count, or null). Reviews come only from people who ran the
-          tool successfully, one per person. User listings also carry <code>verified</code>.
+          Every tool has a <code>rating</code> (average and count, or null). Only people who ran the tool can review it, once each. APIs listed
+          by users also have <code>verified</code>.
         </p>
         <CodeBlock title="curl" code={`curl "${base}/api/v1/tools/weather.current/reviews?limit=20"`} />
-        <h3>Limits and recent usage</h3>
+        <h3>Limits and usage</h3>
         <CodeBlock title="curl" code={`curl ${base}/api/v1/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
 
         <h2 id="code">From code</h2>
-        <p>Plain HTTP works from any language; nothing to install beyond what you already use.</p>
+        <p>Plain HTTP works in any language. There is nothing to install.</p>
         <CodeBlock
           title="TypeScript / JavaScript"
           code={`const res = await fetch("${base}/api/v1/tools/weather.current/run", {
@@ -183,15 +176,15 @@ r.raise_for_status()
 print(r.json()["output"])`}
         />
         <p>
-          The full API is described in <a href="/openapi.json">/openapi.json</a> (OpenAPI 3.1), with one typed
-          operation per tool, so OpenAPI-based agent frameworks and code generators can load every tool directly.
+          The full API is in <a href="/openapi.json">/openapi.json</a> (OpenAPI 3.1), with one typed operation per tool, ready for agent frameworks
+          and code generators.
         </p>
 
         <h2 id="mcp">MCP server</h2>
         <p>
-          Endpoint <code>{base}/mcp</code>, Streamable HTTP transport, stateless JSON responses, Bearer auth. Tools:{" "}
+          The endpoint is <code>{base}/mcp</code>: Streamable HTTP, stateless, Bearer auth. Its tools are{" "}
           <code>search_tools</code> (no key needed), <code>run_tool</code>, <code>get_usage</code>,{" "}
-          <code>search_services</code> (no key needed), <code>request_service</code>.
+          <code>search_services</code> (no key needed) and <code>request_service</code>.
         </p>
         <CodeBlock
           title="Claude Code"
@@ -199,7 +192,7 @@ print(r.json()["output"])`}
   --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
         />
         <CodeBlock
-          title="stdio clients (Claude Desktop and others that launch a command)"
+          title="Claude Desktop and other stdio clients"
           code={`{
   "mcpServers": {
     "tollvex": {
@@ -211,7 +204,7 @@ print(r.json()["output"])`}
 }`}
         />
         <CodeBlock
-          title="mcp.json (Cursor, Windsurf, Cline…)"
+          title="Cursor, Windsurf, Cline · mcp.json"
           code={`{
   "mcpServers": {
     "tollvex": {
@@ -225,7 +218,7 @@ print(r.json()["output"])`}
         <h2 id="models">Models API</h2>
         <p>
           OpenAI-compatible <code>POST /api/v1/chat/completions</code> with base URL <code>{base}/api/v1</code>.
-          Streaming is supported. Free; tokens count against your daily AI budget at the provider&apos;s list rate.
+          Streaming works too. Tokens use your daily AI limit, at the provider&apos;s list price.
         </p>
         {models.length ? (
           <p>
@@ -238,7 +231,7 @@ print(r.json()["output"])`}
             . Full list: <code>GET /api/v1/models</code>.
           </p>
         ) : (
-          <p>No model routes are enabled on this deployment yet.</p>
+          <p>No models are available right now.</p>
         )}
         <CodeBlock
           title="python"
@@ -255,18 +248,16 @@ print(r.choices[0].message.content)`}
 
         <h2 id="limits">Free limits</h2>
         <ul>
-          <li>Tollvex is free. There are no payments, balances or subscriptions.</li>
+          <li>Tollvex is free. There is nothing to buy.</li>
           <li>
-            Tools: {LIMITS.toolCallsPerDay.toLocaleString("en-US")} successful calls per account per UTC day. Failed calls
-            do not count.
+            Tools: {LIMITS.toolCallsPerDay.toLocaleString("en-US")} successful calls a day per account. Failed calls are never counted.
           </li>
           <li>
-            AI: Claude skills and all models share a daily budget of {formatUsd(LIMITS.aiMicrosPerUserDay)} per account,
-            measured at the provider&apos;s list price. Claude also has a shared daily pool across all accounts; when it
-            runs out, Claude calls are refused until 00:00 UTC.
+            AI: skills and models share {formatUsd(LIMITS.aiMicrosPerUserDay)} a day per account, at the provider&apos;s list price. Claude also
+            has a daily pool that everyone shares. When it runs out, Claude calls are refused until 00:00 UTC.
           </li>
           <li>
-            Over a limit you get <code>429 daily_limit_reached</code> with the reset time. Check usage any time with{" "}
+            Past a limit you get <code>429 daily_limit_reached</code> with the reset time. Limits reset at 00:00 UTC. Check your usage with{" "}
             <code>GET /api/v1/usage</code> or the MCP tool <code>get_usage</code>.
           </li>
         </ul>
@@ -276,47 +267,41 @@ print(r.choices[0].message.content)`}
           Errors look like <code>{`{"error": {"code": "…", "message": "…"}}`}</code>.
         </p>
         <ul>
-          <li><code>400 invalid_input</code>: input does not match the schema</li>
+          <li><code>400 invalid_input</code>: the input does not fit the schema</li>
           <li><code>401 missing_api_key / invalid_api_key</code></li>
-          <li><code>429 daily_limit_reached</code>: a free limit is used up; wait for the reset time in the message</li>
+          <li><code>429 daily_limit_reached</code>: a daily limit is used up. The message says when it resets</li>
           <li><code>404 not_found / model_not_found</code></li>
-          <li><code>502 upstream_error</code>: the tool or provider failed; it does not count toward your limits</li>
+          <li><code>502 upstream_error</code>: the tool or its source failed. It is never counted</li>
         </ul>
 
-        <h2 id="sellers">Listing an API</h2>
+        <h2 id="sellers">Your own API</h2>
         <p>
-          List any HTTPS endpoint on the <Link href="/sellers">listing page</Link>. It shows up in the market, SKILL.md,
-          llms.txt and MCP search, and agents call it free through their Tollvex key. Tollvex sends a signed POST. Verify
-          requests with HMAC-SHA256 of <code>{"`${timestamp}.${rawBody}`"}</code> using your listing&apos;s signing
+          <Link href="/sellers">List any HTTPS endpoint</Link>. It appears in the market, SKILL.md, llms.txt and MCP search, and agents call it
+          with their Tollvex key. Tollvex sends your endpoint a signed POST. Check the signature with HMAC-SHA256 of <code>{"`${timestamp}.${rawBody}`"}</code> using your listing&apos;s signing
           secret.
         </p>
         <p>
-          A listing earns the <strong>verified</strong> badge automatically, never by hand: your email is verified and, in
-          the last 7 days, it served at least 20 calls with 95% or more succeeding. It drops off again if that stops being
-          true. Users who have called your API can rate and review it.
+          The <strong>verified</strong> badge is automatic. It needs a verified email and at least 20 calls in the last 7 days, 95% of them
+          successful, and it goes away when that stops being true. People who called your API can review it.
         </p>
 
         <h2 id="services">Services</h2>
         <p>
-          <Link href="/market?kind=service">Services</Link> are jobs people do on request, for work no tool can do.{" "}
-          <Link href="/services">List yours</Link> for free. Anyone with a verified email can send a request on the
-          service&apos;s page, and agents can do it over MCP or REST. It reaches the provider in their dashboard and by
-          email, along with the sender&apos;s email address, and they answer directly. Price and payment are between the
-          two of you.
+          <Link href="/market?kind=service">Services</Link> are jobs that need a person. <Link href="/services">Offer yours</Link> for free. Anyone
+          with a verified email can send a request on the service&apos;s page, and agents can do it over MCP or REST. The provider gets it in
+          their dashboard and by email, with the sender&apos;s address, and answers directly. Price and payment are between the two of you.
         </p>
         <CodeBlock title="search, no key needed" code={`curl "${base}/api/v1/services?q=mcp"`} />
         <p>
           To send one, <code>POST /api/v1/services/&#123;slug&#125;/requests</code> with{" "}
-          <code>{`{"message": "..."}`}</code>. Each service page has the full command. The limit is{" "}
-          {SERVICE_LIMITS.requestsPerDay} requests per day and one open request per service. An API key limited to some
-          tools needs <code>{REQUEST_SCOPE}</code> in its allowed tools.
+          <code>{`{"message": "..."}`}</code>. Each service page has the full command. You can send{" "}
+          {SERVICE_LIMITS.requestsPerDay} requests a day, and have one open request per service. A key limited to some tools needs <code>{REQUEST_SCOPE}</code> in its allowed tools.
         </p>
 
         <h2 id="attribution">Attribution</h2>
         <p>
-          Every tool result carries an <code>attribution</code> string naming its data source and license (for example
-          CC BY 4.0, CC BY-SA or ODbL). Keep it when you show or republish the output. The full list of sources is on
-          the <Link href="/legal">legal page</Link>.
+          Every result has an <code>attribution</code> field with its source and license, such as CC BY 4.0 or ODbL. Keep it when you show or
+          reuse the output. The <Link href="/legal">legal page</Link> lists every source.
         </p>
       </article>
     </div>

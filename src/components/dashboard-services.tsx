@@ -62,11 +62,11 @@ export function DashboardServices({ services, received, sent }: { services: OwnS
     <section id="services" className="scroll-mt-24">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Your services</h2>
-          <p className="mt-1 text-sm text-muted">Work you offer on request.</p>
+          <h2 className="text-2xl font-semibold tracking-tight">Your services</h2>
+          <p className="mt-1 text-sm text-muted">Work you do on request.</p>
         </div>
         <Link href="/services#new" className="shrink-0 text-sm text-toll">
-          + New service
+          + Offer a service
         </Link>
       </div>
       {services.length === 0 ? (

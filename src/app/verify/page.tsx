@@ -19,15 +19,13 @@ export default async function Verify({ searchParams }: PageProps<"/verify">) {
   return (
     <div className="mx-auto max-w-sm px-6 py-20">
       <Mark size={36} />
-      <h1 className="mt-6 text-2xl font-semibold">Check your email</h1>
+      <h1 className="mt-6 text-4xl font-bold tracking-[-0.04em]">Check your email</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">
-        We sent a 6-digit code to <span className="text-fg">{user.email}</span>. It expires in 15 minutes.
-{" "}
-        Verifying unlocks API keys.
+        We sent a 6-digit code to <span className="text-fg">{user.email}</span>. It works for 15 minutes and unlocks your API keys.
       </p>
       {sp.mail_error && (
         <p className="mt-4 rounded-md border border-bad/40 p-3 text-sm text-bad">
-          We could not send the email just now. Use &quot;send a new code&quot; below in a minute.
+          The email did not go out. Wait a minute, then send a new code below.
         </p>
       )}
       <div className="mt-8">

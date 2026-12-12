@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeBlock } from "@/components/code";
 import { NewListingForm } from "@/components/forms";
-import { ButtonLink, Card, Eyebrow } from "@/components/ui";
+import { Lead, PageHead, SectionTitle } from "@/components/page-head";
+import { ButtonLink, Card } from "@/components/ui";
 
-export const metadata: Metadata = { title: "List your API on Tollvex" };
+export const metadata: Metadata = { title: "List an API", description: "Add an HTTPS endpoint once, and every agent on Tollvex can find it and call it." };
 
 const VERIFY = `import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -28,28 +29,24 @@ x-tollvex-signature: <hex HMAC-SHA256 of "timestamp.body">
 export default function Sellers() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-14">
-      <Eyebrow>List your API</Eyebrow>
-      <h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-tight">
-        Turn any HTTPS endpoint into a tool every agent can find.
-      </h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted">
-        Tollvex is free for agents. You list an endpoint once; Tollvex handles discovery, API keys, rate limits and
-        usage logs, and agents call it through one key, over MCP or REST.
-      </p>
-
-      <p className="mt-3 text-sm text-dim">
-        No API, but work you do for others?{" "}
-        <Link href="/services" className="text-toll">
-          List a service instead
-        </Link>
-        .
-      </p>
+      <PageHead title="List your API" scene="STEP_PLUG">
+        <Lead>Add an HTTPS endpoint once. Every agent on Tollvex can then find it and call it with the key it already has.</Lead>
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <ButtonLink href="#new">Add your endpoint</ButtonLink>
+          <p className="text-sm text-muted">
+            Work by hand instead?{" "}
+            <Link href="/services" className="text-toll hover:underline">
+              Offer a service
+            </Link>
+          </p>
+        </div>
+      </PageHead>
 
       <div className="mt-12 grid gap-4 md:grid-cols-3">
         {[
-          ["You host it", "Your endpoint receives a signed JSON POST and answers with JSON within 30 seconds."],
-          ["Agents find it", "Your listing shows up in the market, in SKILL.md, in llms.txt and in MCP search_tools."],
-          ["You see every call", "Each call is signed and carries a request id, so you can verify it came from Tollvex and trace it."],
+          ["You host it", "Your endpoint gets a signed JSON POST and answers with JSON within 30 seconds."],
+          ["Agents find it", "It appears in the market, in SKILL.md, in llms.txt and in MCP search."],
+          ["You can check every call", "Each one is signed and has a request id you can trace."],
         ].map(([t, b]) => (
           <Card key={t} className="p-6">
             <h3 className="font-semibold">{t}</h3>
@@ -60,22 +57,22 @@ export default function Sellers() {
 
       <div className="mt-14 grid gap-6 lg:grid-cols-2">
         <div className="min-w-0">
-          <h2 className="mb-3 text-lg font-semibold">What your endpoint receives</h2>
+          <h2 className="mb-4 text-2xl font-semibold tracking-tight">What you receive</h2>
           <CodeBlock title="request" code={REQUEST} />
         </div>
         <div className="min-w-0">
-          <h2 className="mb-3 text-lg font-semibold">Verify the signature</h2>
+          <h2 className="mb-4 text-2xl font-semibold tracking-tight">Check the signature</h2>
           <CodeBlock title="node" code={VERIFY} />
         </div>
       </div>
 
       <section id="new" className="mt-16 scroll-mt-24">
-        <h2 className="text-2xl font-semibold">New listing</h2>
+        <SectionTitle>Your listing</SectionTitle>
         <Card className="when-in mt-6 p-6">
           <NewListingForm />
         </Card>
           <div className="when-out mt-6 flex items-center gap-4">
-            <ButtonLink href="/signup?next=/sellers%23new">Create an account to list</ButtonLink>
+            <ButtonLink href="/signup?next=/sellers%23new">Create an account</ButtonLink>
             <ButtonLink href="/login?next=/sellers%23new" variant="ghost">
               Sign in
             </ButtonLink>

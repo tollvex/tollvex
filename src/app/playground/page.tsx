@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { availableModels } from "@/lib/models";
 import { Playground } from "@/components/playground";
-import { ButtonLink, Eyebrow } from "@/components/ui";
+import { Lead, PageHead } from "@/components/page-head";
+import { ButtonLink } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Playground",
-  description: "Chat with a model that calls Tollvex tools live: weather, prices, packages, papers and more.",
+  description: "Ask a question and watch a model call live Tollvex tools to answer it.",
 };
 
 export default function PlaygroundPage() {
@@ -17,20 +18,17 @@ export default function PlaygroundPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-6 py-14">
-      <Eyebrow>Playground</Eyebrow>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight">Watch an agent use Tollvex</h1>
-      <p className="mt-3 max-w-2xl text-muted">
-        Ask a question that needs live data. The model searches the catalog, calls the tools it needs and answers
-        with sources. Every step is shown, and it is the same API your own agent would call.
-      </p>
+      <PageHead title="Watch an agent work">
+        <Lead>Ask something that needs live data. The model finds the right tools, calls them and shows you every step.</Lead>
+      </PageHead>
       <div className="mt-8">
         <div className="when-in">
           <Playground models={models} />
         </div>
         <div className="when-out rounded-xl border border-dashed border-line-strong p-8 text-sm text-muted">
-          <p>Sign in to use the playground. It is free.</p>
+          <p>Sign in to try it. It is free.</p>
           <div className="mt-4 flex gap-3">
-            <ButtonLink href="/signup?next=/playground">Create a free account</ButtonLink>
+            <ButtonLink href="/signup?next=/playground">Create an account</ButtonLink>
             <ButtonLink href="/login?next=/playground" variant="ghost">
               Sign in
             </ButtonLink>
@@ -38,8 +36,7 @@ export default function PlaygroundPage() {
         </div>
       </div>
       <p className="mt-6 text-xs text-dim">
-        Tool calls and model tokens count toward your daily free limits. Answers are AI-generated; check important
-        facts.
+        Questions use your daily limits. Answers are written by AI, so check what matters.
       </p>
     </div>
   );

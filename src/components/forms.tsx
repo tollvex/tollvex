@@ -35,16 +35,16 @@ type PolicyValues = { tools: string; dailyLimit: string; models: boolean };
 function PolicyFields({ v }: { v: PolicyValues }) {
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Field label="Allowed tools" hint="Empty = all. Slugs or patterns, comma separated: weather.*, fx.rates">
+      <Field label="Allowed tools" hint="Leave empty for all. Separate with commas: weather.*, fx.rates">
         <Input name="tools" defaultValue={v.tools} placeholder="all tools" maxLength={1200} />
       </Field>
-      <Field label="Daily call limit" hint="Empty = only your account limit">
+      <Field label="Daily call limit" hint="Leave empty to use only your account limit">
         <Input name="daily_limit" type="number" min={1} defaultValue={v.dailyLimit} placeholder="none" />
       </Field>
       <label className="flex items-center gap-2 text-sm text-muted md:col-span-2">
         <input type="hidden" name="has_models" value="1" />
-        <input type="checkbox" name="models" defaultChecked={v.models} className="h-4 w-4 accent-[#ffb020]" />
-        Can use models (chat completions)
+        <input type="checkbox" name="models" defaultChecked={v.models} className="h-4 w-4 accent-toll" />
+        This key can use AI models
       </label>
     </div>
   );
@@ -57,7 +57,7 @@ export function KeyPolicyForm({ id, v }: { id: string; v: PolicyValues }) {
       <input type="hidden" name="id" value={id} />
       <PolicyFields v={v} />
       <div className="flex items-center gap-3">
-        <button disabled={pending} className="h-9 rounded-md border border-line-strong px-3 text-sm hover:border-muted disabled:opacity-50 cursor-pointer">
+        <button disabled={pending} className="h-9 rounded-full border border-line-strong px-3 text-sm hover:border-muted disabled:opacity-50 cursor-pointer">
           Save
         </button>
         {state?.error && <span className="text-sm text-bad">{state.error}</span>}
@@ -76,13 +76,13 @@ export function NewKeyForm() {
           <Input name="name" placeholder="Key name, e.g. claude-code" maxLength={40} />
           <button
             disabled={pending}
-            className="h-10 shrink-0 rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+            className="h-10 shrink-0 rounded-full bg-toll px-4 text-sm font-medium text-ink hover:bg-fg disabled:opacity-50 cursor-pointer"
           >
             Create key
           </button>
         </div>
         <details className="text-sm">
-          <summary className="cursor-pointer text-dim hover:text-fg">Options: limit this key to some tools, a daily limit, or no models</summary>
+          <summary className="cursor-pointer text-dim hover:text-fg">Limit this key (optional)</summary>
           <div className="pt-3">
             <PolicyFields v={{ tools: "", dailyLimit: "", models: true }} />
           </div>
@@ -107,14 +107,14 @@ export function NewListingForm() {
   return (
     <form onSubmit={keepValues(action)} className="space-y-5">
       <div className="grid gap-5 md:grid-cols-2">
-        <Field label="Slug" hint='Format "yourname.tool", e.g. acme.lead-lookup'>
+        <Field label="Slug" hint='Your name, a dot, then the tool: acme.lead-lookup'>
           <Input name="slug" required placeholder="acme.lead-lookup" />
         </Field>
         <Field label="Name">
           <Input name="name" required placeholder="Lead lookup" />
         </Field>
       </div>
-      <Field label="Summary" hint="One line, 10-160 characters. Agents read this.">
+      <Field label="Summary" hint="One line, 10 to 160 characters. Agents read this first.">
         <Input name="summary" required placeholder="Find decision-makers' emails for a company domain." />
       </Field>
       <Field label="Description (optional)">
@@ -144,7 +144,7 @@ export function NewListingForm() {
       <Secret state={state} />
       <button
         disabled={pending}
-        className="h-10 rounded-md bg-toll px-5 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+        className="h-10 rounded-full bg-toll px-5 text-sm font-medium text-ink hover:bg-fg disabled:opacity-50 cursor-pointer"
       >
         {pending ? "Publishing…" : "Publish listing"}
       </button>

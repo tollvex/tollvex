@@ -22,7 +22,7 @@ export function ServiceForm({ v }: { v?: Values }) {
     return (
       <div className="space-y-4">
         <p className="text-ok">{state.ok}</p>
-        <p className="text-sm text-muted">It shows in the market within a minute. New requests appear in your dashboard and by email.</p>
+        <p className="text-sm text-muted">It appears in the market within a minute. Requests come to your dashboard and your inbox.</p>
         <div className="flex flex-wrap gap-4 text-sm">
           <Link href={state.href} className="text-toll">
             Open its page →
@@ -45,10 +45,10 @@ export function ServiceForm({ v }: { v?: Values }) {
           <Input name="provider" required minLength={2} maxLength={40} defaultValue={v?.provider} placeholder="Ada's workshop" />
         </Field>
       </div>
-      <Field label="Summary" hint="One line, 10-160 characters. People and agents read this first.">
+      <Field label="Summary" hint="One line, 10 to 160 characters. Agents read this first.">
         <Input name="summary" required minLength={10} maxLength={160} defaultValue={v?.summary} placeholder="I build and deploy an MCP server for your existing API." />
       </Field>
-      <Field label="Description" hint="What the buyer gets, what you need from them, and what is not included. 30-3,000 characters.">
+      <Field label="Description" hint="What people get, what you need from them and what is not included. 30 to 3,000 characters.">
         <Textarea name="description" required minLength={30} maxLength={3000} rows={6} defaultValue={v?.description} className="font-sans text-sm" />
       </Field>
       <div className="grid gap-5 md:grid-cols-3">
@@ -93,7 +93,7 @@ export function ServiceRequestForm({ slug, min, max }: { slug: string; min: numb
   return (
     <form onSubmit={submit(action)} className="space-y-3 rounded-xl border border-line bg-surface p-5">
       <input type="hidden" name="slug" value={slug} />
-      <Field label="What do you need?" hint="The goal, what you already have, your deadline and budget. The provider also sees your email address, to answer you.">
+      <Field label="What do you need?" hint="Your goal, what you already have, your deadline and your budget. The provider sees your email address so they can answer.">
         <Textarea name="message" required minLength={min} maxLength={max} rows={6} className="font-sans text-sm" />
       </Field>
       <div className="flex flex-wrap items-center gap-4">

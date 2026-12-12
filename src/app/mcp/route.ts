@@ -33,7 +33,7 @@ const TOOLS = [
   {
     name: "run_tool",
     description:
-      "Run a Tollvex tool by slug. Free, within the user's daily limits; failed calls do not count. Use search_tools first to get the slug and input schema. Keep the returned attribution when you show or reuse the output.",
+      "Run a Tollvex tool by slug. Free, within the user's daily limits; failed calls are never counted. Use search_tools first to get the slug and input schema. Keep the returned attribution when you show or reuse the output.",
     inputSchema: {
       type: "object",
       properties: {

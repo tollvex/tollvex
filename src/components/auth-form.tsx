@@ -32,7 +32,7 @@ export function AuthForm({ mode, next }: { mode: "login" | "signup"; next?: stri
       {state?.error && <p className="text-sm text-bad">{state.error}</p>}
       <button
         disabled={pending}
-        className="h-10 w-full rounded-md bg-toll text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50 cursor-pointer"
+        className="h-10 w-full rounded-full bg-toll text-sm font-medium text-ink hover:bg-fg disabled:opacity-50 cursor-pointer"
       >
         {pending ? "…" : mode === "login" ? "Sign in" : "Create account"}
       </button>

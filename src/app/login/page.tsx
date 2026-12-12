@@ -12,7 +12,7 @@ export default function Login() {
   return (
     <div className="mx-auto max-w-sm px-6 py-20">
       <Mark size={36} />
-      <h1 className="mt-6 text-2xl font-semibold">Sign in to Tollvex</h1>
+      <h1 className="mt-6 text-4xl font-bold tracking-[-0.04em]">Sign in</h1>
       <div className="mt-8">
         <Suspense fallback={<AuthPanelView mode="login" github={github} />}>
           <AuthPanel mode="login" github={github} />

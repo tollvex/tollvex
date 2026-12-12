@@ -1,49 +1,36 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-bg: #0b0b0c;
-  --color-surface: #121214;
-  --color-raised: #19191c;
-  --color-line: #26262b;
-  --color-line-strong: #3a3a41;
-  --color-fg: #ededee;
-  --color-muted: #a1a1aa;
-  --color-dim: #6b6b74;
-  --color-toll: #ffb020;
-  --color-toll-soft: #ffb02022;
-  --color-ink: #161000;
-  --color-ok: #34d399;
-  --color-bad: #f87171;
-  --font-sans: var(--font-geist-sans);
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-raised: #f4f5f9;
+  --color-line: #e3e5ec;
+  --color-line-strong: #c5c8d4;
+  --color-fg: #0b0c14;
+  --color-muted: #4c5060;
+  --color-dim: #676b7c;
+  --color-toll: #1a16e0;
+  --color-toll-soft: #1a16e012;
+  --color-ink: #ffffff;
+  --color-ok: #0a7d4f;
+  --color-bad: #c8281e;
+  --font-sans: var(--font-instrument);
   --font-mono: var(--font-geist-mono);
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   background: var(--color-bg);
   color: var(--color-fg);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-instrument), system-ui, sans-serif;
 }
 
 ::selection {
   background: var(--color-toll);
   color: var(--color-ink);
-}
-
-/* Toll-barrier stripes: the brand's signature accent. */
-.stripes {
-  background: repeating-linear-gradient(-45deg, var(--color-toll) 0 12px, var(--color-bg) 12px 24px);
-}
-
-.grid-bg {
-  background-image:
-    linear-gradient(var(--color-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
 }
 
 .prose-doc h2 {
@@ -89,4 +76,52 @@ body {
 html:not([data-in]) .when-in,
 html[data-in] .when-out {
   display: none !important;
+}
+
+/* Landing page. Without motion everything is simply there. */
+.marquee-track {
+  animation: marquee linear infinite;
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+.hero-in {
+  animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.fade-up {
+  animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.step-fill {
+  animation: fill linear both;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .hero-in,
+  .fade-up,
+  .step-fill {
+    animation: none;
+  }
+  .marquee {
+    overflow-x: auto;
+  }
+  .marquee-track[aria-hidden] {
+    display: none;
+  }
 }

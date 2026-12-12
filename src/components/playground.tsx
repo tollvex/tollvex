@@ -67,7 +67,7 @@ export function Playground({ models }: { models: { id: string; name: string; not
             if (ev.type === "error") return [...s, { kind: "error", text: ev.message }];
             return s;
           });
-          if (ev.type === "done") setMeta(`${ev.steps} step${ev.steps === 1 ? "" : "s"} · AI cost counted $${(ev.ai_cost_usd_micros / 1e6).toFixed(4)}`);
+          if (ev.type === "done") setMeta(`${ev.steps} step${ev.steps === 1 ? "" : "s"} · used $${(ev.ai_cost_usd_micros / 1e6).toFixed(4)}`);
           bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
         }
       }
@@ -83,7 +83,7 @@ export function Playground({ models }: { models: { id: string; name: string; not
       <div className="min-h-[22rem] space-y-3 rounded-xl border border-line bg-surface p-4 sm:p-5">
         {steps.length === 0 && (
           <div className="space-y-3">
-            <p className="text-sm text-muted">Ask something that needs live data. The model finds the right Tollvex tools and calls them.</p>
+            <p className="text-sm text-muted">Pick a question, or write your own below.</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {EXAMPLES.map((e) => (
                 <button
@@ -161,12 +161,12 @@ export function Playground({ models }: { models: { id: string; name: string; not
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything that needs live data…"
+          placeholder="Ask a question…"
           className="h-11 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 text-sm outline-none focus:border-toll"
         />
         <button
           disabled={busy || !input.trim()}
-          className="h-11 cursor-pointer rounded-md bg-toll px-5 text-sm font-medium text-ink hover:bg-[#ffc24d] disabled:opacity-50"
+          className="h-11 cursor-pointer rounded-full bg-toll px-5 text-sm font-medium text-ink hover:bg-fg disabled:opacity-50"
         >
           Send
         </button>

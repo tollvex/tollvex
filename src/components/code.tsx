@@ -32,14 +32,14 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
       }}
       className="shrink-0 rounded border border-line-strong px-2 py-1 font-mono text-[11px] text-muted hover:border-toll hover:text-toll cursor-pointer"
     >
-      {state === "ok" ? "Copied" : state === "fail" ? "Select and copy" : label}
+      {state === "ok" ? "Copied" : state === "fail" ? "Copy by hand" : label}
     </button>
   );
 }
 
 export function CodeBlock({ code, title }: { code: string; title?: string }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-[#0e0e10]">
+    <div className="overflow-hidden rounded-lg border border-line bg-raised">
       <div className="flex items-center justify-between border-b border-line px-3 py-1.5">
         <span className="font-mono text-[11px] text-dim">{title ?? ""}</span>
         <CopyButton text={code} />
@@ -53,7 +53,7 @@ export function CodeBlock({ code, title }: { code: string; title?: string }) {
 
 export function CommandLine({ command }: { command: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-line-strong bg-[#0e0e10] py-2 pl-4 pr-2">
+    <div className="flex items-center gap-3 rounded-lg border border-line-strong bg-raised py-2 pl-4 pr-2">
       <span className="font-mono text-toll select-none">›</span>
       <code className="flex-1 truncate font-mono text-[13px]">{command}</code>
       <CopyButton text={command} />

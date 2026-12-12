@@ -10,7 +10,8 @@ import { quotaStatus, startOfUtcDay } from "@/lib/quota";
 import { formatUsd } from "@/lib/money";
 import { KeyPolicyForm, NewKeyForm } from "@/components/forms";
 import { policyFromRow } from "@/lib/keys";
-import { Card, Eyebrow, Pill } from "@/components/ui";
+import { PageHead } from "@/components/page-head";
+import { Card, Pill } from "@/components/ui";
 import { DailyCallsChart, TopToolsChart, type DayUsage } from "@/components/usage-charts";
 
 const DAYS = 14;
@@ -90,8 +91,9 @@ export default async function Dashboard() {
     <div className="mx-auto max-w-6xl space-y-12 px-6 py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <Eyebrow>Dashboard</Eyebrow>
-          <h1 className="mt-3 break-all text-2xl font-semibold tracking-tight sm:text-3xl">{user.email}</h1>
+          <PageHead title="Dashboard">
+            <p className="mt-3 break-all text-muted">{user.email}</p>
+          </PageHead>
         </div>
         <form action={logout}>
           <button className="text-sm text-dim hover:text-fg cursor-pointer">Sign out</button>
@@ -107,24 +109,24 @@ export default async function Dashboard() {
         ))}
       </div>
       <p className="-mt-8 text-xs text-dim">
-        Limits reset at {quota.resets_at.replace("T", " ").slice(0, 16)} UTC. AI skills and models count their upstream cost against the AI limit; Claude also shares a daily pool across all users.
+        Limits reset at {quota.resets_at.replace("T", " ").slice(0, 16)} UTC. Skills and models use the AI limit. Claude also has a daily pool that everyone shares.
       </p>
 
       {!user.email_verified_at && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-toll/40 bg-toll-soft p-5">
           <div>
-            <p className="font-medium text-toll">Verify your email to unlock API keys.</p>
+            <p className="font-medium text-toll">Verify your email to get a key.</p>
             <p className="mt-1 text-sm text-muted">We sent a 6-digit code to {user.email}.</p>
           </div>
-          <Link href="/verify" className="inline-flex h-10 items-center rounded-md bg-toll px-4 text-sm font-medium text-ink hover:bg-[#ffc24d]">
+          <Link href="/verify" className="inline-flex h-10 items-center rounded-full bg-toll px-4 text-sm font-medium text-ink hover:bg-fg">
             Enter code
           </Link>
         </div>
       )}
 
       <section>
-        <h2 className="text-xl font-semibold">Activity</h2>
-        <p className="mt-1 text-sm text-muted">Last {DAYS} days, all keys and the web UI together.</p>
+        <h2 className="text-2xl font-semibold tracking-tight">Activity</h2>
+        <p className="mt-1 text-sm text-muted">The last {DAYS} days, across all your keys and this site.</p>
         <Card className="mt-4 grid gap-10 p-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <DailyCallsChart days={days} />
           <TopToolsChart tools={topTools} />
@@ -132,8 +134,8 @@ export default async function Dashboard() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold">API keys</h2>
-        <p className="mt-1 text-sm text-muted">Use a separate key per agent so you can revoke one without breaking the rest.</p>
+        <h2 className="text-2xl font-semibold tracking-tight">Your keys</h2>
+        <p className="mt-1 text-sm text-muted">Give each agent its own key, so you can revoke one and keep the rest.</p>
         <Card className="mt-4 p-5">
           <NewKeyForm />
           {keys.rows.length > 0 && (
@@ -178,8 +180,8 @@ export default async function Dashboard() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold">Usage</h2>
-        <p className="mt-1 text-sm text-muted">Last 50 calls. Failed calls are listed but do not count toward your limits.</p>
+        <h2 className="text-2xl font-semibold tracking-tight">Calls</h2>
+        <p className="mt-1 text-sm text-muted">Your last 50 calls. Failed ones are never counted.</p>
         <Card className="mt-4 overflow-x-auto">
           {usage.rows.length === 0 ? (
             <p className="p-8 text-center text-sm text-dim">
@@ -194,7 +196,7 @@ export default async function Dashboard() {
               <thead className="border-b border-line text-left text-xs text-dim">
                 <tr>
                   <th className="px-4 py-3 font-normal">Time</th>
-                  <th className="px-4 py-3 font-normal">Resource</th>
+                  <th className="px-4 py-3 font-normal">Tool or model</th>
                   <th className="px-4 py-3 font-normal">Units</th>
                   <th className="px-4 py-3 font-normal">Status</th>
                   <th className="px-4 py-3 text-right font-normal">Latency</th>
@@ -223,11 +225,11 @@ export default async function Dashboard() {
       <section>
         <div className="flex items-end justify-between">
           <div>
-            <h2 className="text-xl font-semibold">Your listings</h2>
-            <p className="mt-1 text-sm text-muted">APIs you listed on Tollvex.</p>
+            <h2 className="text-2xl font-semibold tracking-tight">Your APIs</h2>
+            <p className="mt-1 text-sm text-muted">Endpoints you listed on Tollvex.</p>
           </div>
           <Link href="/sellers#new" className="text-sm text-toll">
-            + New listing
+            + List an API
           </Link>
         </div>
         {listings.length === 0 ? (

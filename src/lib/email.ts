@@ -40,14 +40,13 @@ It expires in 15 minutes. You can also open this link to verify:
 ${link}
 
 If you did not create a Tollvex account, ignore this email.`;
-  const html = `<!doctype html><html><body style="margin:0;background:#0b0b0c;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#ededee">
+  const html = `<!doctype html><html><body style="margin:0;background:#f3f4f8;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0b0c14">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
-<table role="presentation" width="100%" style="max-width:440px;background:#121214;border:1px solid #26262b;border-radius:12px" cellpadding="0" cellspacing="0">
-<tr><td style="height:6px;background:repeating-linear-gradient(-45deg,#ffb020 0 10px,#121214 10px 20px);border-radius:12px 12px 0 0"></td></tr>
+<table role="presentation" width="100%" style="max-width:440px;background:#ffffff;border:1px solid #e3e5ec;border-radius:12px" cellpadding="0" cellspacing="0">
 <tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:600">Verify your email</td></tr>
-<tr><td style="padding:0 28px;color:#a1a1aa;font-size:14px;line-height:1.6">Enter this code on Tollvex to finish creating your account. It expires in 15 minutes.</td></tr>
-<tr><td style="padding:24px 28px"><div style="font-family:Menlo,Consolas,monospace;font-size:32px;letter-spacing:8px;color:#ffb020;background:#0b0b0c;border:1px solid #26262b;border-radius:8px;padding:14px;text-align:center">${esc(code)}</div></td></tr>
-<tr><td style="padding:0 28px 28px;font-size:13px;color:#a1a1aa">Or <a href="${esc(link)}" style="color:#ffb020">open this link</a>. If you did not sign up, ignore this email.</td></tr>
+<tr><td style="padding:0 28px;color:#4c5060;font-size:14px;line-height:1.6">Enter this code on Tollvex to finish creating your account. It expires in 15 minutes.</td></tr>
+<tr><td style="padding:24px 28px"><div style="font-family:Menlo,Consolas,monospace;font-size:32px;letter-spacing:8px;color:#1a16e0;background:#f3f4f8;border:1px solid #e3e5ec;border-radius:8px;padding:14px;text-align:center">${esc(code)}</div></td></tr>
+<tr><td style="padding:0 28px 28px;font-size:13px;color:#4c5060">Or <a href="${esc(link)}" style="color:#1a16e0">open this link</a>. If you did not sign up, ignore this email.</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject: `${code} is your Tollvex verification code`, text, html };
 }
@@ -59,13 +58,13 @@ export function serviceRequestEmail({ service, buyer, message }: { service: stri
 ${message}
 
 Reply to this email to answer them directly. Mark the request as done or declined at https://tollvex.com/dashboard#services`;
-  const html = `<!doctype html><html><body style="margin:0;background:#0b0b0c;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#ededee">
+  const html = `<!doctype html><html><body style="margin:0;background:#f3f4f8;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#0b0c14">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
-<table role="presentation" width="100%" style="max-width:520px;background:#121214;border:1px solid #26262b;border-radius:12px" cellpadding="0" cellspacing="0">
+<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border:1px solid #e3e5ec;border-radius:12px" cellpadding="0" cellspacing="0">
 <tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:600">New request: ${esc(service)}</td></tr>
-<tr><td style="padding:0 28px;color:#a1a1aa;font-size:14px;line-height:1.6">From ${esc(buyer)}</td></tr>
-<tr><td style="padding:20px 28px"><div style="font-size:14px;line-height:1.6;background:#0b0b0c;border:1px solid #26262b;border-radius:8px;padding:14px;white-space:pre-wrap">${esc(message)}</div></td></tr>
-<tr><td style="padding:0 28px 28px;font-size:13px;color:#a1a1aa;line-height:1.6">Reply to this email to answer them directly. Mark the request as done or declined in your <a href="https://tollvex.com/dashboard#services" style="color:#ffb020">dashboard</a>.</td></tr>
+<tr><td style="padding:0 28px;color:#4c5060;font-size:14px;line-height:1.6">From ${esc(buyer)}</td></tr>
+<tr><td style="padding:20px 28px"><div style="font-size:14px;line-height:1.6;background:#f3f4f8;border:1px solid #e3e5ec;border-radius:8px;padding:14px;white-space:pre-wrap">${esc(message)}</div></td></tr>
+<tr><td style="padding:0 28px 28px;font-size:13px;color:#4c5060;line-height:1.6">Reply to this email to answer them directly. Mark the request as done or declined in your <a href="https://tollvex.com/dashboard#services" style="color:#1a16e0">dashboard</a>.</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject: `New request for ${service}`, text, html };
 }

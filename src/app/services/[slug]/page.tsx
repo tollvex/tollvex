@@ -40,14 +40,14 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
       <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight">{s.name}</h1>
+            <h1 className="min-w-0 break-words text-4xl font-bold tracking-[-0.04em] sm:text-5xl">{s.name}</h1>
             <Pill>{s.category}</Pill>
           </div>
           <p className="mt-3 break-words text-lg text-muted">{s.summary}</p>
           <p className="mt-6 max-w-2xl whitespace-pre-line break-words leading-relaxed">{s.description}</p>
 
           <section id="request" className="scroll-mt-24">
-            <h2 className="mb-3 mt-12 text-lg font-semibold">Request this service</h2>
+            <h2 className="mb-4 mt-12 text-2xl font-semibold tracking-tight">Request this service</h2>
             {own ? (
               <p className={box}>
                 This is your service.{" "}
@@ -58,7 +58,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
               </p>
             ) : !user ? (
               <div className="flex flex-wrap gap-3">
-                <ButtonLink href={`/signup?next=${next}`}>Create an account to request</ButtonLink>
+                <ButtonLink href={`/signup?next=${next}`}>Create an account</ButtonLink>
                 <ButtonLink href={`/login?next=${next}`} variant="ghost">
                   Sign in
                 </ButtonLink>
@@ -75,7 +75,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
             )}
           </section>
 
-          <h2 className="mb-3 mt-12 text-lg font-semibold">Let your agent request it</h2>
+          <h2 className="mb-4 mt-12 text-2xl font-semibold tracking-tight">Or let your agent ask</h2>
           <CodeBlock
             title="curl"
             code={`curl -X POST ${base}/api/v1/services/${s.slug}/requests \\
@@ -103,8 +103,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
               </a>
             )}
             <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
-              Run by the provider, not by Tollvex. Agree on scope and payment with them directly. Requests are marked
-              completed by the provider.
+              Done by the provider, not by Tollvex. You agree on scope and payment with them. Providers mark their own requests as completed.
             </p>
           </Card>
         </aside>

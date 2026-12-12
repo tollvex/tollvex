@@ -54,7 +54,7 @@ export function ReviewForm({ slug, existing, max, onSaved }: { slug: string; exi
       <div className="flex flex-wrap items-center gap-3">
         <button
           disabled={pending || !rating}
-          className="h-9 cursor-pointer rounded-md bg-toll px-4 text-sm font-medium text-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-9 cursor-pointer rounded-full bg-toll px-4 text-sm font-medium text-ink hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? "Saving…" : existing ? "Update review" : "Post review"}
         </button>
