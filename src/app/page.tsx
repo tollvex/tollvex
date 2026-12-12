@@ -82,11 +82,11 @@ export default async function Home() {
 
   return (
     <>
-      <section className="relative -mt-[102px] h-[100svh] max-h-[1100px] min-h-[640px] overflow-hidden md:-mt-[65px]">
+      <section className="relative -mt-[76px] h-[100svh] max-h-[1100px] min-h-[640px] overflow-hidden">
         <div className="absolute inset-0">
           <HeroScene />
         </div>
-        <div className="pointer-events-none relative mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-6 pt-16 text-center">
+        <div className="pointer-events-none relative mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-6 pt-32 text-center sm:pt-16">
           <h1
             className="hero-in text-balance text-[2.9rem] font-bold leading-[0.98] tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
             style={{ animationDelay: "2.7s" }}
