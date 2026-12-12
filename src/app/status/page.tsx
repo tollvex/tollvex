@@ -3,12 +3,12 @@ import { HoverLink } from "@/components/hover-link";
 import { statusSummary, type ToolHealth } from "@/lib/health";
 import { Lead, PageHead } from "@/components/page-head";
 
-export const metadata: Metadata = { title: "Status", description: "The health of every Tollvex tool, checked about every 30 minutes." };
+export const metadata: Metadata = { title: "Status", description: "The health of every Tollvex tool, tested around the clock." };
 export const dynamic = "force-dynamic";
 
 const STATE = {
   up: { label: "Up", dot: "bg-ok", text: "text-ok" },
-  degraded: { label: "Degraded", dot: "bg-toll", text: "text-toll" },
+  degraded: { label: "Degraded", dot: "bg-warn", text: "text-warn" },
   down: { label: "Down", dot: "bg-bad", text: "text-bad" },
   unknown: { label: "No data yet", dot: "bg-dim", text: "text-dim" },
 } as const;
@@ -73,7 +73,7 @@ export default async function Status() {
   return (
     <div className="mx-auto max-w-5xl px-6 py-14">
       <PageHead title="Status">
-        <Lead>Every tool runs its own example about every 30 minutes. AI skills are judged by real calls instead.</Lead>
+        <Lead>Every tool is tested with its own example, from about once an hour to a few times a day. AI skills are judged by real calls.</Lead>
       </PageHead>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
