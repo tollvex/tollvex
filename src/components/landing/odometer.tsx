@@ -24,7 +24,7 @@ export function Odometer({ value }: { value: number }) {
     return () => io.disconnect();
   }, []);
   return (
-    <span ref={ref} className="inline-flex tabular-nums text-toll">
+    <span ref={ref} data-solid="" className="inline-flex tabular-nums text-toll">
       <span className="sr-only">{value}</span>
       {String(value)
         .split("")

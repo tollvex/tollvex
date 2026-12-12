@@ -7,7 +7,7 @@ import { LIMITS } from "@/lib/quota";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { BellDemo } from "@/components/landing/bell-demo";
 import { CatalogTabs, type CatalogTab } from "@/components/landing/catalog-tabs";
-import { DotScene, HeroScene } from "@/components/landing/dot-scene";
+import { Divide, DotScene, HeroScene } from "@/components/landing/dot-scene";
 import { Odometer } from "@/components/landing/odometer";
 import { Steps } from "@/components/landing/steps";
 import { ToolField } from "@/components/landing/tool-field";
@@ -82,10 +82,14 @@ export default async function Home() {
 
   return (
     <>
-      <section className="relative -mt-[76px] h-[100svh] max-h-[1100px] min-h-[640px] overflow-hidden">
+      <section data-flight="" className="relative -mt-[76px] h-[100svh] max-h-[1100px] min-h-[640px] overflow-hidden">
         <div className="absolute inset-0">
           <HeroScene />
         </div>
+        {/* the current goes around the two objects and leaves the sea alone */}
+        <div data-solid="round" className="absolute left-[11%] top-[14%] h-[19%] w-[27%] landscape:left-[6%] landscape:top-[6%] landscape:h-[58%] landscape:w-[26%]" />
+        <div data-solid="round" className="absolute right-[12%] top-[14%] h-[19%] w-[28%] landscape:right-[3%] landscape:top-[14%] landscape:h-[64%] landscape:w-[30%]" />
+        <div data-solid="soft" className="absolute inset-x-0 bottom-0 top-[52%] landscape:top-[42%]" />
         <div className="pointer-events-none relative mx-auto flex h-full max-w-3xl flex-col items-center justify-center px-6 pt-32 text-center sm:pt-16">
           <h1
             className="hero-in max-w-[9ch] text-balance text-[2.9rem] font-bold leading-[1.02] tracking-[-0.035em] sm:max-w-none sm:leading-[0.98] sm:tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
@@ -105,7 +109,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-28 md:pb-24 md:pt-40">
+      <Divide kind={0} />
+      <section className="mx-auto max-w-6xl px-6 pb-12 pt-4 md:pb-16">
         <p className="max-w-5xl text-balance text-4xl font-bold leading-[1.1] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
           <Odometer value={tools.length} /> tools your agent can call, all behind{" "}
           <span className="underline decoration-toll decoration-wavy decoration-[3px] underline-offset-[0.18em]">one key</span>.
@@ -114,7 +119,8 @@ export default async function Home() {
       </section>
       <ToolField slugs={tools.map((t) => t.slug)} highlight={tools.flatMap((t, i) => (t.category === "quantum" ? [i] : []))} />
 
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-24 md:py-36 lg:grid-cols-2">
+      <Divide kind={2} />
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-4 lg:grid-cols-2">
         <div>
           <h2 className={H2}>A gate that stays open</h2>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
@@ -128,19 +134,21 @@ export default async function Home() {
             ))}
           </ul>
         </div>
-        <div className="aspect-square w-full">
+        <div data-solid="round" className="aspect-square w-full">
           <DotScene scene="EMBLEM" cell={6} />
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+      <Divide kind={1} />
+      <section className="mx-auto max-w-6xl px-6">
         <h2 className={H2}>What your agent can call</h2>
         <div className="mt-12">
           <CatalogTabs tabs={tabs} />
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:pb-36 lg:grid-cols-[1fr_1.35fr] lg:items-center">
+      <Divide kind={0} />
+      <section className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-[1fr_1.35fr] lg:items-center">
         <div>
           <h2 className={H2}>Two coins, one answer</h2>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
@@ -155,14 +163,16 @@ export default async function Home() {
         <BellDemo />
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+      <Divide kind={2} />
+      <section className="mx-auto max-w-6xl px-6">
         <h2 className={H2}>How it works</h2>
         <div className="mt-12">
           <Steps steps={STEPS} />
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+      <Divide kind={1} />
+      <section className="mx-auto max-w-6xl px-6">
         <h2 className={H2}>Connect in one line</h2>
         <p className="mt-6 text-lg text-muted">Paste this into Claude Code, Cursor, Codex or any other agent.</p>
         <div className="mt-6 max-w-2xl">
@@ -194,7 +204,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-24 md:pb-36">
+      <Divide kind={0} />
+      <section className="mx-auto max-w-6xl px-6">
         <h2 className={H2}>Bring your own</h2>
         <div className="mt-12 grid border-t border-line md:grid-cols-2 md:divide-x md:divide-line">
           <div className="py-10 md:pr-12">
@@ -228,7 +239,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-24 md:pb-36 lg:grid-cols-[1fr_1.6fr]">
+      <Divide kind={2} />
+      <section className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-[1fr_1.6fr]">
         <h2 className={H2}>Questions</h2>
         <div className="divide-y divide-line border-y border-line">
           {FAQ.map((f) => (
@@ -245,7 +257,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="mx-auto flex max-w-4xl flex-col items-center px-6 pb-12 pt-8 text-center">
+      <Divide kind={0} />
+      <section className="mx-auto flex max-w-4xl flex-col items-center px-6 pb-4 pt-4 text-center">
         <h2 className="text-balance text-5xl font-bold leading-[0.98] tracking-[-0.045em] sm:text-7xl">Give your agent a key</h2>
         <p className="mt-6 text-lg text-muted">It takes an email address and about a minute.</p>
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">

@@ -77,6 +77,18 @@ export function HeroScene() {
   );
 }
 
+/**
+ * The line between two sections. The current draws it: 0 entangled strands, 1 crossing swells, 2 a wave packet.
+ * Without the current it is a plain line.
+ */
+export function Divide({ kind, className = "h-40 md:h-52" }: { kind: 0 | 1 | 2; className?: string }) {
+  return (
+    <div aria-hidden="true" data-gate={kind} className={`flex items-center ${className}`}>
+      <div className="gate-line mx-auto h-px w-full max-w-6xl bg-line" />
+    </div>
+  );
+}
+
 /** An object at the top of a page, in the brand blue. */
 export function HeadScene({ scene }: { scene: "FRIDGE" | "STEP_PLUG" | "STEP_GLOBE" }) {
   return <DotScene scene={scene} cell={5.5} reveal onFrame={(f) => void (f.u[0] = 1)} />;

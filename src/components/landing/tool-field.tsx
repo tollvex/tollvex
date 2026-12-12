@@ -55,6 +55,10 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
       if (!raf) draw(performance.now());
     };
 
+    // the whole field floats on a slow swell, so its edges never form a box
+    const float = (d: Dot, t: number) =>
+      still ? d : { x: d.x + Math.sin(d.y * 0.011 + t * 0.7) * pitch * 0.35, y: d.y + Math.sin(d.x * 0.009 - t * 0.8) * pitch * 0.45 };
+
     const draw = (now: number) => {
       const t = now / 1000;
       const R = Math.max(110, Math.min(230, w * 0.15));
@@ -63,7 +67,8 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
       for (const l of lenses) l.hit = -1;
       const near = [1e9, 1e9];
       dots.forEach((d, i) => {
-        let { x, y } = d;
+        const at = float(d, t);
+        let { x, y } = at;
         // the field opens up from the middle
         const reach = Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w / 2, h / 2);
         const born = Math.max(0, Math.min(1, (grow * 1.5 - reach) * 2.2));
@@ -71,8 +76,8 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
         let glow = 0;
         lenses.forEach((l, k) => {
           if (l.on < 0.01) return;
-          const dx = d.x - l.x;
-          const dy = d.y - l.y;
+          const dx = at.x - l.x;
+          const dy = at.y - l.y;
           const q = Math.hypot(dx, dy);
           if (q < near[k]) {
             near[k] = q;
@@ -85,7 +90,7 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
           r += pitch * 0.34 * f;
           glow = Math.max(glow, f);
         });
-        const active = lenses.some((l) => l.hit === i && l.on > 0.4 && Math.hypot(d.x - l.x, d.y - l.y) < pitch);
+        const active = lenses.some((l) => l.hit === i && l.on > 0.4 && Math.hypot(at.x - l.x, at.y - l.y) < pitch);
         g.fillStyle = hot.has(i) ? "#1a16e0" : active ? "#1a16e0" : `rgb(${11 + glow * 15},${12 + glow * 10},${20 + glow * 180})`;
         g.beginPath();
         g.arc(x, y, Math.max(0, r), 0, 7);
@@ -94,7 +99,7 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
       lenses.forEach((l, k) => {
         const el = tags.current[k];
         if (!el) return;
-        const d = dots[l.hit];
+        const d = dots[l.hit] && float(dots[l.hit], t);
         if (!d || l.on < 0.35) {
           el.style.opacity = "0";
           return;
@@ -142,7 +147,14 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
       const r = c.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top] as const;
     };
-    const nearest = (x: number, y: number) => dots.reduce((b, d, i) => (Math.hypot(d.x - x, d.y - y) < Math.hypot(dots[b].x - x, dots[b].y - y) ? i : b), 0);
+    const nearest = (x: number, y: number) => {
+      const t = performance.now() / 1000;
+      const far = dots.map((d) => {
+        const p = float(d, t);
+        return Math.hypot(p.x - x, p.y - y);
+      });
+      return far.indexOf(Math.min(...far));
+    };
     const move = (e: PointerEvent) => {
       [user.tx, user.ty] = at(e);
       user.want = 1;
@@ -187,7 +199,7 @@ export function ToolField({ slugs, highlight }: { slugs: string[]; highlight: nu
   }, [slugs, highlight, router]);
 
   return (
-    <div className="relative h-[560px] w-full overflow-hidden md:h-[640px]">
+    <div data-solid="soft" className="relative h-[560px] w-full overflow-hidden md:h-[640px]">
       <canvas ref={canvas} role="img" aria-label={`${slugs.length} dots, one for each tool`} className="block h-full w-full cursor-pointer" />
       {[0, 1].map((k) => (
         <span

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Divide } from "@/components/landing/dot-scene";
 import { CodeBlock } from "@/components/code";
 import { NewListingForm } from "@/components/forms";
 import { Lead, PageHead, SectionTitle } from "@/components/page-head";
@@ -66,7 +67,8 @@ export default function Sellers() {
         </div>
       </div>
 
-      <section id="new" className="mt-16 scroll-mt-24">
+      <Divide kind={0} />
+      <section id="new" className="scroll-mt-24">
         <SectionTitle>Your listing</SectionTitle>
         <Card className="when-in mt-6 p-6">
           <NewListingForm />

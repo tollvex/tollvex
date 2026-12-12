@@ -37,8 +37,8 @@ export function BellDemo() {
   };
 
   return (
-    <div className="rounded-3xl bg-raised">
-      <div className="h-[260px] sm:h-[360px]">
+    <div>
+      <div data-solid="round" className="h-[260px] sm:h-[360px]">
         <DotScene
           scene="COINS"
           cell={5}
@@ -60,7 +60,8 @@ export function BellDemo() {
           }}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-5 border-t border-line p-6">
+      <div className="rounded-3xl bg-raised">
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-5 p-6">
         <Button onClick={measure} disabled={busy}>
           {shots ? "Measure again" : "Measure the pair"}
         </Button>
@@ -85,6 +86,7 @@ export function BellDemo() {
         <ButtonLink href="/market/quantum.run" variant="ghost">
           Open quantum.run
         </ButtonLink>
+      </div>
       </div>
     </div>
   );

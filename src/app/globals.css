@@ -79,6 +79,14 @@ html[data-in] .when-out {
   display: none !important;
 }
 
+/* The moving dividers replace the plain ones once the current runs. */
+html[data-current] .gate-line {
+  visibility: hidden;
+}
+.fade-sides {
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
 /* Landing page. Without motion everything is simply there. */
 .marquee-track {
   animation: marquee linear infinite;

@@ -4,7 +4,8 @@ import { SESSION_SCRIPT } from "@/lib/session-script";
 import { HoverLink } from "@/components/hover-link";
 import { SiteHeader } from "@/components/site-header";
 import { SessionSync } from "@/components/session-sync";
-import { DotScene } from "@/components/landing/dot-scene";
+import { CurrentField } from "@/components/landing/current-field";
+import { Divide, DotScene } from "@/components/landing/dot-scene";
 import { Logo } from "@/components/logo";
 import "./globals.css";
 
@@ -26,9 +27,10 @@ const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
 
 function Footer() {
   return (
-    <footer className="mt-24">
+    <footer className="mt-8">
+      <Divide kind={1} />
       <div className="mx-auto max-w-6xl px-6">
-        <div className="grid gap-10 border-t border-line pt-12 md:grid-cols-[1.4fr_3fr]">
+        <div className="grid gap-10 md:grid-cols-[1.4fr_3fr]">
           <div>
             <Logo />
             <p className="mt-3 text-sm text-muted">One key for every tool.</p>
@@ -53,7 +55,8 @@ function Footer() {
           </div>
         </div>
       </div>
-      <div className="h-[300px] md:h-[520px]">
+      <div className="relative h-[300px] md:h-[520px]">
+        <div data-solid="soft" className="absolute inset-x-0 bottom-0 top-[22%]" />
         <DotScene scene="HORIZON" cell={7} />
       </div>
     </footer>
@@ -67,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <CurrentField />
         <SessionSync />
         <SiteHeader />
         <main className="flex-1">{children}</main>

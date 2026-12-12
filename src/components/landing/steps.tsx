@@ -11,7 +11,6 @@ function StepScene({ scene, on }: { scene: (typeof SCENES)[number]; on: boolean 
     <DotScene
       scene={scene}
       cell={5.5}
-      base={0.06}
       reveal
       live
       onFrame={(f) => {
@@ -38,7 +37,7 @@ export function Steps({ steps }: { steps: { title: string; body: string }[] }) {
       {steps.map((s, i) => (
         <li key={s.title}>
           <button type="button" onClick={() => setOn(i)} aria-current={i === on ? "step" : undefined} className="block w-full cursor-pointer text-left">
-            <span className="block aspect-[5/4] overflow-hidden rounded-3xl bg-raised">
+            <span className="block aspect-[5/4] overflow-hidden" data-solid="round">
               <StepScene scene={SCENES[i]} on={i === on} />
             </span>
             <span className="mt-6 block h-0.5 overflow-hidden rounded bg-line">

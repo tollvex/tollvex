@@ -112,13 +112,15 @@ void main(){
     else if(h.y<2.5)c=vec4(mix(SKY,BLUE,clamp(1.35-dif,0.,1.)),.42+.7*(1.-dif)-.5*sp);
     else if(h.y<3.5)c=vec4(mix(BLUE,INK,.4),.3+.6*(1.-dif));
     else c=vec4(mix(SKY,mix(BLUE,INK,.35),clamp(1.15-dif,0.,1.)),(.25+.8*(1.-dif))*fog);
-    c.a=clamp(c.a,0.03,1.);
+    c.a=clamp(c.a,h.y<.5?0.:.03,1.);
   }
   c.a*=smoothstep(0.,.5,u.x);
   // keep the paper clean behind the headline once the camera lands
   float quiet=smoothstep(1.,.6,length(p/mix(vec2(1.02,.74),vec2(.62,.56),gPort)-vec2(0.,mix(-.05,.02,gPort))))*smoothstep(.5,.95,k);
   c.a*=1.-.97*quiet;
-  c.a*=1.-smoothstep(.72,1.,-p.y)*.9;
+  // the sea runs out in tongues instead of stopping at a line
+  float shore=.86+.1*sin(p.x*3.1+t*.7)+.07*sin(p.x*7.3-t*1.1);
+  c.a*=1.-smoothstep(shore-.22,min(shore+.08,.99),-p.y);
   o=vec4(c.rgb*c.a,c.a);
 }`;
 

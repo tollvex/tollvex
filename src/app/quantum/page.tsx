@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
+import { Divide } from "@/components/landing/dot-scene";
 import { CodeBlock } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { KeyButton, Lead, PageHead, SectionTitle } from "@/components/page-head";
@@ -60,8 +61,9 @@ export default async function QuantumPage() {
         </PageHead>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 py-16">
-        <div className="grid gap-x-8 gap-y-10 border-t border-line pt-8 md:grid-cols-2 lg:grid-cols-4">
+      <Divide kind={0} />
+      <section className="mx-auto max-w-6xl px-6">
+        <div className="grid gap-x-8 gap-y-10 md:grid-cols-2 lg:grid-cols-4">
           {PILLARS.map((p) => (
             <div key={p.title} className="min-w-0">
               <span className="text-sm text-toll">{p.tag}</span>
@@ -72,7 +74,8 @@ export default async function QuantumPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16">
+      <Divide kind={1} />
+      <section className="mx-auto max-w-6xl px-6">
         <SectionTitle>A Bell pair in one call</SectionTitle>
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
           <CodeBlock
@@ -98,7 +101,8 @@ curl ${base}/api/v1/tools/quantum.job/run \\
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-16">
+      <Divide kind={2} />
+      <section className="mx-auto max-w-6xl px-6">
         <SectionTitle>All {tools.length} quantum tools</SectionTitle>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tools.map((l) => (
@@ -107,6 +111,7 @@ curl ${base}/api/v1/tools/quantum.job/run \\
         </div>
       </section>
 
+      <Divide kind={0} />
       <section className="mx-auto max-w-6xl px-6">
           <SectionTitle>What is quantum, and what is not</SectionTitle>
           <p className="mt-4 max-w-2xl leading-relaxed text-muted">

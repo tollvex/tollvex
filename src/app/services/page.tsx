@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Divide } from "@/components/landing/dot-scene";
 import { ServiceForm } from "@/components/service-forms";
 import { Lead, PageHead, SectionTitle } from "@/components/page-head";
 import { ButtonLink, Card } from "@/components/ui";
@@ -34,7 +35,8 @@ export default function Services() {
       <p className="mt-6 max-w-2xl text-sm text-dim">
         Tollvex passes on the request and takes no fee. Price, payment and delivery are between the two of you.
       </p>
-      <section id="new" className="mt-16 scroll-mt-24">
+      <Divide kind={0} />
+      <section id="new" className="scroll-mt-24">
         <SectionTitle>Your service</SectionTitle>
         <Card className="when-in mt-6 p-6">
           <ServiceForm />

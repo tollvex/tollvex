@@ -11,7 +11,7 @@ export function PageHead({ title, scene, children }: { title: string; scene?: "F
         {children}
       </div>
       {scene && (
-        <div className="hidden h-[400px] lg:block">
+        <div data-solid="round" className="hidden h-[400px] lg:block">
           <HeadScene scene={scene} />
         </div>
       )}

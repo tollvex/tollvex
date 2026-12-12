@@ -8,7 +8,7 @@ export type CatalogTab = { id: string; label: string; count: number; href: strin
 /** Cards drift by in two rows; the second copy of each row only closes the loop and is hidden from readers. */
 function Row({ tools, reverse }: { tools: CatalogTab["tools"]; reverse?: boolean }) {
   return (
-    <div className="marquee flex overflow-hidden">
+    <div className="marquee fade-sides flex overflow-hidden" data-solid="">
       {[0, 1].map((copy) => (
         <ul
           key={copy}
