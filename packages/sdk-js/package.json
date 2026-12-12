@@ -35,6 +35,7 @@
     "llm",
     "free"
   ],
+  "repository": { "type": "git", "url": "git+https://github.com/tollvex/tollvex.git", "directory": "packages/sdk-js" },
   "homepage": "https://tollvex.com/docs",
   "license": "MIT",
   "devDependencies": {

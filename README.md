@@ -1,5 +1,7 @@
 # Tollvex
 
+**[tollvex.com](https://tollvex.com)** · [Docs](https://tollvex.com/docs) · [Market](https://tollvex.com/market) · [Status](https://tollvex.com/status)
+
 Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits exactly and check post-quantum crypto, next to hundreds of free tools, data APIs, AI skills and models. One free API key, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
 
 ## Run locally
@@ -68,6 +70,6 @@ On Windows, a local `cf:build` needs Developer Mode turned on, because the build
 ## Known gaps (MVP)
 
 - Limits are per account per day; there is no per-second rate limit yet.
-- Several upstream terms restrict redistribution (see the ToS audit notes); attribution is returned with every result.
-- SSRF guard: it checks DNS before connecting, so DNS rebinding is not covered.
+- Every result carries its source and license. Some sources restrict redistribution, so check the terms before you republish their data.
+- The SSRF guard checks DNS before connecting. In production the Workers runtime also refuses non-public addresses (`global_fetch_strictly_public`); if you host it elsewhere, add your own egress rules.
 - Claude rates in `src/lib/models.ts` are Anthropic list prices, used for the AI limit; recheck them when Anthropic changes pricing. Tool calls and images are not translated yet on Claude routes.

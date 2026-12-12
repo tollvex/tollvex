@@ -20,6 +20,7 @@ classifiers = [
 [project.urls]
 Homepage = "https://tollvex.com"
 Documentation = "https://tollvex.com/docs"
+Source = "https://github.com/tollvex/tollvex"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tollvex"]

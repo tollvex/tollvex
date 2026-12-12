@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Sans } from "next/font/google";
 import { SESSION_SCRIPT } from "@/lib/session-script";
+import { REPO } from "@/components/github-mark";
 import { HoverLink } from "@/components/hover-link";
 import { SiteHeader } from "@/components/site-header";
 import { SessionSync } from "@/components/session-sync";
@@ -22,7 +23,7 @@ const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
   { title: "Tools", links: [["Market", "/market"], ["Quantum", "/quantum"], ["Playground", "/playground"], ["Services", "/market?kind=service"]] },
   { title: "Build", links: [["Docs", "/docs"], ["SKILL.md", "/SKILL.md"], ["llms.txt", "/llms.txt"], ["OpenAPI", "/openapi.json"]] },
   { title: "Offer", links: [["List an API", "/sellers"], ["Offer a service", "/services"]] },
-  { title: "Tollvex", links: [["Status", "/status"], ["Legal", "/legal"]] },
+  { title: "Tollvex", links: [["GitHub", REPO], ["Status", "/status"], ["Legal", "/legal"]] },
 ];
 
 function Footer() {
@@ -42,7 +43,7 @@ function Footer() {
                 <ul className="mt-3 space-y-2.5 text-sm text-muted">
                   {c.links.map(([label, href]) => (
                     <li key={href}>
-                      {/\.(md|txt|json)$/.test(href) ? (
+                      {/^https:|\.(md|txt|json)$/.test(href) ? (
                         <a href={href} className="hover:text-toll">{label}</a>
                       ) : (
                         <HoverLink href={href} className="hover:text-toll">{label}</HoverLink>

@@ -27,6 +27,7 @@
     "claude",
     "free"
   ],
+  "repository": { "type": "git", "url": "git+https://github.com/tollvex/tollvex.git", "directory": "packages/mcp" },
   "homepage": "https://tollvex.com/docs#mcp",
   "license": "MIT",
   "devDependencies": {
