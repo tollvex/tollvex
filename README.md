@@ -42,32 +42,14 @@ Catalog kinds:
 
 Model tokens count against the daily AI limit at the provider's list rate. Tools that need a free upstream key (`requiresEnv`) stay hidden until that key is set; see `.env.example`.
 
-Run `node scripts/catalog-smoke.mjs` to exercise every resource with its example input.
-
 Tollvex is free. AI cost tracking uses integer micro-dollars (`1_000_000` = $1).
 
 Limits (env vars, defaults): `FREE_DAILY_CALLS` (1000 tool calls per user), `FREE_DAILY_AI_MICROS` (300000 = $0.30 per user), `FREE_DAILY_CLAUDE_GLOBAL_MICROS` (1000000 = $1 per day for all users together, paid by the Anthropic key).
 
-## Tests
-
-```powershell
-npm.cmd run build; $env:PORT="3100"; npm.cmd start          # terminal 1
-node scripts/smoke.mjs                                       # terminal 2: pages, core tools, limits, SSRF, MCP
-```
-
-Other tests:
-
-- `node scripts/seller-smoke.mjs`: the seller flow. Start the server with `$env:TOLLVEX_DEV_ALLOW_PRIVATE="1"` first.
-- `node scripts/chat-smoke.mjs`: Claude models. This makes real calls and costs a fraction of a cent.
-- `node scripts/auth-smoke.mjs`: the signup and login forms.
-
-The tests create `@test.local` accounts. Remove them with `node scripts/cleanup-test-data.mjs`.
-
-To test against the Cloudflare runtime instead of Node:
+## Preview on the Cloudflare runtime
 
 1. Put `DATABASE_URL`, `DATABASE_AUTH_TOKEN` and `ANTHROPIC_API_KEY` in `.dev.vars`.
 2. Run `npm.cmd run cf:preview`. It serves the app on http://localhost:8787.
-3. Run the same scripts with `BASE=http://localhost:8787`.
 
 ## Deploying (Cloudflare Workers + Turso)
 
