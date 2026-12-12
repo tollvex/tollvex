@@ -26,7 +26,7 @@ float strand(float x,float y,float id){return sin(x*.021-t*1.5+id)*(.72+.28*sin(
 `;
 
 const MOVE = `${PAGE}
-uniform float seedT;uniform vec4 hand;uniform vec4 ring;
+uniform float seedT;uniform vec4 hand;
 layout(location=0) in vec4 a;layout(location=1) in vec2 b;
 out vec4 va;out vec2 vb;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -50,8 +50,6 @@ void main(){
   }
   vec2 m=p-hand.xy;float r=length(m)+.001;
   want+=(vec2(-m.y,m.x)/r*260.-m/r*60.)*exp(-r*r/16000.)*hand.z;
-  vec2 c=p-ring.xy;float q=length(c)+.001,k=q-ring.z*620.;
-  want+=c/q*900.*exp(-k*k/1400.)*ring.w;
   v+=(want-v)*(1.-exp(-dt*4.5));
   p+=v*dt;
   // the page moved under the particles
@@ -79,7 +77,7 @@ precision highp float;uniform sampler2D ink;uniform vec2 grid;uniform float keep
 void main(){vec2 uv=(gl_FragCoord.xy+vec2(0.,-shift))/grid;o=texture(ink,uv)*keep*step(0.,uv.y)*step(uv.y,1.);}`;
 
 const PICTURE = `${PAGE}
-uniform sampler2D ink;uniform float cell,on;uniform vec4 ring;out vec4 o;
+uniform sampler2D ink;uniform float cell,on;out vec4 o;
 vec3 INK=vec3(.035,.04,.12),BLUE=vec3(.10,.085,.88),SKY=vec3(.42,.47,.98);
 void main(){
   vec2 id=gl_FragCoord.xy-.5,p=(id+.5)*cell;p.y=view.y-p.y;
@@ -121,8 +119,6 @@ void main(){
     a*=1.-.9*open*exp(-y*y/2400.);
     if(b>a){a=b;c=bc;}
   }
-  float k=length(p-ring.xy)-ring.z*620.;
-  a+=.55*exp(-k*k/500.)*ring.w;
   a*=1.-smoothstep(.08,.5,at.r);
   a*=on;
   o=vec4(c*min(a,1.),min(a,1.));
@@ -303,7 +299,6 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
   let slow = 0;
   let timer = 0;
   const hand = { x: -999, y: -999, tx: -999, ty: -999, on: 0, want: 0 };
-  const ring = { x: 0, y: 0, age: 9 };
 
   const shape = (tex: WebGLTexture, fbo: WebGLFramebuffer, float: boolean) => {
     gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -365,7 +360,6 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     gl.uniform1f(g.u("dt"), dt);
     gl.uniform1f(g.u("scroll"), scroll);
     gl.uniform1f(g.u("cell"), cell);
-    gl.uniform4f(g.u("ring"), ring.x, ring.y, ring.age, Math.max(0, 1 - ring.age / 1.5));
     const list = new Float32Array(16);
     let n = 0;
     gates.forEach((d, i) => {
@@ -485,7 +479,6 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     hand.x += (hand.tx - hand.x) * k;
     hand.y += (hand.ty - hand.y) * k;
     hand.on += (hand.want - hand.on) * k;
-    ring.age = Math.min(9, ring.age + dt);
     step(dt, moved);
     show();
   };
@@ -502,9 +495,7 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
   };
   const press = (e: PointerEvent) => {
     point(e);
-    ring.x = e.clientX;
-    ring.y = e.clientY;
-    ring.age = 0;
+    // a click can open or close something
     later(600);
   };
   const leave = () => void (hand.want = 0);
