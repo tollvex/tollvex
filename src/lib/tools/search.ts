@@ -49,22 +49,28 @@ export const SEARCH_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "search",
     summary: "Most-read English Wikipedia articles for a given day.",
-    description: "Daily top articles by pageviews from the Wikimedia REST API. Defaults to yesterday (UTC). Main page and special pages are filtered out.",
+    description: "Daily top articles by pageviews from the Wikimedia REST API. Defaults to the newest published day (usually yesterday, UTC). Main page and special pages are filtered out.",
     upstream: "Wikimedia",
     inputSchema: {
       type: "object",
-      properties: { date: { type: "string", description: "YYYY-MM-DD, default yesterday" }, limit: limit(50, 20) },
+      properties: { date: { type: "string", description: "YYYY-MM-DD, default the newest published day" }, limit: limit(50, 20) },
     },
     example: { limit: 10 },
     async run({ date, limit }) {
       const d = date ? new Date(`${date}T00:00:00Z`) : new Date(Date.now() - 86_400_000);
       if (Number.isNaN(d.getTime())) throw new UpstreamError("date must be YYYY-MM-DD");
-      const [y, m, day] = d.toISOString().slice(0, 10).split("-");
-      const r = await getJson<{ items: { articles: { article: string; views: number; rank: number }[] }[] }>(
-        `https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/${y}/${m}/${day}`,
-      );
+      type Top = { items: { articles: { article: string; views: number; rank: number }[] }[] };
+      const top = (at: Date) =>
+        getJson<Top>(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/${at.toISOString().slice(0, 10).replaceAll("-", "/")}`);
+      let day = d;
+      // Yesterday's numbers are published some hours into the day; until then use the day before.
+      const r = await top(day).catch((e) => {
+        if (date || !(e instanceof UpstreamError) || e.message !== "not found") throw e;
+        day = new Date(d.getTime() - 86_400_000);
+        return top(day);
+      });
       return {
-        date: `${y}-${m}-${day}`,
+        date: day.toISOString().slice(0, 10),
         articles: r.items[0].articles
           .filter((a) => a.article !== "Main_Page" && !a.article.includes(":"))
           .slice(0, Number(limit))

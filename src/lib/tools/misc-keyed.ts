@@ -2749,31 +2749,34 @@ const PULSEDIVE_TOOLS: BuiltinTool[] = [
     name: "Pulsedive scan",
     summary: "Have Pulsedive analyze a domain, IP or URL now (passive by default) and return its fresh risk verdict.",
     description:
-      "Queues an analysis and waits up to about 20 seconds for the result. passive (default) uses DNS/WHOIS/feeds only; active also has Pulsedive's scanner visit the target. Costs 2-4 of the 50 daily Pulsedive requests, so it is capped tightly.",
+      "Queues an analysis and waits up to about 20 seconds for the result. A slower scan returns status processing and a qid; call again with that qid to collect it. passive (default) uses DNS/WHOIS/feeds only; active also has Pulsedive's scanner visit the target. Costs 2-4 of the 50 daily Pulsedive requests, so it is capped tightly.",
     inputSchema: {
       type: "object",
-      properties: { indicator: { type: "string" }, mode: { type: "string", enum: ["passive", "active"], default: "passive" } },
-      required: ["indicator"],
+      properties: {
+        indicator: { type: "string", description: "Domain, IP or URL to scan" },
+        mode: { type: "string", enum: ["passive", "active"], default: "passive" },
+        qid: { type: "integer", description: "Collect a scan that was still processing, instead of starting one" },
+      },
     },
     example: { indicator: "example.com" },
-    globalDailyLimit: 2,
+    globalDailyLimit: 5,
     probe: false,
-    cacheTtl: 3600,
     async run(i) {
       const key = process.env.PULSEDIVE_API_KEY ?? "";
-      const sub = await keyed<J>(`${PD}/analyze.php`, key, {
+      if (!i.qid && !i.indicator) throw new UpstreamError("give indicator, or the qid of a running scan");
+      const sub: J = i.qid ? { qid: Number(i.qid) } : await keyed<J>(`${PD}/analyze.php`, key, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: qs({ value: String(i.indicator).trim(), probe: i.mode === "active" ? 1 : 0, pretty: 0, key }),
       });
       if (!sub.qid) throw new UpstreamError(String(sub.error ?? "scan was not queued"));
-      for (const wait of [6000, 6000, 7000]) {
+      for (const wait of i.qid ? [0] : [6000, 6000, 7000]) {
         await new Promise((r) => setTimeout(r, wait));
         const r = await pd("analyze.php", { qid: sub.qid });
         if (r.data) return { qid: sub.qid, mode: i.mode ?? "passive", ...pdIndicator(r.data) };
         if (r.status && r.status !== "processing") throw new UpstreamError(String(r.error ?? r.status));
       }
-      throw new UpstreamError(`scan still processing; qid ${sub.qid}`);
+      return { qid: sub.qid, status: "processing", note: "The scan is still running at Pulsedive. Call pulsedive.scan again with this qid in a minute." };
     },
   },
 ];

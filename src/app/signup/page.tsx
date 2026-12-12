@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AuthForm } from "@/components/auth-form";
+import { Suspense } from "react";
+import { githubEnabled } from "@/lib/github-auth";
+import { AuthPanel, AuthPanelView } from "@/components/auth-panel";
 import { Mark } from "@/components/logo";
-import { AuthError, GithubButton } from "@/components/github-button";
 
 export const metadata: Metadata = { title: "Create account" };
 
-export default async function Signup({ searchParams }: PageProps<"/signup">) {
-  const { next, error } = await searchParams;
+export default function Signup() {
+  const github = githubEnabled();
   return (
     <div className="mx-auto max-w-sm px-6 py-20">
       <Mark size={36} />
       <h1 className="mt-6 text-2xl font-semibold">Create your Tollvex account</h1>
       <p className="mt-2 text-sm text-muted">Free. Verify your email to get an API key.</p>
       <div className="mt-8">
-        <AuthError error={error} />
-        <GithubButton next={typeof next === "string" ? next : undefined} />
-        <AuthForm mode="signup" next={typeof next === "string" ? next : undefined} />
+        <Suspense fallback={<AuthPanelView mode="signup" github={github} />}>
+          <AuthPanel mode="signup" github={github} />
+        </Suspense>
       </div>
       <p className="mt-6 text-sm text-muted">
         Have an account?{" "}

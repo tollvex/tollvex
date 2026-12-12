@@ -53,10 +53,15 @@ Limits (env vars, defaults): `FREE_DAILY_CALLS` (1000 tool calls per user), `FRE
 
 ## Deploying (Cloudflare Workers + Turso)
 
-Production runs on Cloudflare Workers through the OpenNext adapter (`wrangler.jsonc`, `open-next.config.ts`), with a Turso database. Next.js is pinned to 16.4.6 because the adapter does not yet handle 16.5.
+Production is two Cloudflare Workers and a Turso database:
+
+- `tollvex-edge` (`edge/`) owns the domain, runs in the data center nearest to the visitor and answers the prerendered pages and static files itself.
+- `tollvex` (`wrangler.jsonc`, built with the OpenNext adapter) runs next to the database and handles everything else: API, MCP, dashboard, forms.
+
+Public pages are prerendered, so they must not read cookies or the database. Signed-in and signed-out variants are both in the HTML and picked by CSS (`src/components/session-sync.tsx`); live parts are fetched from `/api/site/*`. Next.js is pinned to 16.4.6 because the adapter does not yet handle 16.5.
 
 1. Set these Worker secrets: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` or the Cloudflare dashboard. `NEXT_PUBLIC_BASE_URL` is set in `wrangler.jsonc`.
-2. Deploy with `npm.cmd run cf:deploy`, or connect the GitHub repo in Workers Builds. For Workers Builds, use build command `npx opennextjs-cloudflare build` and deploy command `npx opennextjs-cloudflare deploy`.
+2. Deploy with `npm.cmd run cf:deploy`. It builds with the names (never the values) of the Worker's secrets, so prerendered pages list the same tools as production, then deploys both Workers. After adding or removing a secret, deploy again.
 
 On Windows, a local `cf:build` needs Developer Mode turned on, because the build creates symlinks.
 

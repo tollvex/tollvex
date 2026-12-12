@@ -84,3 +84,9 @@ body {
 .prose-doc a {
   color: var(--color-toll);
 }
+
+/* Pages are prerendered for everyone; <html data-in> (see session-sync.tsx) picks the signed-in or signed-out parts. */
+html:not([data-in]) .when-in,
+html[data-in] .when-out {
+  display: none !important;
+}

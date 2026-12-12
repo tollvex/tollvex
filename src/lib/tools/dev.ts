@@ -339,7 +339,7 @@ export const DEV_TOOLS: BuiltinTool[] = [
       properties: { url: { type: "string" }, limit: { type: "integer", default: 100, minimum: 1, maximum: 500 } },
       required: ["url"],
     },
-    example: { url: "https://news.ycombinator.com", limit: 20 },
+    example: { url: "https://en.wikipedia.org/wiki/Hyperlink", limit: 20 },
     async run({ url, limit }) {
       const res = await fetchPage(String(url));
       const origin = new URL(res.url).origin;

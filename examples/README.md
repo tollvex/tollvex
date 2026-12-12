@@ -12,8 +12,7 @@ TOLLVEX_API_KEY=tvx_... node agent-loop/agent.mjs "What's the weather in Oslo an
 
 ## Other ways in
 
-- **MCP**: `https://tollvex.com/mcp` (Streamable HTTP, `Authorization: Bearer tvx_...`) or the stdio bridge `npx -y tollvex-mcp`.
-- **SDKs**: `npm install tollvex` (with a CLI: `npx tollvex run weather.current city=Lisbon`) and `pip install tollvex`.
+- **MCP**: `https://tollvex.com/mcp` (Streamable HTTP, `Authorization: Bearer tvx_...`) or, for clients that only launch a command, the stdio bridge `npx -y mcp-remote https://tollvex.com/mcp --header "Authorization: Bearer tvx_..."`.
 - **OpenAPI**: [`/openapi.json`](https://tollvex.com/openapi.json), one typed operation per tool.
 - **List your own API**: [`templates/seller-endpoint`](../templates/seller-endpoint).
 

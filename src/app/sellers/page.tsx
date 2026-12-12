@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { getSessionUser } from "@/lib/auth";
 import { CodeBlock } from "@/components/code";
 import { NewListingForm } from "@/components/forms";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
@@ -25,8 +24,7 @@ x-tollvex-signature: <hex HMAC-SHA256 of "timestamp.body">
 
 { "request_id": "4f6c…", "listing": "acme.lead-lookup", "input": { "domain": "example.com" } }`;
 
-export default async function Sellers() {
-  const user = await getSessionUser();
+export default function Sellers() {
   return (
     <div className="mx-auto max-w-6xl px-6 py-14">
       <Eyebrow>List your API</Eyebrow>
@@ -64,18 +62,15 @@ export default async function Sellers() {
 
       <section id="new" className="mt-16 scroll-mt-24">
         <h2 className="text-2xl font-semibold">New listing</h2>
-        {user ? (
-          <Card className="mt-6 p-6">
-            <NewListingForm />
-          </Card>
-        ) : (
-          <div className="mt-6 flex items-center gap-4">
+        <Card className="when-in mt-6 p-6">
+          <NewListingForm />
+        </Card>
+          <div className="when-out mt-6 flex items-center gap-4">
             <ButtonLink href="/signup?next=/sellers%23new">Create an account to list</ButtonLink>
             <ButtonLink href="/login?next=/sellers%23new" variant="ghost">
               Sign in
             </ButtonLink>
           </div>
-        )}
       </section>
     </div>
   );

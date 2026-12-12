@@ -85,9 +85,9 @@ export default async function Docs() {
 
         <h2 id="tools">Tools API</h2>
         <h3>List tools (no key needed)</h3>
-        <CodeBlock title="GET" code={`GET ${base}/api/v1/tools?q=search&category=finance`} />
+        <CodeBlock title="curl" code={`curl "${base}/api/v1/tools?q=rates&category=finance"`} />
         <h3>Get one tool</h3>
-        <CodeBlock title="GET" code={`GET ${base}/api/v1/tools/{slug}`} />
+        <CodeBlock title="curl" code={`curl ${base}/api/v1/tools/weather.current`} />
         <h3>Run a tool</h3>
         <p>
           Body is <code>{`{"input": {...}}`}</code> matching the tool&apos;s input schema. Defaults in the schema are
@@ -95,7 +95,9 @@ export default async function Docs() {
         </p>
         <p>
           Results are cached for a short time per tool (one minute for crypto prices, ten minutes for weather, up to a day
-          for reference data). A cached answer has <code>{`"cached": true`}</code> and <code>cache_age_s</code>. It still
+          for reference data). A cached answer has <code>{`"cached": true`}</code> and <code>cache_age_s</code>. If a source is
+          down or refusing calls, you get the last good answer for the same input with <code>{`"stale": true`}</code> when
+          there is a recent one. It still
           counts as a call, but a cached AI skill uses none of your AI budget. Local utilities and live checks are never
           cached.
         </p>
@@ -121,14 +123,16 @@ export default async function Docs() {
           that each call succeeds or fails on its own, and only successful calls count.
         </p>
         <CodeBlock
-          title="POST"
-          code={`POST ${base}/api/v1/batch
-{
+          title="curl"
+          code={`curl -X POST ${base}/api/v1/batch \\
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
+  -H "content-type: application/json" \\
+  -d '{
   "calls": [
     { "tool": "weather.current", "input": { "city": "Lisbon" } },
     { "tool": "fx.rates", "input": { "base": "EUR" } }
   ]
-}`}
+}'`}
         />
         <CodeBlock
           title="response 200"
@@ -145,33 +149,37 @@ export default async function Docs() {
           Every tool carries <code>rating</code> (average and count, or null). Reviews come only from people who ran the
           tool successfully, one per person. User listings also carry <code>verified</code>.
         </p>
-        <CodeBlock title="GET" code={`GET ${base}/api/v1/tools/{slug}/reviews?limit=20`} />
+        <CodeBlock title="curl" code={`curl "${base}/api/v1/tools/weather.current/reviews?limit=20"`} />
         <h3>Limits and recent usage</h3>
-        <CodeBlock title="GET" code={`GET ${base}/api/v1/usage`} />
+        <CodeBlock title="curl" code={`curl ${base}/api/v1/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
 
-        <h2 id="sdks">SDKs, CLI and OpenAPI</h2>
-        <p>
-          Official clients wrap the REST API: <code>npm install tollvex</code> (TypeScript, with a CLI) and{" "}
-          <code>pip install tollvex</code> (Python, standard library only). Both read <code>TOLLVEX_API_KEY</code>.
-        </p>
+        <h2 id="code">From code</h2>
+        <p>Plain HTTP works from any language; nothing to install beyond what you already use.</p>
         <CodeBlock
-          title="TypeScript"
-          code={`import { Tollvex } from "tollvex";
-
-const tv = new Tollvex();
-const r = await tv.run("weather.current", { city: "Lisbon" });
-console.log(r.output, r.attribution);`}
+          title="TypeScript / JavaScript"
+          code={`const res = await fetch("${base}/api/v1/tools/weather.current/run", {
+  method: "POST",
+  headers: {
+    "Authorization": \`Bearer \${process.env.TOLLVEX_API_KEY}\`,
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({ input: { city: "Lisbon" } }),
+});
+const { output, attribution } = await res.json();
+console.log(output, attribution);`}
         />
         <CodeBlock
           title="Python"
-          code={`from tollvex import Tollvex
+          code={`import os, requests
 
-tv = Tollvex()
-r = tv.run("weather.current", {"city": "Lisbon"})
-print(r["output"], r.get("attribution"))`}
+r = requests.post(
+    "${base}/api/v1/tools/weather.current/run",
+    headers={"Authorization": f"Bearer {os.environ['TOLLVEX_API_KEY']}"},
+    json={"input": {"city": "Lisbon"}},
+)
+r.raise_for_status()
+print(r.json()["output"])`}
         />
-        <CodeBlock title="CLI" code={`npx tollvex search weather
-npx tollvex run weather.current city=Lisbon`} />
         <p>
           The full API is described in <a href="/openapi.json">/openapi.json</a> (OpenAPI 3.1), with one typed
           operation per tool, so OpenAPI-based agent frameworks and code generators can load every tool directly.
@@ -193,8 +201,8 @@ npx tollvex run weather.current city=Lisbon`} />
   "mcpServers": {
     "tollvex": {
       "command": "npx",
-      "args": ["-y", "tollvex-mcp"],
-      "env": { "TOLLVEX_API_KEY": "tvx_..." }
+      "args": ["-y", "mcp-remote", "${base}/mcp", "--header", "Authorization:\${TOLLVEX_AUTH}"],
+      "env": { "TOLLVEX_AUTH": "Bearer tvx_..." }
     }
   }
 }`}
@@ -238,7 +246,8 @@ client = OpenAI(base_url="${base}/api/v1", api_key=os.environ["TOLLVEX_API_KEY"]
 r = client.chat.completions.create(
     model="${models[0]?.id ?? "claude-haiku-5-5"}",
     messages=[{"role": "user", "content": "Hello"}],
-)`}
+)
+print(r.choices[0].message.content)`}
         />
 
         <h2 id="limits">Free limits</h2>

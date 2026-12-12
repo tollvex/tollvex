@@ -1,16 +1,20 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
 import { submitReview, type FormState } from "@/app/actions";
 
 const LABELS = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 
-export function ReviewForm({ slug, existing, max }: { slug: string; existing: { rating: number; body: string } | null; max: number }) {
+export function ReviewForm({ slug, existing, max, onSaved }: { slug: string; existing: { rating: number; body: string } | null; max: number; onSaved?: () => void }) {
   const [state, action, pending] = useActionState<FormState, FormData>(submitReview, undefined);
   const [rating, setRating] = useState(existing?.rating ?? 0);
   const [hover, setHover] = useState(0);
   const [len, setLen] = useState(existing?.body.length ?? 0);
   const shown = hover || rating;
+
+  useEffect(() => {
+    if (state?.ok) onSaved?.();
+  }, [state, onSaved]);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

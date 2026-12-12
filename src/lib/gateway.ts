@@ -160,6 +160,8 @@ export type RunResult = {
   /** Set when the output came from the result cache; cache_age_s is how old it is. */
   cached?: true;
   cache_age_s?: number;
+  /** The upstream is refusing or down; this is the last good result, cache_age_s old. */
+  stale?: true;
   latency_ms: number;
   quota?: QuotaStatus;
 };
@@ -175,23 +177,32 @@ export async function prepareRun(slug: string, rawInput: unknown): Promise<{ lis
   }
 }
 
+const UPSTREAM_DOWN = /HTTP (408|425|429|5\d\d)|timeout|timed out|rate limit|quota|too many|fetch failed|network/i;
+
 /**
  * Runs a listing, from the result cache when an identical first-party call is
- * fresh there. Throws the upstream error as-is; errors are never cached.
+ * fresh there. When the upstream is refusing or down, the last good result for
+ * the same input is returned instead, marked stale. Other errors are thrown
+ * as-is; errors are never cached.
  */
 export async function executeListing(
   listing: Listing | SellerListing,
   input: Record<string, unknown>,
   requestId: string,
-): Promise<{ output: unknown; cachedAgeSeconds?: number }> {
+): Promise<{ output: unknown; cachedAgeSeconds?: number; stale?: boolean }> {
   if (!listing.firstParty) return { output: await callSeller(listing as SellerListing, input, requestId) };
   const hit = await cacheGet(listing.slug, input);
-  if (hit) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
+  if (hit && !hit.stale) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
   const tool = BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!;
-  if (tool.globalDailyLimit) await assertGlobalLimit(tool.slug, tool.globalDailyLimit);
-  const output = await tool.run(input);
-  await cachePut(listing.slug, input, output);
-  return { output };
+  try {
+    if (tool.globalDailyLimit) await assertGlobalLimit(tool.slug, tool.globalDailyLimit);
+    const output = await tool.run(input);
+    await cachePut(listing.slug, input, output);
+    return { output };
+  } catch (e) {
+    if (hit && UPSTREAM_DOWN.test(e instanceof Error ? `${e.name} ${e.message}` : String(e))) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds, stale: true };
+    throw e;
+  }
 }
 
 /**
@@ -212,12 +223,12 @@ async function assertGlobalLimit(slug: string, limit: number) {
 
 /** A cache hit costs no AI tokens, so AI tools count nothing for it. */
 const costOf = (listing: Listing, cached: boolean) => (cached ? 0 : (listing.aiCostMicros ?? 0));
-const cacheFields = (age?: number) => (age === undefined ? {} : { cached: true as const, cache_age_s: age });
+const cacheFields = (age?: number, stale?: boolean) => (age === undefined ? {} : { cached: true as const, cache_age_s: age, ...(stale ? { stale: true as const } : {}) });
 
 export const MAX_BATCH = 10;
 
 export type BatchItem =
-  | { index: number; tool: string; ok: true; request_id: string; output: unknown; attribution?: string; cached?: true; cache_age_s?: number; latency_ms: number }
+  | { index: number; tool: string; ok: true; request_id: string; output: unknown; attribution?: string; cached?: true; cache_age_s?: number; stale?: true; latency_ms: number }
   | { index: number; tool: string; ok: false; error: { code: string; message: string }; latency_ms: number };
 
 /**
@@ -262,11 +273,11 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
       const started = Date.now();
       const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: tool, kind: "tool" as const, units: "1 call (batch)" };
       try {
-        const { output, cachedAgeSeconds } = await executeListing(p.listing, p.input, requestId);
+        const { output, cachedAgeSeconds, stale } = await executeListing(p.listing, p.input, requestId);
         const latency = Date.now() - started;
         const cached = cachedAgeSeconds !== undefined;
         rows.push(usageStmt(requestId, { ...base, units: cached ? "1 call (batch, cached)" : base.units, costMicros: costOf(p.listing, cached), status: "ok", latencyMs: latency }));
-        return { index, tool, ok: true, request_id: requestId, output, ...(p.listing.attribution ? { attribution: p.listing.attribution } : {}), ...cacheFields(cachedAgeSeconds), latency_ms: latency };
+        return { index, tool, ok: true, request_id: requestId, output, ...(p.listing.attribution ? { attribution: p.listing.attribution } : {}), ...cacheFields(cachedAgeSeconds, stale), latency_ms: latency };
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         const latency = Date.now() - started;
@@ -311,8 +322,9 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: slug, kind: "tool" as const, units: "1 call" };
   let output: unknown;
   let cachedAgeSeconds: number | undefined;
+  let stale: boolean | undefined;
   try {
-    ({ output, cachedAgeSeconds } = await executeListing(listing, input, requestId));
+    ({ output, cachedAgeSeconds, stale } = await executeListing(listing, input, requestId));
   } catch (e) {
     if (e instanceof ApiError) throw e;
     const message = e instanceof Error ? e.message : String(e);
@@ -328,7 +340,7 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
     resource: slug,
     output,
     ...(listing.attribution ? { attribution: listing.attribution } : {}),
-    ...cacheFields(cachedAgeSeconds),
+    ...cacheFields(cachedAgeSeconds, stale),
     latency_ms: latencyMs,
     // The playground skips this read to stay under the Workers subrequest limit.
     ...(opts.quota === false ? {} : { quota: await quotaStatus(caller.user.id) }),

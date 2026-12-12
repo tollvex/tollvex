@@ -1,9 +1,9 @@
 import { HoverLink } from "./hover-link";
-import type { Listing } from "@/lib/catalog";
+import type { CardItem } from "@/lib/catalog";
 import { Stars, VerifiedBadge } from "./stars";
 import { Pill } from "./ui";
 
-export function ListingCard({ l }: { l: Listing }) {
+export function ListingCard({ l }: { l: CardItem }) {
   return (
     <HoverLink
       href={`/market/${l.slug}`}

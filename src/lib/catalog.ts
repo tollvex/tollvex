@@ -44,7 +44,8 @@ export type SellerListing = Listing & {
 export { CATEGORIES_CLIENT as CATEGORIES } from "./categories";
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,30}\.[a-z0-9][a-z0-9-]{1,30}$/;
 
-const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((t) => ({
+/** First-party tools only. Needs no database, so static pages can be prerendered from it. */
+export const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((t) => ({
   slug: t.slug,
   name: t.name,
   kind: t.kind,
@@ -62,6 +63,21 @@ const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((t) => (
   example: t.example,
   status: "live",
 }));
+
+/** What a market card needs. The whole catalog goes to the browser in this shape, so keep it small. */
+export type CardItem = Pick<Listing, "slug" | "name" | "kind" | "category" | "summary" | "seller" | "upstream" | "aiCostMicros" | "rating" | "verified">;
+export const cardItem = (l: Listing): CardItem => ({
+  slug: l.slug,
+  name: l.name,
+  kind: l.kind,
+  category: l.category,
+  summary: l.summary,
+  seller: l.seller,
+  upstream: l.upstream,
+  ...(l.aiCostMicros ? { aiCostMicros: l.aiCostMicros } : {}),
+  ...(l.rating ? { rating: l.rating } : {}),
+  ...(l.verified ? { verified: true } : {}),
+});
 
 type Row = Record<string, string | number | null>;
 

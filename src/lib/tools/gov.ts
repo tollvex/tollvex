@@ -313,7 +313,14 @@ export const GOV_TOOLS: BuiltinTool[] = [
       const p = new URLSearchParams({ status: "open", days: String(days), limit: String(limit) });
       if (category) p.set("category", String(category));
       type Ev = { id: string; title: string; categories: { title: string }[]; sources: { id: string; url: string }[]; geometry: { date: string; type: string; coordinates: unknown; magnitudeValue?: number | null; magnitudeUnit?: string | null }[]; link: string };
-      const j = await getJson<{ events: Ev[] }>(`https://eonet.gsfc.nasa.gov/api/v3/events?${p}`, { timeoutMs: 20_000 });
+      const go = () => getJson<{ events: Ev[] }>(`https://eonet.gsfc.nasa.gov/api/v3/events?${p}`, { timeoutMs: 20_000 });
+      // EONET throttles per address and Workers share theirs; a later attempt usually gets through.
+      const again = async (e: unknown) => {
+        if (!/HTTP 429/.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 1_500 + Math.random() * 2_500));
+        return go();
+      };
+      const j = await go().catch(again).catch(again);
       return {
         events: j.events.map((e) => {
           const g = e.geometry[e.geometry.length - 1];

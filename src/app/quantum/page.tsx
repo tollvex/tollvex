@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { baseUrl } from "@/lib/base-url";
-import { listListings } from "@/lib/catalog";
+import { builtins } from "@/lib/catalog";
 import { CodeBlock } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { ButtonLink, Card, Eyebrow } from "@/components/ui";
@@ -43,7 +43,7 @@ const HONEST = [
 
 export default async function QuantumPage() {
   const base = await baseUrl();
-  const tools = (await listListings()).filter((t) => t.category === "quantum");
+  const tools = builtins().filter((t) => t.category === "quantum");
 
   return (
     <>

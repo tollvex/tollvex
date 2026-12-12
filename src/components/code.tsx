@@ -2,19 +2,37 @@
 
 import { useState } from "react";
 
+/** Clipboard API first; a hidden textarea where it is missing or refused (in-app browsers, plain http). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.readOnly = true;
+    el.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(el);
+    el.select();
+    el.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    el.remove();
+    return ok;
+  }
+}
+
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
   return (
     <button
       type="button"
       onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setDone(true);
-        setTimeout(() => setDone(false), 1500);
+        setState((await copyText(text)) ? "ok" : "fail");
+        setTimeout(() => setState("idle"), 1500);
       }}
       className="shrink-0 rounded border border-line-strong px-2 py-1 font-mono text-[11px] text-muted hover:border-toll hover:text-toll cursor-pointer"
     >
-      {done ? "Copied" : label}
+      {state === "ok" ? "Copied" : state === "fail" ? "Select and copy" : label}
     </button>
   );
 }

@@ -89,7 +89,7 @@ ${list.length - max} more match; narrow the query or raise limit.` : "";
       const r = await runListing(caller, String(args.slug ?? ""), args.input ?? {});
       return text(
         JSON.stringify(
-          { output: r.output, attribution: r.attribution, ...(r.cached ? { cached: true, cache_age_s: r.cache_age_s } : {}), request_id: r.request_id, quota: r.quota },
+          { output: r.output, attribution: r.attribution, ...(r.cached ? { cached: true, cache_age_s: r.cache_age_s, ...(r.stale ? { stale: true } : {}) } : {}), request_id: r.request_id, quota: r.quota },
           null,
           2,
         ),

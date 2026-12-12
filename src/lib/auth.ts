@@ -9,6 +9,8 @@ import { policyFromRow, type KeyPolicy } from "./keys";
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
 export const SESSION_COOKIE = "tvx_session";
+/** Script-readable twin of the session cookie, with no secret in it: static pages use it to show the signed-in header. */
+export const SESSION_HINT = "tvx_in";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type User = {
@@ -51,6 +53,7 @@ export async function createSession(userId: string) {
     path: "/",
     maxAge: SESSION_TTL_MS / 1000,
   });
+  jar.set(SESSION_HINT, "1", { sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_MS / 1000 });
 }
 
 export async function destroySession() {
@@ -61,6 +64,7 @@ export async function destroySession() {
     await c.execute({ sql: "DELETE FROM sessions WHERE token_hash = ?", args: [sha256(token)] });
   }
   jar.delete(SESSION_COOKIE);
+  jar.delete(SESSION_HINT);
 }
 
 export async function userFromSessionToken(token: string | undefined): Promise<User | null> {

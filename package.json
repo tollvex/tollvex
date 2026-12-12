@@ -8,9 +8,9 @@
     "start": "node scripts/next.mjs start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "cf:build": "opennextjs-cloudflare build",
+    "cf:build": "node scripts/build.mjs",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:deploy": "node scripts/build.mjs && opennextjs-cloudflare deploy && wrangler deploy -c edge/wrangler.jsonc"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

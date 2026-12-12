@@ -1,4 +1,4 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 
-// Every Tollvex page is dynamic, so no incremental cache (R2) is configured.
+// Prerendered pages are served by the edge Worker (edge/worker.ts) and never revalidate, so no incremental cache (R2) is configured.
 export default defineCloudflareConfig({});

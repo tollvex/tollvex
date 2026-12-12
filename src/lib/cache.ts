@@ -113,6 +113,12 @@ export const declareCacheTtl = (slug: string, seconds: number) => void declared.
 
 export const cacheTtl = (slug: string) => TTL[slug] ?? declared.get(slug) ?? 0;
 
+/**
+ * How long a result is kept after its TTL, only to answer while the upstream is refusing or down
+ * (the caller sees stale: true and its age). Spoonacular's terms cap caching at one hour.
+ */
+const keepSeconds = (slug: string) => (slug.startsWith("spoonacular.") ? cacheTtl(slug) : Math.min(86_400, Math.max(cacheTtl(slug), cacheTtl(slug) * 6)));
+
 /** JSON with sorted keys, so {a,b} and {b,a} share one cache entry. */
 function canonical(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
@@ -131,9 +137,9 @@ function store(): Cache | null {
 }
 
 const keyOf = (slug: string, input: Record<string, unknown>) =>
-  `https://tollvex.com/__tool-cache/v1/${slug}/${createHash("sha256").update(canonical(input)).digest("hex")}`;
+  `https://tollvex.com/__tool-cache/v2/${slug}/${createHash("sha256").update(canonical(input)).digest("hex")}`;
 
-export type CacheHit = { output: unknown; ageSeconds: number };
+export type CacheHit = { output: unknown; ageSeconds: number; stale: boolean };
 
 export async function cacheGet(slug: string, input: Record<string, unknown>): Promise<CacheHit | null> {
   const s = store();
@@ -142,7 +148,8 @@ export async function cacheGet(slug: string, input: Record<string, unknown>): Pr
     const res = await s.match(keyOf(slug, input));
     if (!res) return null;
     const storedAt = Number(res.headers.get("x-tollvex-stored-at"));
-    return { output: await res.json(), ageSeconds: storedAt ? Math.max(0, Math.round((Date.now() - storedAt) / 1000)) : 0 };
+    const ageSeconds = storedAt ? Math.max(0, Math.round((Date.now() - storedAt) / 1000)) : 0;
+    return { output: await res.json(), ageSeconds, stale: ageSeconds > cacheTtl(slug) };
   } catch {
     return null;
   }
@@ -156,7 +163,7 @@ export async function cachePut(slug: string, input: Record<string, unknown>, out
     await s.put(
       keyOf(slug, input),
       new Response(JSON.stringify(output), {
-        headers: { "content-type": "application/json", "cache-control": `public, max-age=${ttl}`, "x-tollvex-stored-at": String(Date.now()) },
+        headers: { "content-type": "application/json", "cache-control": `public, max-age=${keepSeconds(slug)}`, "x-tollvex-stored-at": String(Date.now()) },
       }),
     );
   } catch {

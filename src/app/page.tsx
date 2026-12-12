@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { baseUrl } from "@/lib/base-url";
-import { listListings } from "@/lib/catalog";
+import { builtins } from "@/lib/catalog";
 import { KIND_LABEL, KINDS, type Kind } from "@/lib/categories";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
@@ -62,7 +62,7 @@ const FAQ = [
 
 export default async function Home() {
   const base = await baseUrl();
-  const tools = await listListings();
+  const tools = builtins();
   const models = availableModels();
 
   return (
@@ -153,11 +153,10 @@ export default async function Home() {
             See all
           </ButtonLink>
         </div>
-        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
           {[
             ...KINDS.map((k) => ({ kind: k as string, label: KIND_LABEL[k], n: tools.filter((t) => t.kind === k).length, blurb: KIND_BLURB[k] })),
             { kind: "model", label: KIND_LABEL.model, n: models.length, blurb: "Claude and open models" },
-            { kind: "service", label: KIND_LABEL.service, n: 0, blurb: "Open to builders" },
           ].map((c) => (
             <Link key={c.kind} href={`/market?kind=${c.kind}`} className="bg-surface p-5 hover:bg-raised">
               <p className="font-mono text-2xl text-toll">{c.n}</p>

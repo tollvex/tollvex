@@ -45,7 +45,7 @@ export const ATTRIBUTIONS: Record<string, string> = {
   "earthquakes.recent": "Credit: U.S. Geological Survey.",
   "sun.times": `Computed by Tollvex (NOAA sunrise equation). ${OSM}`,
   "zip.lookup": "Data: Zippopotam.us (ODbL), based on GeoNames (CC BY 4.0).",
-  "iss.position": "Data: wheretheiss.at.",
+  "iss.position": "Data: wheretheiss.at, or Open Notify (open-notify.org) when the result says so.",
   // science
   "fda.drug_label": "Source: openFDA, U.S. Food and Drug Administration (CC0).",
   "clinicaltrials.search": "Source: ClinicalTrials.gov, U.S. National Library of Medicine. Fields selected and reshaped by Tollvex at request time.",

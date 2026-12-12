@@ -1736,7 +1736,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "finance",
     summary: "A Robinhood Chain wallet's DEX trading history: every swap with token bought or sold, amount, USD price and value and tx, newest first, pageable.",
-    description: "Codex getTokenEventsForMaker on network 4663, with token symbols resolved. Wallet PnL and balances are paid Codex features (use zerion.pnl / zerion.portfolio instead).",
+    description: "Codex getTokenEventsForMaker on network 4663, with token symbols resolved. Wallet PnL and balances are paid Codex features (use alchemy.portfolio instead).",
     upstream: CX_UP,
     attribution: CX_ATTR,
     requiresEnv: "CODEX_API_KEY",

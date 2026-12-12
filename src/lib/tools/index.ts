@@ -44,7 +44,14 @@ const ALL: BuiltinTool[] = [
   ...RUN_TOOLS,
 ];
 
-export const BUILTIN_TOOLS: BuiltinTool[] = ALL.map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
+/**
+ * Built and working, but not offered: these answer 429 to every request from Cloudflare's shared
+ * addresses, whatever quota the key has left (no health check ever passed, same keys work elsewhere). A tool that
+ * cannot run in production does not belong in the catalog. Remove a prefix to bring it back.
+ */
+const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage)\./;
+
+export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug)).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 
 for (const t of BUILTIN_TOOLS) if (t.cacheTtl) declareCacheTtl(t.slug, t.cacheTtl);
 

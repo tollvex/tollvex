@@ -236,6 +236,7 @@ export async function openApiSpec(base: string) {
             attribution: { type: "string", description: "Source and license; keep it when you show the output" },
             cached: { type: "boolean" },
             cache_age_s: { type: "integer" },
+            stale: { type: "boolean", description: "The source is refusing or down; this is the last good result, cache_age_s seconds old" },
             latency_ms: { type: "integer" },
             quota: { $ref: "#/components/schemas/Quota" },
           },

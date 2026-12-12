@@ -207,9 +207,9 @@ export const MORE_TOOLS: BuiltinTool[] = [
     kind: "api",
     category: "dev",
     summary: "Find Java/Kotlin libraries on Maven Central: group, artifact, latest version.",
-    description: "Search by keyword, or by group and artifact id.",
-    upstream: "Maven Central (Sonatype)",
-    attribution: "Data: Maven Central search (search.maven.org).",
+    description: "Give group and artifact for one library (most reliable), or a keyword to search.",
+    upstream: "Maven Central, deps.dev",
+    attribution: "Data: deps.dev (Google Open Source Insights, CC BY 4.0) and Maven Central search (search.maven.org).",
     inputSchema: {
       type: "object",
       properties: {
@@ -221,11 +221,35 @@ export const MORE_TOOLS: BuiltinTool[] = [
     },
     example: { group: "com.google.guava", artifact: "guava" },
     async run({ query, group, artifact, limit }) {
+      if (group && artifact) {
+        type V = { versionKey: { version: string }; publishedAt?: string; isDefault: boolean };
+        const name = `${group}:${artifact}`;
+        const { versions } = await getJson<{ versions: V[] }>(`https://api.deps.dev/v3/systems/maven/packages/${q(name)}`);
+        const at = (v: V) => Date.parse(v.publishedAt ?? "") || 0;
+        const newest = versions.find((v) => v.isDefault) ?? [...versions].sort((a, b) => at(b) - at(a))[0];
+        if (!newest) throw new UpstreamError("no published versions");
+        return {
+          total: 1,
+          artifacts: [
+            {
+              group,
+              artifact,
+              latest: newest.versionKey.version,
+              updated: newest.publishedAt?.slice(0, 10) ?? null,
+              versions: versions.length,
+              dependency: `${name}:${newest.versionKey.version}`,
+              url: `https://central.sonatype.com/artifact/${group}/${artifact}`,
+            },
+          ],
+        };
+      }
       const parts = [group && `g:"${group}"`, artifact && `a:"${artifact}"`].filter(Boolean).join(" AND ");
       const term = parts || String(query ?? "");
       if (!term) throw new UpstreamError("give query, or group and/or artifact");
       type Doc = { g: string; a: string; latestVersion: string; timestamp: number; versionCount: number; p: string };
-      const j = await getJson<{ response: { numFound: number; docs: Doc[] } }>(`https://search.maven.org/solrsearch/select?q=${q(term)}&rows=${Number(limit)}&wt=json`);
+      const j = await getJson<{ response: { numFound: number; docs: Doc[] } }>(`https://search.maven.org/solrsearch/select?q=${q(term)}&rows=${Number(limit)}&wt=json`, { timeoutMs: 20_000 }).catch((e) => {
+        throw new UpstreamError(`Maven Central search is not answering (${e instanceof Error ? e.message : e}); give both group and artifact to look a library up directly`);
+      });
       return {
         total: j.response.numFound,
         artifacts: j.response.docs.map((d) => ({

@@ -300,7 +300,7 @@ const RH_RPC = "https://rpc.mainnet.chain.robinhood.com";
 const RH_EXPLORER = "https://robinhoodchain.blockscout.com";
 const RH_ATTR = "On-chain data read from Robinhood Chain over JSON-RPC (Alchemy, with the public Robinhood Chain RPC as fallback). Explorer links: Blockscout.";
 const RH_LIMITS =
-  "Raw chain reads via Alchemy free tier; log queries (transfers, logs) use the public RPC, and fall back to Blockscout (max 1,000 logs, oldest first) when that is rate-limited. eth_getLogs returns at most 10,000 logs per query (verified), so ranges are capped. Use the blockscout.*, codex.* and zerion.* tools for indexed history, holders and prices. Etherscan v2 lists Robinhood Chain (4663) but its free key refuses it (verified).";
+  "Raw chain reads via Alchemy free tier; log queries (transfers, logs) use the public RPC, and fall back to Blockscout (max 1,000 logs, oldest first) when that is rate-limited. eth_getLogs returns at most 10,000 logs per query (verified), so ranges are capped. Use the blockscout.*, alchemy.* and codex.* tools for indexed history, holders and prices. Etherscan v2 lists Robinhood Chain (4663) but its free key refuses it (verified).";
 type RpcCall = [method: string, params: unknown[]];
 
 /** Alchemy first (the public RPC rate-limits shared Cloudflare IPs), public RPC when Alchemy is missing or failing. */
@@ -461,15 +461,29 @@ const BLS_UP = "US Bureau of Labor Statistics";
 const BLS_ATTR = "Source: U.S. Bureau of Labor Statistics (bls.gov), public domain. BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.";
 const BLS_LIMITS = "Registered key: 500 queries/day, up to 50 series and 20 years per query, with catalog titles, percent-change calculations and annual averages. Nothing is paywalled.";
 
+/** BLS limits requests per second by IP, and Workers share theirs, so space a few retries at random. */
+async function blsRetry<T>(go: () => Promise<T>): Promise<T> {
+  for (let n = 0; ; n++) {
+    try {
+      return await go();
+    } catch (e) {
+      if (n >= 3 || !/Per Second/i.test(errText(e))) throw e;
+      await new Promise((r) => setTimeout(r, 700 + Math.random() * 1_800));
+    }
+  }
+}
+
 async function bls(body: Params): Promise<L> {
   const key = need("BLS_API_KEY");
-  const r = await keyed(key, () =>
-    getJson<L>("https://api.bls.gov/publicAPI/v2/timeseries/data/", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...body, registrationkey: key }),
-    }),
-  );
+  const go = () =>
+    keyed(key, () =>
+      getJson<L>("https://api.bls.gov/publicAPI/v2/timeseries/data/", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, registrationkey: key }),
+      }),
+    );
+  const r = await blsRetry(go);
   if (r.status !== "REQUEST_SUCCEEDED") throw new UpstreamError(`BLS: ${clip((r.message ?? []).join("; ") || r.status, 240)}`);
   return r;
 }
@@ -3133,7 +3147,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     limits: BLS_LIMITS,
     async run(i) {
       const key = need("BLS_API_KEY");
-      const get = (path: string) => keyed(key, () => getJson<L>(`https://api.bls.gov/publicAPI/v2/${path}${path.includes("?") ? "&" : "?"}registrationkey=${q(key)}`));
+      const get = (path: string) => blsRetry(() => keyed(key, () => getJson<L>(`https://api.bls.gov/publicAPI/v2/${path}${path.includes("?") ? "&" : "?"}registrationkey=${q(key)}`)));
       if (!i.survey) {
         const r = await get("surveys");
         return { surveys: (r.Results?.survey ?? []).map((s: L) => ({ code: s.survey_abbreviation, name: s.survey_name })) };

@@ -9,4 +9,4 @@ function fromHeaders(h: Headers): string {
 }
 
 export const baseUrlFromRequest = (req: Request) => fromHeaders(req.headers);
-export const baseUrl = async () => fromHeaders(await headers());
+export const baseUrl = async () => process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") || fromHeaders(await headers());

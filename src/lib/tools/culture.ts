@@ -15,6 +15,27 @@ type MetObject = {
   creditLine: string;
 };
 
+/** Image search on Wikimedia Commons, in the shape openverse.images returns. Commons only hosts files free for commercial use. */
+async function commonsImages(query: string, limit: number, licenseType: string) {
+  type Meta = Record<string, { value: string } | undefined>;
+  type Page = { title: string; index: number; imageinfo?: { url: string; thumburl?: string; descriptionurl: string; width: number; height: number; extmetadata?: Meta }[] };
+  const j = await getJson<{ query?: { searchinfo?: { totalhits: number }; pages?: Record<string, Page> } }>(
+    `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrsearch=${q(`filetype:bitmap ${query}`)}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=640`,
+  );
+  const images = Object.values(j.query?.pages ?? {})
+    .sort((a, b) => a.index - b.index)
+    .flatMap((p) => {
+      const i = p.imageinfo?.[0];
+      if (!i) return [];
+      const m = i.extmetadata ?? {};
+      const creator = m.Artist ? stripTags(m.Artist.value) : null;
+      const license = m.LicenseShortName?.value ?? "see page";
+      const title = p.title.replace(/^File:/, "").replace(/\.\w+$/, "");
+      return [{ title, creator, license, license_url: m.LicenseUrl?.value ?? null, credit: `"${title}"${creator ? ` by ${creator}` : ""}, ${license}, via Wikimedia Commons`, url: i.url, thumbnail: i.thumburl ?? i.url, page: i.descriptionurl, source: "wikimedia_commons", size: `${i.width}x${i.height}` }];
+    });
+  return { total: images.length, images, note: `Openverse was unavailable; results are from Wikimedia Commons${licenseType === "modification" ? " (check that each license allows changes)" : ""}.` };
+}
+
 export const CULTURE_TOOLS: BuiltinTool[] = [
   {
     slug: "met.artworks",
@@ -85,7 +106,12 @@ export const CULTURE_TOOLS: BuiltinTool[] = [
     async run({ query, license_type, limit }) {
       type Img = { title: string; creator: string | null; license: string; license_version: string; license_url: string; url: string; thumbnail: string; foreign_landing_url: string; source: string; attribution: string | null; width?: number; height?: number };
       const lt = license_type === "all" ? "" : `&license_type=${q(String(license_type))}`;
-      const j = await getJson<{ result_count: number; results: Img[] }>(`https://api.openverse.org/v1/images/?q=${q(String(query))}&page_size=${Number(limit)}${lt}`);
+      const j = await getJson<{ result_count: number; results: Img[] }>(`https://api.openverse.org/v1/images/?q=${q(String(query))}&page_size=${Number(limit)}${lt}`).catch((e) => {
+        if (/HTTP (429|5\d\d|403)|timeout/i.test(String(e))) return null;
+        throw e;
+      });
+      // Openverse blocks shared server IPs at busy times; Wikimedia Commons has the same kind of openly licensed images.
+      if (!j) return commonsImages(String(query), Number(limit), String(license_type));
       return {
         total: j.result_count,
         images: j.results.map((i) => ({

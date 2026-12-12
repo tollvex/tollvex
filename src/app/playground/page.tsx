@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { getSessionUser } from "@/lib/auth";
 import { availableModels } from "@/lib/models";
 import { Playground } from "@/components/playground";
 import { ButtonLink, Eyebrow } from "@/components/ui";
@@ -9,8 +8,7 @@ export const metadata: Metadata = {
   description: "Chat with a model that calls Tollvex tools live: weather, prices, packages, papers and more.",
 };
 
-export default async function PlaygroundPage() {
-  const user = await getSessionUser();
+export default function PlaygroundPage() {
   // Open models first: they run on the free Workers AI quota; Claude shares a small daily pool.
   const models = availableModels()
     .filter((m) => m.provider !== "openrouter")
@@ -26,25 +24,18 @@ export default async function PlaygroundPage() {
         with sources. Every step is shown, and it is the same API your own agent would call.
       </p>
       <div className="mt-8">
-        {user?.email_verified_at ? (
+        <div className="when-in">
           <Playground models={models} />
-        ) : (
-          <div className="rounded-xl border border-dashed border-line-strong p-8 text-sm text-muted">
-            <p>{user ? "Verify your email to use the playground." : "Sign in to use the playground. It is free."}</p>
-            <div className="mt-4 flex gap-3">
-              {user ? (
-                <ButtonLink href="/verify?next=/playground">Verify email</ButtonLink>
-              ) : (
-                <>
-                  <ButtonLink href="/signup?next=/playground">Create a free account</ButtonLink>
-                  <ButtonLink href="/login?next=/playground" variant="ghost">
-                    Sign in
-                  </ButtonLink>
-                </>
-              )}
-            </div>
+        </div>
+        <div className="when-out rounded-xl border border-dashed border-line-strong p-8 text-sm text-muted">
+          <p>Sign in to use the playground. It is free.</p>
+          <div className="mt-4 flex gap-3">
+            <ButtonLink href="/signup?next=/playground">Create a free account</ButtonLink>
+            <ButtonLink href="/login?next=/playground" variant="ghost">
+              Sign in
+            </ButtonLink>
           </div>
-        )}
+        </div>
       </div>
       <p className="mt-6 text-xs text-dim">
         Tool calls and model tokens count toward your daily free limits. Answers are AI-generated; check important

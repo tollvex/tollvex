@@ -3,22 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 
-export function TryIt({ slug, example, signedIn }: { slug: string; example: object; signedIn: boolean }) {
+export function TryIt({ slug, example }: { slug: string; example: object }) {
   const [input, setInput] = useState(JSON.stringify(example, null, 2));
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-
-  if (!signedIn) {
-    return (
-      <div className="rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
-        <Link href={`/login?next=/market/${slug}`} className="text-toll">
-          Sign in
-        </Link>{" "}
-        to run this tool from the browser. Calls count toward your daily free limits like any API call.
-      </div>
-    );
-  }
 
   async function run() {
     setBusy(true);
@@ -33,6 +22,7 @@ export function TryIt({ slug, example, signedIn }: { slug: string; example: obje
       const json = await res.json();
       setFailed(!res.ok);
       setResult(JSON.stringify(json, null, 2));
+      if (res.ok) window.dispatchEvent(new Event("tvx:ran")); // the viewer may now be allowed to review
     } catch (e) {
       setFailed(true);
       setResult(e instanceof SyntaxError ? "Input is not valid JSON." : String(e));
@@ -42,7 +32,14 @@ export function TryIt({ slug, example, signedIn }: { slug: string; example: obje
   }
 
   return (
-    <div className="space-y-3">
+    <>
+    <div className="when-out rounded-lg border border-dashed border-line-strong p-6 text-sm text-muted">
+      <Link href={`/login?next=/market/${slug}`} className="text-toll">
+        Sign in
+      </Link>{" "}
+      to run this tool from the browser. Calls count toward your daily free limits like any API call.
+    </div>
+    <div className="when-in space-y-3">
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
@@ -65,5 +62,6 @@ export function TryIt({ slug, example, signedIn }: { slug: string; example: obje
         </pre>
       )}
     </div>
+    </>
   );
 }

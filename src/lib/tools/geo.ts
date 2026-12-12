@@ -159,14 +159,35 @@ export const GEO_TOOLS: BuiltinTool[] = [
     kind: "api",
     category: "geo",
     summary: "Turn latitude/longitude into the nearest address, city, region and country.",
-    description: "Photon (komoot) reverse geocoder over OpenStreetMap data (ODbL).",
-    upstream: "Photon / OpenStreetMap",
+    description: "Photon (komoot) reverse geocoder over OpenStreetMap data (ODbL), with Nominatim when Photon is down.",
+    upstream: "Photon / Nominatim / OpenStreetMap",
     inputSchema: { type: "object", properties: { latitude: lat, longitude: lon }, required: ["latitude", "longitude"] },
     example: { latitude: 48.8584, longitude: 2.2945 },
     async run({ latitude, longitude }) {
       const r = await getJson<{ features: { properties: Record<string, string> }[] }>(
         `https://photon.komoot.io/reverse?lat=${latitude}&lon=${longitude}&limit=1&lang=en`,
-      );
+        { timeoutMs: 8_000 },
+      ).catch(() => null);
+      if (!r) {
+        const n = await getJson<{ error?: string; name?: string; osm_type?: string; osm_id?: number; address?: Record<string, string> }>(
+          `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=jsonv2&accept-language=en`,
+        );
+        const a = n.address;
+        if (!a) throw new UpstreamError("nothing found near these coordinates");
+        return {
+          latitude,
+          longitude,
+          name: n.name || null,
+          street: [a.house_number, a.road].filter(Boolean).join(" ") || null,
+          locality: a.suburb ?? a.neighbourhood ?? a.city_district ?? null,
+          city: a.city ?? a.town ?? a.village ?? null,
+          postcode: a.postcode ?? null,
+          region: a.state ?? null,
+          country: a.country ?? null,
+          country_code: a.country_code?.toUpperCase() ?? null,
+          osm: n.osm_type && n.osm_id ? `https://www.openstreetmap.org/${n.osm_type}/${n.osm_id}` : null,
+        };
+      }
       const p = r.features[0]?.properties;
       if (!p) throw new UpstreamError("nothing found near these coordinates");
       return {
@@ -339,14 +360,27 @@ export const GEO_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "science",
     summary: "Where the International Space Station is right now: coordinates, altitude, speed.",
-    description: "wheretheiss.at API.",
-    upstream: "wheretheiss.at",
+    description: "wheretheiss.at API. When it is down, Open Notify answers with the coordinates only (altitude, speed and visibility are null).",
+    upstream: "wheretheiss.at (Open Notify as fallback)",
     inputSchema: { type: "object", properties: {} },
     example: {},
     async run() {
       const r = await getJson<{ latitude: number; longitude: number; altitude: number; velocity: number; visibility: string; timestamp: number }>(
         "https://api.wheretheiss.at/v1/satellites/25544",
-      );
+        { timeoutMs: 6_000 },
+      ).catch(() => null);
+      if (!r) {
+        const o = await getJson<{ iss_position: { latitude: string; longitude: string }; timestamp: number }>("http://api.open-notify.org/iss-now.json");
+        return {
+          latitude: Number(o.iss_position.latitude),
+          longitude: Number(o.iss_position.longitude),
+          altitude_km: null,
+          velocity_kmh: null,
+          visibility: null,
+          at: new Date(o.timestamp * 1000).toISOString(),
+          source: "open-notify.org",
+        };
+      }
       return {
         latitude: r.latitude,
         longitude: r.longitude,

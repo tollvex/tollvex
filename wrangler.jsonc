@@ -17,10 +17,9 @@
 		}
 	],
 	"ai": { "binding": "AI" },
-	"routes": [
-		{ "pattern": "tollvex.com", "custom_domain": true },
-		{ "pattern": "www.tollvex.com", "custom_domain": true }
-	],
+	// No public address: tollvex.com belongs to the edge Worker (edge/wrangler.jsonc), which calls this one.
+	"workers_dev": false,
+	"preview_urls": false,
 	"vars": {
 		"NEXT_PUBLIC_BASE_URL": "https://tollvex.com",
 		"WORKERS_AI_ENABLED": "1"

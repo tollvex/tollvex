@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { HoverLink } from "@/components/hover-link";
-import { listListings } from "@/lib/catalog";
+import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
 import { Eyebrow } from "@/components/ui";
 
@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Legal, sources and licenses" };
 
 const UPDATED = "2026-12-03";
 
-export default async function Legal() {
-  const tools = (await listListings()).filter((t) => t.firstParty);
+export default function Legal() {
+  const tools = builtins();
   const models = availableModels();
   const hasLlama = models.some((m) => m.id.startsWith("llama"));
 

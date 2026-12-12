@@ -35,6 +35,7 @@ Tollvex gives you one free API key for quantum tools and many others. Quantum: \
 - Every result has an \`attribution\` field naming the data source and license. Keep it when you show or reuse the output.
 - If you get \`429 daily_limit_reached\` or \`429 key_limit_reached\`, stop and tell the user when the limit resets; do not retry in a loop.
 - \`403 scope_denied\` means your key is not allowed that tool (or models). Tell the user; they can widen the key in the dashboard.
+- \`"stale": true\` on a result means the source is down and this is the last good answer, \`cache_age_s\` seconds old. Say so if freshness matters.
 - Need several independent lookups? Send them in one \`POST /api/v1/batch\` instead of one by one.
 - Do not use outputs to train AI models.
 
@@ -58,12 +59,10 @@ Cursor / other clients (\`mcp.json\`):
 
 Clients that only launch a command (stdio):
 \`\`\`json
-{ "mcpServers": { "tollvex": { "command": "npx", "args": ["-y", "tollvex-mcp"], "env": { "TOLLVEX_API_KEY": "tvx_..." } } } }
+{ "mcpServers": { "tollvex": { "command": "npx", "args": ["-y", "mcp-remote", "${base}/mcp", "--header", "Authorization:\${TOLLVEX_AUTH}"], "env": { "TOLLVEX_AUTH": "Bearer tvx_..." } } } }
 \`\`\`
 
 MCP tools: \`search_tools\`, \`run_tool\`, \`get_usage\`.
-
-**SDKs.** \`npm install tollvex\` (TypeScript + CLI: \`npx tollvex run weather.current city=Lisbon\`) or \`pip install tollvex\`.
 
 **REST.**
 \`\`\`

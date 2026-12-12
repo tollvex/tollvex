@@ -1,0 +1,21 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "tollvex-edge",
+	"main": "worker.ts",
+	"compatibility_date": "2026-11-25",
+	// Static files are answered before the Worker runs; html_handling off so page URLs always reach it.
+	"assets": {
+		"directory": "../.open-next/edge",
+		"binding": "ASSETS",
+		"html_handling": "none",
+		"not_found_handling": "none"
+	},
+	"services": [{ "binding": "APP", "service": "tollvex" }],
+	"routes": [
+		{ "pattern": "tollvex.com", "custom_domain": true },
+		{ "pattern": "www.tollvex.com", "custom_domain": true }
+	],
+	"workers_dev": false,
+	"preview_urls": false,
+	"observability": { "enabled": true }
+}

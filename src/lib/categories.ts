@@ -6,11 +6,10 @@ export const CATEGORIES_CLIENT = ["quantum", "search", "dev", "web", "security",
 export const KINDS = ["api", "data", "skill", "run"] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const KIND_LABEL: Record<Kind | "model" | "service", string> = {
+export const KIND_LABEL: Record<Kind | "model", string> = {
   api: "APIs",
   data: "Data",
   skill: "Skills",
   run: "Runs",
   model: "Models",
-  service: "Services",
 };
