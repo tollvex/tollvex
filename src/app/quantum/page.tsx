@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
 import { Divide } from "@/components/landing/dot-scene";
+import { BellProof } from "@/components/bell-proof";
 import { CodeBlock } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { KeyButton, Lead, PageHead, SectionTitle } from "@/components/page-head";
@@ -75,6 +76,15 @@ export default async function QuantumPage() {
       </section>
 
       <Divide kind={1} />
+      <section id="proof" className="mx-auto max-w-6xl scroll-mt-28 px-6">
+        <SectionTitle>The same circuit, simulated and real</SectionTitle>
+        <p className="mt-4 max-w-2xl leading-relaxed text-muted">
+          This job entangled two qubits on an IBM quantum processor, sent through Tollvex. These are the counts IBM returned, unchanged.
+        </p>
+        <BellProof base={base} />
+      </section>
+
+      <Divide kind={2} />
       <section className="mx-auto max-w-6xl px-6">
         <SectionTitle>A Bell pair in one call</SectionTitle>
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
@@ -101,7 +111,7 @@ curl ${base}/api/v1/tools/quantum.job/run \\
         </div>
       </section>
 
-      <Divide kind={2} />
+      <Divide kind={0} />
       <section className="mx-auto max-w-6xl px-6">
         <SectionTitle>All {tools.length} quantum tools</SectionTitle>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -111,7 +121,7 @@ curl ${base}/api/v1/tools/quantum.job/run \\
         </div>
       </section>
 
-      <Divide kind={0} />
+      <Divide kind={1} />
       <section className="mx-auto max-w-6xl px-6">
           <SectionTitle>What is quantum, and what is not</SectionTitle>
           <p className="mt-4 max-w-2xl leading-relaxed text-muted">

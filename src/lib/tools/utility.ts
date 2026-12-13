@@ -112,7 +112,7 @@ export const UTILITY_TOOLS: BuiltinTool[] = [
     description: "Computed locally. Keywords skip common English stop words.",
     upstream: "Computed",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-    example: { text: "Tollvex lets agents pay per call. Agents find tools, call them, and pay only for successful calls." },
+    example: { text: "Tollvex gives agents one key for many tools. Agents find a tool, call it, and get an answer that names its source." },
     async run({ text }) {
       const s = String(text);
       const words = s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];

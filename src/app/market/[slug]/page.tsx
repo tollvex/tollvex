@@ -15,7 +15,8 @@ export const generateStaticParams = () => builtins().map((l) => ({ slug: l.slug 
 
 export async function generateMetadata({ params }: PageProps<"/market/[slug]">) {
   const { slug } = await params;
-  return { title: slug };
+  const l = await getListing(slug);
+  return { title: l ? `${l.name} (${slug})` : slug, description: l?.summary };
 }
 
 export default async function ListingPage({ params }: PageProps<"/market/[slug]">) {

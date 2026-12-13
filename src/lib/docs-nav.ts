@@ -28,6 +28,13 @@ export const DOCS: { group: string; pages: DocPage[] }[] = [
         words: "glossary api data skill run listing catalog",
       },
       {
+        href: "/docs/how-it-works",
+        title: "How Tollvex works",
+        lead: "Where answers come from, what Tollvex adds on the way, and what it does not do.",
+        sections: [["call", "The path of a call"], ["sources", "Where answers come from"], ["adds", "What Tollvex adds"], ["not", "What it does not do"], ["check", "Check it yourself"]],
+        words: "architecture wrapper third party upstream providers sources cache gateway infrastructure trust proof",
+      },
+      {
         href: "/docs/authentication",
         title: "Authentication",
         lead: "Every call that runs something needs a key. Give each agent its own, with only the access it needs.",

@@ -15,6 +15,11 @@ export default function Faq() {
       </p>
       <h3>Do I need accounts with the data sources?</h3>
       <p>No. Your Tollvex key is the only one you need.</p>
+      <h3>Is Tollvex a wrapper around other APIs?</h3>
+      <p>
+        For most tools, yes: the data comes from sources that know their field, and each answer names them. What Tollvex adds is one key, one format, search for agents, caching and
+        constant testing. Some tools, such as the circuit simulator, run on Tollvex itself. See <Link href="/docs/how-it-works">How Tollvex works</Link>.
+      </p>
       <h3>Is there an SDK?</h3>
       <p>
         You do not need one. Agents connect over <Link href="/docs/mcp">MCP</Link>, and from code it is <Link href="/docs/code">one HTTP request</Link>. For the AI models, use the OpenAI
