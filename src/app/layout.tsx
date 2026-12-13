@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Instrument_Sans } from "next/font/google";
 import { SESSION_SCRIPT } from "@/lib/session-script";
 import { REPO } from "@/components/github-mark";
+import { X_URL } from "@/components/x-mark";
 import { HoverLink } from "@/components/hover-link";
 import { SiteHeader } from "@/components/site-header";
 import { SessionSync } from "@/components/session-sync";
@@ -22,14 +23,14 @@ export const metadata: Metadata = {
     "Give your AI agent hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
   // Each page's own title and description fill in the rest of the link preview.
   openGraph: { type: "website", siteName: "Tollvex", images: [OG] },
-  twitter: { card: "summary_large_image", images: [OG] },
+  twitter: { card: "summary_large_image", site: "@tollvex", images: [OG] },
 };
 
 const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
   { title: "Tools", links: [["Market", "/market"], ["Quantum", "/quantum"], ["Playground", "/playground"], ["Services", "/market?kind=service"]] },
   { title: "Build", links: [["Docs", "/docs"], ["SKILL.md", "/SKILL.md"], ["llms.txt", "/llms.txt"], ["OpenAPI", "/openapi.json"]] },
   { title: "Offer", links: [["List an API", "/sellers"], ["Offer a service", "/services"]] },
-  { title: "Tollvex", links: [["GitHub", REPO], ["Status", "/status"], ["Legal", "/legal"]] },
+  { title: "Tollvex", links: [["GitHub", REPO], ["X", X_URL], ["Status", "/status"], ["Legal", "/legal"]] },
 ];
 
 function Footer() {

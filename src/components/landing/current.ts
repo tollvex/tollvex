@@ -1,6 +1,6 @@
 /**
- * The current: thousands of particles that flow behind the whole page, bend around everything written
- * on it and run along the section dividers. They are never drawn one by one. Each leaves ink in a small
+ * The current: thousands of particles that flow behind the whole page, turn pale behind everything
+ * written on it, bend around the halftone scenes and run along the section dividers. They are never drawn one by one. Each leaves ink in a small
  * texture, a pixel per dot, and the page shows that texture as the same halftone the scenes use.
  */
 
@@ -8,12 +8,13 @@ const VERT = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
 
 // Page geometry, shared by the simulation and the picture. Positions are CSS pixels from the top left
-// of the window. solid.r is where content sits, solid.g the same thing with a wide soft edge.
+// of the window. solid.r is where a scene sits, solid.g the same thing with a wide soft edge, and
+// solid.b where there is something to read.
 const PAGE = `#version 300 es
 precision highp float;
 uniform vec2 view,doc;uniform float t,dt,scroll;uniform sampler2D solid;
 uniform vec4 gates[4];
-vec2 wall(vec2 p){return texture(solid,(p+vec2(0.,scroll))/doc).rg;}
+vec3 wall(vec2 p){return texture(solid,(p+vec2(0.,scroll))/doc).rgb;}
 // The stream function. Its level lines are the paths; the ones around zero are the rivers.
 float span(){return clamp(view.x*.24,150.,330.);}
 float stream(vec2 p){
@@ -80,7 +81,7 @@ vec3 INK=vec3(.035,.04,.12),BLUE=vec3(.10,.085,.88),SKY=vec3(.42,.47,.98);
 void main(){
   vec2 id=gl_FragCoord.xy-.5,p=(id+.5)*cell;p.y=view.y-p.y;
   float d=texelFetch(ink,ivec2(id),0).r;
-  vec2 at=wall(p);
+  vec3 at=wall(p);
   float a=smoothstep(.06,1.7,d*river(p))*.56;
   a*=1.-smoothstep(.1,mix(.55,.36,smoothstep(500.,1100.,view.x)),at.g);
   vec3 c=mix(SKY,BLUE,smoothstep(.08,.5,a));
@@ -118,6 +119,9 @@ void main(){
     if(b>a){a=b;c=bc;}
   }
   a*=1.-smoothstep(.08,.5,at.r);
+  // behind words the dots keep moving, small and pale enough to read over
+  float words=smoothstep(.05,.75,at.b);
+  c=mix(c,vec3(.76,.79,1.),words);a*=mix(1.,.62,words);
   a*=on;
   o=vec4(c*min(a,1.),min(a,1.));
 }`;
@@ -136,7 +140,7 @@ type Gate = { y: number; kind: number };
 
 const TILE = 10;
 
-/** Everything on the page the current has to flow around, and the dividers it runs along. */
+/** What the current has to flow around or stay quiet behind, and the dividers it runs along. */
 function survey() {
   const top = window.scrollY;
   const rects: Rect[] = [];
@@ -150,7 +154,7 @@ function survey() {
       const n = walk.currentNode;
       if (!n.nodeValue?.trim() || n.parentElement?.closest("script,style,[data-solid]")) continue;
       range.selectNodeContents(n);
-      for (const r of range.getClientRects()) add(r, 9);
+      for (const r of range.getClientRects()) add(r, 18);
     }
     for (const el of root.querySelectorAll("input,textarea,select,button,pre,table,img,svg,.prose-doc,[class*=rounded],[data-solid]")) {
       const kind = (el as HTMLElement).dataset.solid;
@@ -183,14 +187,16 @@ function blur(src: Float32Array, w: number, h: number, r: number) {
   return src;
 }
 
-/** Content as a picture, one pixel per tile. */
+/** Scenes and text as a picture, one pixel per tile. */
 function paint(rects: Rect[], docW: number, docH: number, maxRows: number) {
   const w = Math.max(2, Math.ceil(docW / TILE));
   const h = Math.max(2, Math.min(maxRows, Math.ceil(docH / TILE)));
   const sx = w / docW;
   const sy = h / docH;
-  const m = new Float32Array(w * h);
+  const scenes = new Float32Array(w * h);
+  const words = new Float32Array(w * h);
   for (const r of rects) {
+    const m = r.kind === "round" || r.kind === "soft" ? scenes : words;
     const x1 = Math.min(w, Math.ceil((r.x + r.w) * sx));
     const y1 = Math.min(h, Math.ceil((r.y + r.h) * sy));
     for (let y = Math.max(0, Math.floor(r.y * sy)); y < y1; y++)
@@ -204,12 +210,14 @@ function paint(rects: Rect[], docW: number, docH: number, maxRows: number) {
         m[y * w + x] = Math.max(m[y * w + x], k);
       }
   }
-  const near = blur(m, w, h, 1);
+  const near = blur(scenes, w, h, 1);
   const wide = blur(blur(near.slice(), w, h, 2), w, h, 2);
-  const px = new Uint8Array(w * h * 2);
+  blur(blur(words, w, h, 2), w, h, 2);
+  const px = new Uint8Array(w * h * 4);
   for (let i = 0; i < near.length; i++) {
-    px[i * 2] = near[i] * 255;
-    px[i * 2 + 1] = wide[i] * 255;
+    px[i * 4] = near[i] * 255;
+    px[i * 4 + 1] = wide[i] * 255;
+    px[i * 4 + 2] = words[i] * 255;
   }
   return { w, h, px };
 }
@@ -318,7 +326,7 @@ export function runCurrent(canvas: HTMLCanvasElement, delay: number) {
     const m = paint(rects, doc[0], doc[1], maxRows);
     gl.bindTexture(gl.TEXTURE_2D, solid);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, m.w, m.h, 0, gl.RG, gl.UNSIGNED_BYTE, m.px);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.px);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

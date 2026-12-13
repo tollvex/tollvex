@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { GithubMark, REPO } from "./github-mark";
+import { X_URL, XMark } from "./x-mark";
 import { HoverLink } from "./hover-link";
 import { Logo } from "./logo";
 
@@ -66,6 +67,9 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="hidden items-center justify-end gap-5 text-sm lg:flex">
+            <a href={X_URL} target="_blank" rel="noopener" aria-label="Tollvex on X" className="text-muted transition-colors hover:text-toll">
+              <XMark />
+            </a>
             <a href={REPO} target="_blank" rel="noopener" aria-label="Tollvex on GitHub" className="text-muted transition-colors hover:text-toll">
               <GithubMark />
             </a>
@@ -113,6 +117,10 @@ export function SiteHeader() {
               <a href={REPO} target="_blank" rel="noopener" className="flex items-center justify-between border-t border-line py-3.5 text-lg font-semibold tracking-tight hover:text-toll">
                 GitHub
                 <GithubMark />
+              </a>
+              <a href={X_URL} target="_blank" rel="noopener" className="flex items-center justify-between border-t border-line py-3.5 text-lg font-semibold tracking-tight hover:text-toll">
+                X
+                <XMark />
               </a>
               <div className="flex gap-3 border-t border-line pt-5">
                 <Link href="/login" className={`when-out flex h-12 flex-1 ${QUIET}`}>

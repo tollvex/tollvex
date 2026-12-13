@@ -1,6 +1,6 @@
 # Tollvex
 
-**[tollvex.com](https://tollvex.com)** · [Docs](https://tollvex.com/docs) · [Market](https://tollvex.com/market) · [Status](https://tollvex.com/status)
+**[tollvex.com](https://tollvex.com)** · [Docs](https://tollvex.com/docs) · [Market](https://tollvex.com/market) · [Status](https://tollvex.com/status) · [X](https://x.com/tollvex)
 
 Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits exactly and check post-quantum crypto, next to hundreds of free tools, data APIs, AI skills and models. One free API key, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
 
