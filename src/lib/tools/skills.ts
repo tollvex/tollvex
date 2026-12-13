@@ -164,7 +164,7 @@ export const SKILL_TOOLS: BuiltinTool[] = [
     slug: "skill.research_brief",
     name: "Research brief",
     kind: "skill",
-    category: "ai",
+    category: "research",
     summary: "A sourced briefing on any topic from Wikipedia, Hacker News and scholarly papers.",
     description: "Gathers sources in parallel, then Claude writes a short brief that cites them by number. Returns the brief and the source list.",
     aiCostMicros: 60_000,

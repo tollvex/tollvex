@@ -118,7 +118,7 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
             {(l.limits || l.globalDailyLimit) && (
               <p className="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-dim">
                 <span className="text-muted">Limits.</span> {l.limits}
-                {l.globalDailyLimit ? ` All users share ${l.globalDailyLimit} fresh calls a day.` : ""}
+                {l.globalDailyLimit ? ` All users share ${l.globalDailyLimit} fresh calls a day${l.userDailyLimit ? `, at most ${l.userDailyLimit} each` : ""}.` : ""}
               </p>
             )}
           </Card>

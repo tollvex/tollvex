@@ -20,11 +20,13 @@ import { ROBINHOOD_ONCHAIN_TOOLS } from "./robinhood-onchain";
 import { GEO_KEYED_TOOLS } from "./geo-keyed";
 import { MISC_KEYED_TOOLS } from "./misc-keyed";
 import { RESEARCH_KEYED_TOOLS } from "./research-keyed";
+import { WEB_KEYED_TOOLS } from "./web-keyed";
 
 export type { BuiltinTool } from "./shared";
 
 const ALL: BuiltinTool[] = [
   ...QUANTUM_TOOLS,
+  ...WEB_KEYED_TOOLS,
   ...SEARCH_TOOLS,
   ...DEV_TOOLS,
   ...GEO_TOOLS,

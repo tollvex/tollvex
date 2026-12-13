@@ -22,7 +22,7 @@ export default async function Introduction() {
       <H id="what">What you get</H>
       <ul>
         <li>
-          <strong>{tools} tools.</strong> Weather, search, finance, science, government records, security checks, developer data and more. Browse them in the{" "}
+          <strong>{tools} tools.</strong> Web search, news, research papers, weather, finance, science, government records, security checks, developer data and more. Browse them in the{" "}
           <Link href="/market">market</Link>.
         </li>
         <li>

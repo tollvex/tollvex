@@ -45,7 +45,7 @@ export default async function Limits() {
             <Link key={t.slug} href={`/market/${t.slug}`}>
               <code>{t.slug}</code>
             </Link>,
-            `${t.globalDailyLimit} calls`,
+            `${t.globalDailyLimit} calls${t.userDailyLimit ? `, at most ${t.userDailyLimit} per user` : ""}`,
           ]),
         ]}
       />

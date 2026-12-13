@@ -214,7 +214,7 @@ export const CULTURE_TOOLS: BuiltinTool[] = [
     slug: "zenodo.search",
     name: "Research datasets and software",
     kind: "data",
-    category: "science",
+    category: "research",
     summary: "Search Zenodo for open research datasets, software, papers and posters, with DOIs and licenses.",
     description: "Zenodo (CERN) hosts open research outputs of every kind. Each record shows its license.",
     upstream: "Zenodo",

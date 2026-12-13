@@ -273,6 +273,7 @@ export async function openApiSpec(base: string) {
             attribution: { type: "string" },
             upstream_limits: { type: "string", description: "What the upstream's free plan allows or cannot do" },
             shared_daily_cap: { type: "integer", description: "Fresh upstream calls per UTC day shared by all users (small upstream quotas such as quantum hardware)" },
+            user_daily_cap: { type: "integer", description: "The part of shared_daily_cap one user may take per UTC day" },
             rating: { type: ["object", "null"], properties: { average: { type: "number" }, count: { type: "integer" } } },
             verified: { type: "boolean", description: "User listings only: seller email verified and 20+ calls in 7 days with 95%+ success" },
             input_schema: { type: "object" },

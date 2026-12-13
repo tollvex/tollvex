@@ -20,12 +20,13 @@ const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 /** Catalog tabs of the home page, with the tools to show first. The rest of each row fills up from the catalog. */
 const TABS: { id: string; label: string; first: string[] }[] = [
   { id: "quantum", label: "Quantum", first: ["quantum.run", "quantum.random", "pqc.check", "quantum.simulate", "quantum.algorithms", "quantum.bb84"] },
+  { id: "research", label: "Research", first: ["web.search", "news.search", "arxiv.search", "skill.research_brief", "web.render", "pubmed.search"] },
   { id: "finance", label: "Finance", first: ["fx.rates", "crypto.price", "sec.filings", "macro.indicator", "treasury.rates", "polymarket.markets"] },
   { id: "geo", label: "Places & weather", first: ["weather.forecast", "geo.search", "earthquakes.recent", "country.info", "sun.times", "holidays.list"] },
-  { id: "science", label: "Science", first: ["arxiv.search", "nasa.images", "pubmed.search", "iss.position", "clinicaltrials.search", "gbif.species"] },
+  { id: "science", label: "Science", first: ["nasa.images", "iss.position", "gbif.species", "fda.drug_label", "nasa.events", "food.product"] },
   { id: "web", label: "Web", first: ["web.read", "dns.lookup", "run.domain_audit", "http.check", "wayback.lookup", "rdap.domain"] },
   { id: "dev", label: "Code", first: ["github.repo", "osv.vulns", "npm.package", "stackoverflow.search", "endoflife.product", "pypi.package"] },
-  { id: "ai", label: "AI skills", first: ["skill.research_brief", "skill.summarize_url", "skill.extract", "skill.translate"] },
+  { id: "ai", label: "AI skills", first: ["skill.summarize_url", "skill.extract", "skill.translate"] },
   { id: "media", label: "Media", first: ["podcastindex.search", "rawg.games", "si.search"] },
 ];
 

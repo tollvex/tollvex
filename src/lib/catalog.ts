@@ -20,6 +20,7 @@ export type Listing = {
   limits?: string;
   /** First-party tools: a shared daily cap across all users (small upstream quota). */
   globalDailyLimit?: number;
+  userDailyLimit?: number;
   seller: string;
   firstParty: boolean;
   upstream: string | null;
@@ -56,6 +57,7 @@ export const builtins = (): Listing[] => BUILTIN_TOOLS.filter(isAvailable).map((
   attribution: t.attribution,
   limits: t.limits,
   globalDailyLimit: t.globalDailyLimit,
+  userDailyLimit: t.userDailyLimit,
   seller: "Tollvex",
   firstParty: true,
   upstream: t.upstream,
@@ -106,8 +108,8 @@ function fromRow(r: Row): SellerListing {
 const SELECT = `SELECT l.*, u.email AS seller_email FROM listings l JOIN users u ON u.id = l.seller_id`;
 
 export function toPublic(l: Listing | SellerListing): Listing {
-  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified } = l;
-  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified };
+  const { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, userDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified } = l;
+  return { slug, name, kind, category, summary, description, aiCostMicros, attribution, limits, globalDailyLimit, userDailyLimit, seller, firstParty, upstream, inputSchema, example, status, rating, verified };
 }
 
 /** Public JSON shape of a tool, shared by the list and single-tool endpoints. */
@@ -125,6 +127,7 @@ export const toolJson = (t: Listing) => ({
   ...(t.attribution ? { attribution: t.attribution } : {}),
   ...(t.limits ? { upstream_limits: t.limits } : {}),
   ...(t.globalDailyLimit ? { shared_daily_cap: t.globalDailyLimit } : {}),
+  ...(t.userDailyLimit ? { user_daily_cap: t.userDailyLimit } : {}),
   input_schema: t.inputSchema,
   example_input: t.example,
 });

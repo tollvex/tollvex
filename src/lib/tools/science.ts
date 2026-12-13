@@ -40,7 +40,7 @@ export const SCIENCE_TOOLS: BuiltinTool[] = [
     slug: "clinicaltrials.search",
     name: "Clinical trials search",
     kind: "data",
-    category: "science",
+    category: "research",
     summary: "Registered clinical studies by condition or keyword, with status and phase.",
     description: "ClinicalTrials.gov API v2.",
     upstream: "ClinicalTrials.gov",

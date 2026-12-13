@@ -189,13 +189,14 @@ export async function executeListing(
   listing: Listing | SellerListing,
   input: Record<string, unknown>,
   requestId: string,
+  userId: string,
 ): Promise<{ output: unknown; cachedAgeSeconds?: number; stale?: boolean }> {
   if (!listing.firstParty) return { output: await callSeller(listing as SellerListing, input, requestId) };
   const hit = await cacheGet(listing.slug, input);
   if (hit && !hit.stale) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
   const tool = BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!;
   try {
-    if (tool.globalDailyLimit) await assertGlobalLimit(tool.slug, tool.globalDailyLimit);
+    if (tool.globalDailyLimit) await assertSmallQuota(tool.slug, tool.globalDailyLimit, userId, tool.userDailyLimit);
     const output = await tool.run(input);
     await cachePut(listing.slug, input, output);
     return { output };
@@ -208,14 +209,17 @@ export async function executeListing(
 /**
  * Some upstreams give a small free quota for the whole service (quantum hardware,
  * hardware random numbers). Uncached successful calls today, across all users,
- * must stay under the tool's global limit.
+ * must stay under the tool's global limit, and one user's under their share of it.
  */
-async function assertGlobalLimit(slug: string, limit: number) {
+async function assertSmallQuota(slug: string, limit: number, userId: string, userLimit?: number) {
   const c = await db();
   const r = await c.execute({
-    sql: "SELECT COUNT(*) AS n FROM usage WHERE resource = ? AND created_at >= ? AND status = 'ok' AND units NOT LIKE '%cached%'",
-    args: [slug, startOfUtcDay()],
+    sql: "SELECT COUNT(*) AS n, COALESCE(SUM(user_id = ?), 0) AS mine FROM usage WHERE resource = ? AND created_at >= ? AND status = 'ok' AND units NOT LIKE '%cached%'",
+    args: [userId, slug, startOfUtcDay()],
   });
+  if (userLimit && Number(r.rows[0].mine) >= userLimit) {
+    throw new ApiError(429, "upstream_quota_reached", `${slug} runs on a small shared free quota, so each user gets ${userLimit} fresh calls a day and yours are used up. Resets at ${resetsAt()}.`);
+  }
   if (Number(r.rows[0].n) >= limit) {
     throw new ApiError(429, "upstream_quota_reached", `${slug} has a small shared free quota upstream and it is used up for today. Resets at ${resetsAt()}.`);
   }
@@ -273,7 +277,7 @@ export async function runBatch(caller: Caller, calls: { tool: string; input?: un
       const started = Date.now();
       const base = { userId: caller.user.id, apiKeyId: caller.apiKeyId, resource: tool, kind: "tool" as const, units: "1 call (batch)" };
       try {
-        const { output, cachedAgeSeconds, stale } = await executeListing(p.listing, p.input, requestId);
+        const { output, cachedAgeSeconds, stale } = await executeListing(p.listing, p.input, requestId, caller.user.id);
         const latency = Date.now() - started;
         const cached = cachedAgeSeconds !== undefined;
         rows.push(usageStmt(requestId, { ...base, units: cached ? "1 call (batch, cached)" : base.units, costMicros: costOf(p.listing, cached), status: "ok", latencyMs: latency }));
@@ -324,7 +328,7 @@ export async function runListing(caller: Caller, slug: string, rawInput: unknown
   let cachedAgeSeconds: number | undefined;
   let stale: boolean | undefined;
   try {
-    ({ output, cachedAgeSeconds, stale } = await executeListing(listing, input, requestId));
+    ({ output, cachedAgeSeconds, stale } = await executeListing(listing, input, requestId, caller.user.id));
   } catch (e) {
     if (e instanceof ApiError) throw e;
     const message = e instanceof Error ? e.message : String(e);

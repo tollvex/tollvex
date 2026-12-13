@@ -35,6 +35,8 @@ export type BuiltinTool = {
   probe?: false | { everyMinutes?: number; weight?: number };
   /** Successful upstream calls allowed per UTC day across all users, to protect a small free quota. */
   globalDailyLimit?: number;
+  /** The part of that one user may take per UTC day, so nobody uses it up for everyone. */
+  userDailyLimit?: number;
   /** Plain-language notes on what the upstream's free plan cannot do or how much it allows. */
   limits?: string;
 };

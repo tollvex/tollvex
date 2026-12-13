@@ -113,7 +113,7 @@ export const RUN_TOOLS: BuiltinTool[] = [
     slug: "run.paper_scan",
     name: "Literature scan",
     kind: "run",
-    category: "science",
+    category: "research",
     summary: "Top-cited papers plus the newest preprints on a topic, merged into one table.",
     description: "Runs openalex.works (most cited) and arxiv.search (newest), de-duplicates by title and returns rows plus CSV.",
     upstream: "OpenAlex, arXiv",

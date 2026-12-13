@@ -98,6 +98,7 @@ export default async function Api() {
           [<code key="f">rating</code>, <>Average and number of reviews, or <code>null</code> if there are none yet</>],
           [<code key="f">upstream_limits</code>, "Limits that come from the source"],
           [<code key="f">shared_daily_cap</code>, "Successful calls a day for all users together"],
+          [<code key="u">user_daily_cap</code>, "The part of that one user may take"],
           [<code key="f">verified</code>, <>Only on tools listed by users. See <Link href="/docs/publish#badge">Verified badge</Link></>],
         ]}
       />
