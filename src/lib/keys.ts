@@ -15,6 +15,8 @@ export type KeyPolicy = {
 
 export const OPEN_POLICY: KeyPolicy = { tools: null, models: true, dailyLimit: null };
 export const MAX_PATTERNS = 30;
+/** Active keys per account. */
+export const MAX_KEYS = 10;
 const PATTERN = /^(\*|[a-z0-9][a-z0-9-]*\.\*|[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9_-]*)$/;
 
 export function toolAllowed(policy: KeyPolicy | undefined, slug: string): boolean {

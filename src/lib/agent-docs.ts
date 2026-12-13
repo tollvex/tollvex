@@ -1,6 +1,7 @@
 import "server-only";
 import { listListings, type Listing } from "./catalog";
 import { KIND_LABEL, KINDS } from "./categories";
+import { DOC_PAGES } from "./docs-nav";
 import { formatUsd } from "./money";
 import { availableModels } from "./models";
 import { LIMITS } from "./quota";
@@ -118,10 +119,12 @@ export async function llmsTxt(base: string): Promise<string> {
 
 ## Connect
 - [SKILL.md](${base}/SKILL.md): setup instructions written for agents
-- [Docs](${base}/docs): REST, MCP, models, listing your own API
 - [Legal](${base}/legal): data sources, licenses and terms
 - [Offer a service](${base}/services): list work you do on request
 - MCP endpoint: ${base}/mcp (Streamable HTTP, Bearer auth)
+
+## Docs
+${DOC_PAGES.map((p) => `- [${p.title}](${base}${p.href}): ${p.lead}`).join("\n")}
 
 ## Tools
 ${tools.map((t) => `- [${t.name}](${base}/market/${t.slug}): ${t.summary}`).join("\n")}

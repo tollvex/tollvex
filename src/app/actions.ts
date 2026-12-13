@@ -18,7 +18,7 @@ import { baseUrl } from "@/lib/base-url";
 import { isDisposableEmail, sendVerificationCode, verifyCode } from "@/lib/verification";
 import { assertPublicUrl } from "@/lib/net";
 import { isInputSchema } from "@/lib/schema";
-import { parseDailyLimit, parsePatterns } from "@/lib/keys";
+import { MAX_KEYS, parseDailyLimit, parsePatterns } from "@/lib/keys";
 import { ApiError } from "@/lib/gateway";
 import { closeRequest, createService, parseServiceFields, requestService, setServiceStatus, updateService } from "@/lib/services";
 
@@ -90,7 +90,7 @@ export async function createApiKey(_: FormState, form: FormData): Promise<FormSt
     sql: "SELECT COUNT(*) AS n FROM api_keys WHERE user_id = ? AND revoked_at IS NULL",
     args: [user.id],
   });
-  if (Number(count.rows[0].n) >= 10) return { error: "Limit is 10 active keys. Revoke one first." };
+  if (Number(count.rows[0].n) >= MAX_KEYS) return { error: `Limit is ${MAX_KEYS} active keys. Revoke one first.` };
   const policy = policyFromForm(form);
   if ("error" in policy) return { error: policy.error };
   const k = generateApiKey();
