@@ -21,7 +21,8 @@ export type BuiltinTool = {
   attribution?: string;
   inputSchema: InputSchema;
   example: Record<string, unknown>;
-  run: (input: Record<string, unknown>) => Promise<unknown>;
+  /** `usedToday`: fresh calls all users made today, given when globalDailyLimit is set. */
+  run: (input: Record<string, unknown>, ctx?: { usedToday: number }) => Promise<unknown>;
   /** Env var (an upstream API key) the tool needs; hidden from the catalog until it is set. */
   requiresEnv?: string;
   /** Extra env vars that must also be set (for example a key and its secret). */

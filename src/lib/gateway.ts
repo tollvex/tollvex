@@ -196,8 +196,8 @@ export async function executeListing(
   if (hit && !hit.stale) return { output: hit.output, cachedAgeSeconds: hit.ageSeconds };
   const tool = BUILTIN_TOOLS.find((t) => t.slug === listing.slug)!;
   try {
-    if (tool.globalDailyLimit) await assertSmallQuota(tool.slug, tool.globalDailyLimit, userId, tool.userDailyLimit);
-    const output = await tool.run(input);
+    const usedToday = tool.globalDailyLimit ? await assertSmallQuota(tool.slug, tool.globalDailyLimit, userId, tool.userDailyLimit) : 0;
+    const output = await tool.run(input, { usedToday });
     await cachePut(listing.slug, input, output);
     return { output };
   } catch (e) {
@@ -211,7 +211,7 @@ export async function executeListing(
  * hardware random numbers). Uncached successful calls today, across all users,
  * must stay under the tool's global limit, and one user's under their share of it.
  */
-async function assertSmallQuota(slug: string, limit: number, userId: string, userLimit?: number) {
+async function assertSmallQuota(slug: string, limit: number, userId: string, userLimit?: number): Promise<number> {
   const c = await db();
   const r = await c.execute({
     sql: "SELECT COUNT(*) AS n, COALESCE(SUM(user_id = ?), 0) AS mine FROM usage WHERE resource = ? AND created_at >= ? AND status = 'ok' AND units NOT LIKE '%cached%'",
@@ -223,6 +223,7 @@ async function assertSmallQuota(slug: string, limit: number, userId: string, use
   if (Number(r.rows[0].n) >= limit) {
     throw new ApiError(429, "upstream_quota_reached", `${slug} has a small shared free quota upstream and it is used up for today. Resets at ${resetsAt()}.`);
   }
+  return Number(r.rows[0].n);
 }
 
 /** A cache hit costs no AI tokens, so AI tools count nothing for it. */

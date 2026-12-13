@@ -1,6 +1,7 @@
 import "server-only";
+import { bracket, issAt } from "../iss";
 import { sunTimes } from "../sun";
-import { findCountry, geocode, getJson, imfSeries, OSM_ATTRIBUTION, q, searchPlaces, UpstreamError, type BuiltinTool } from "./shared";
+import { findCountry, geocode, getJson, getText, imfSeries, OSM_ATTRIBUTION, q, searchPlaces, UpstreamError, type BuiltinTool } from "./shared";
 
 const MET_ATTRIBUTION = "Weather: based on data from MET Norway (CC BY 4.0)";
 
@@ -20,6 +21,18 @@ const metForecast = (lat: number, lon: number) =>
 const city = { type: "string" as const, description: 'City or place name, e.g. "Lisbon"' };
 const lat = { type: "number" as const, minimum: -90, maximum: 90 };
 const lon = { type: "number" as const, minimum: -180, maximum: 180 };
+
+let trajectory = { at: 0, oem: "" };
+
+/** NASA's ISS trajectory file (about 700 KB, replaced every few days), kept for an hour per isolate. */
+async function issTrajectory(): Promise<string> {
+  if (Date.now() - trajectory.at > 3_600_000) {
+    const url = "https://nasa-public-data.s3.amazonaws.com/iss-coords/current/ISS_OEM/ISS.OEM_J2K_EPH.txt";
+    const oem = await getText(url, { timeoutMs: 8_000, cf: { cacheEverything: true, cacheTtl: 3600 } } as RequestInit & { timeoutMs: number });
+    trajectory = { at: Date.now(), oem };
+  }
+  return trajectory.oem;
+}
 
 export const GEO_TOOLS: BuiltinTool[] = [
   {
@@ -360,34 +373,25 @@ export const GEO_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "science",
     summary: "Where the International Space Station is right now: coordinates, altitude, speed.",
-    description: "wheretheiss.at API. When it is down, Open Notify answers with the coordinates only (altitude, speed and visibility are null).",
-    upstream: "wheretheiss.at (Open Notify as fallback)",
+    description: "Worked out from the trajectory NASA's flight team publishes every few days, for the moment of the call: latitude, longitude, altitude, orbital speed, and whether the station is in daylight or in Earth's shadow. If that file cannot be read, Open Notify answers with the coordinates only (altitude, speed and visibility are null).",
+    upstream: "NASA ISS trajectory data (Open Notify as fallback)",
     inputSchema: { type: "object", properties: {} },
     example: {},
     async run() {
-      const r = await getJson<{ latitude: number; longitude: number; altitude: number; velocity: number; visibility: string; timestamp: number }>(
-        "https://api.wheretheiss.at/v1/satellites/25544",
-        { timeoutMs: 6_000 },
-      ).catch(() => null);
-      if (!r) {
-        const o = await getJson<{ iss_position: { latitude: string; longitude: string }; timestamp: number }>("http://api.open-notify.org/iss-now.json");
-        return {
-          latitude: Number(o.iss_position.latitude),
-          longitude: Number(o.iss_position.longitude),
-          altitude_km: null,
-          velocity_kmh: null,
-          visibility: null,
-          at: new Date(o.timestamp * 1000).toISOString(),
-          source: "open-notify.org",
-        };
+      const pair = await issTrajectory().then((oem) => bracket(oem, Date.now()), () => null);
+      if (pair) {
+        const at = Date.now();
+        return { ...issAt(pair, at), at: new Date(at).toISOString(), source: "nasa.gov" };
       }
+      const o = await getJson<{ iss_position: { latitude: string; longitude: string }; timestamp: number }>("http://api.open-notify.org/iss-now.json");
       return {
-        latitude: r.latitude,
-        longitude: r.longitude,
-        altitude_km: Number(r.altitude.toFixed(1)),
-        velocity_kmh: Math.round(r.velocity),
-        visibility: r.visibility,
-        at: new Date(r.timestamp * 1000).toISOString(),
+        latitude: Number(o.iss_position.latitude),
+        longitude: Number(o.iss_position.longitude),
+        altitude_km: null,
+        velocity_kmh: null,
+        visibility: null,
+        at: new Date(o.timestamp * 1000).toISOString(),
+        source: "open-notify.org",
       };
     },
   },
