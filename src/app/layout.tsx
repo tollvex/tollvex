@@ -13,10 +13,16 @@ import "./globals.css";
 const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const OG = { url: "/og.png", width: 1200, height: 630, alt: "Tollvex: AI models, tools and quantum. One API." };
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "https://tollvex.com"),
   title: { default: "Tollvex: one key for every tool", template: "%s · Tollvex" },
   description:
     "Give your AI agent hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
+  // Each page's own title and description fill in the rest of the link preview.
+  openGraph: { type: "website", siteName: "Tollvex", images: [OG] },
+  twitter: { card: "summary_large_image", images: [OG] },
 };
 
 const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
