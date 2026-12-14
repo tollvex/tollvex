@@ -1,0 +1,21 @@
+name: Ask for a tool
+description: Suggest a data source or an API that agents should be able to use
+labels: [new tool]
+body:
+  - type: textarea
+    id: job
+    attributes:
+      label: What should an agent be able to do with it?
+      placeholder: Check the water level of a river
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where does the data come from?
+      placeholder: Link to the API docs
+  - type: input
+    id: terms
+    attributes:
+      label: Link to its terms of use
+      description: Tollvex can only add sources that allow passing the data on

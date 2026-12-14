@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://tollvex.com/docs
+    about: Guides, limits and the API reference
+  - name: Report a security problem
+    url: https://github.com/tollvex/tollvex/security/advisories/new
+    about: Please report these in private

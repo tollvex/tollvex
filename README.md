@@ -1,75 +1,261 @@
-# Tollvex
+<p align="center">
+  <a href="https://tollvex.com"><img src="media/banner.png" width="100%" alt="Tollvex: one free key for AI tools, models and quantum computers"></a>
+</p>
 
-**[tollvex.com](https://tollvex.com)** · [Docs](https://tollvex.com/docs) · [Market](https://tollvex.com/market) · [Status](https://tollvex.com/status) · [X](https://x.com/tollvex)
+<p align="center">
+  <a href="https://x.com/tollvex"><img src="https://img.shields.io/badge/%40tollvex-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow @tollvex on X"></a>
+  <a href="https://tollvex.com"><img src="https://img.shields.io/badge/tollvex.com-1a16e0?style=for-the-badge" alt="Website"></a>
+  <a href="https://tollvex.com/docs"><img src="https://img.shields.io/badge/Docs-1a16e0?style=for-the-badge" alt="Documentation"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
+</p>
 
-Quantum-ready tools for AI agents: run circuits on real IBM quantum computers, draw true quantum randomness, simulate circuits exactly and check post-quantum crypto, next to hundreds of free tools, data APIs, AI skills and models. One free API key, within daily limits. Agents connect over MCP or REST, or by reading `/SKILL.md`.
+<h3 align="center">Give your AI agent 348 tools, 14 models and a real quantum computer.<br>One key, free, over MCP or REST.</h3>
 
-## Run locally
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-your-agent-gets">What you get</a> ·
+  <a href="#run-a-real-quantum-computer">Quantum</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-```powershell
-npm.cmd install
-npm.cmd run dev          # http://localhost:3000
+---
+
+An agent is only as useful as what it can reach. Normally every source means another account, another key and another client to maintain. Tollvex keeps those accounts for you and puts everything behind one API with one format.
+
+- **One key.** Weather, markets, research papers, government records, web search, AI models and quantum hardware.
+- **Small context.** Your agent sees five MCP tools, not hundreds. It searches the catalog and loads only what it needs.
+- **Honest results.** Every answer names its source and license. A call that fails never counts against your limit.
+- **Free.** No card and no paid plan. Each account gets 1,000 tool calls and $0.30 of AI usage a day.
+
+## Quick start
+
+**1. Get a key** at [tollvex.com/signup](https://tollvex.com/signup) and keep it in your environment:
+
+```sh
+export TOLLVEX_API_KEY=tvx_...
 ```
 
-No setup is needed. The database is a SQLite file created at `./data/tollvex.db` on first request. Optional settings are listed in `.env.example`. Put local values in `.secrets.local` (same format, gitignored). Do not use `.env*.local`: the Cloudflare adapter bundles every `.env*` file into the Worker.
+**2. Connect your agent.** For Claude Code:
 
-## What's inside
+```sh
+claude mcp add --transport http tollvex https://tollvex.com/mcp \
+  --header "Authorization: Bearer $TOLLVEX_API_KEY"
+```
+
+<details>
+<summary><b>Cursor</b></summary>
+
+`~/.cursor/mcp.json`
+
+```json
+{
+  "mcpServers": {
+    "tollvex": {
+      "url": "https://tollvex.com/mcp",
+      "headers": { "Authorization": "Bearer tvx_..." }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>VS Code</b></summary>
+
+`.vscode/mcp.json`. VS Code asks for the key, so it does not sit in the file.
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "tollvex-key", "description": "Tollvex API key", "password": true }
+  ],
+  "servers": {
+    "tollvex": {
+      "type": "http",
+      "url": "https://tollvex.com/mcp",
+      "headers": { "Authorization": "Bearer ${input:tollvex-key}" }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Codex</b></summary>
+
+`~/.codex/config.toml`
+
+```toml
+[mcp_servers.tollvex]
+url = "https://tollvex.com/mcp"
+bearer_token_env_var = "TOLLVEX_API_KEY"
+```
+
+</details>
+
+<details>
+<summary><b>Claude Desktop, or any client that starts a local command</b></summary>
+
+`claude_desktop_config.json`. This uses the open source `mcp-remote` package and needs Node.js.
+
+```json
+{
+  "mcpServers": {
+    "tollvex": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://tollvex.com/mcp", "--header", "Authorization:${TOLLVEX_AUTH}"],
+      "env": { "TOLLVEX_AUTH": "Bearer tvx_..." }
+    }
+  }
+}
+```
+
+</details>
+
+Or let the agent set itself up. Paste this into it:
+
+```text
+Read https://tollvex.com/SKILL.md and connect Tollvex
+```
+
+**3. Or call it from code.** Every tool is one POST request:
+
+```sh
+curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{"input": {"city": "Lisbon"}}'
+```
+
+```jsonc
+// A real answer, shortened
+{
+  "output": {
+    "place": { "name": "Lisbon", "country": "Portugal" },
+    "current": { "temperature_c": 9.7, "humidity_pct": 99, "conditions": "fog" }
+  },
+  "attribution": "Weather data from MET Norway (CC BY 4.0). ...",
+  "quota": { "tool_calls": { "used": 1, "limit": 1000 } }
+}
+```
+
+## See it work
+
+<p align="center">
+  <a href="media/tollvex-demo.mp4"><img src="media/tollvex-demo.webp" width="100%" alt="Four real calls with one key: weather in Lisbon, the Space Station, earthquakes and a quantum computer"></a>
+</p>
+
+<p align="center"><sub>Four calls and the answers they returned on 13 and 14 December 2026. <a href="media/tollvex-demo.mp4">Open the full video</a>.</sub></p>
+
+## What your agent gets
+
+<p align="center"><a href="https://tollvex.com/market"><img src="media/catalog.png" width="100%" alt="Tools by category: 102 finance, 60 weather and places, 36 government, 29 utility, 20 research, 18 search, 15 developer, 14 quantum, 14 media, 13 web, 11 science, 7 food, 5 AI tasks, 4 security"></a></p>
+
+| Area | Try asking your agent | Tools it can use |
+|---|---|---|
+| **Quantum** | "Entangle 3 qubits on a real machine" | `quantum.run` `quantum.simulate` `quantum.random` |
+| **Finance** | "What is 100 EUR in yen, and where is Bitcoin?" | `fx.convert` `crypto.price` `macro.indicator` |
+| **Weather and places** | "Will it rain in Oslo tomorrow?" | `weather.forecast` `geo.search` `earthquakes.recent` |
+| **Research** | "Find recent trials on this drug" | `clinicaltrials.search` `pubmed.search` `arxiv.search` |
+| **Search and web** | "Read this page and list its links" | `web.search` `web.read` `web.links` |
+| **Developer** | "Does this package have known vulnerabilities?" | `osv.vulns` `npm.package` `github.repo` |
+| **Science** | "Where is the Space Station right now?" | `iss.position` `nasa.images` `gbif.species` |
+| **Government** | "Any alerts for this national park?" | `nps.alerts` `nps.parks` `federalregister.search` |
+
+The [market](https://tollvex.com/market) lists all of them, with inputs, examples and a box to try each one.
+
+**AI models** sit behind one endpoint that follows the OpenAI format: set `base_url` to `https://tollvex.com/api/v1` and use your Tollvex key. The list is at [`/api/v1/models`](https://tollvex.com/api/v1/models).
+
+## Run a real quantum computer
+
+`quantum.run` sends your circuit to an IBM quantum processor and `quantum.job` reads the answer. `quantum.simulate` runs the same circuit without noise, so you can see what the machine should have said.
+
+<p align="center"><img src="media/quantum.png" width="100%" alt="The same 10-qubit circuit on a perfect simulator, with 2 different answers, and on a real IBM quantum computer, with 79 different answers and 702 of 4,000 runs wrong"></p>
+
+<p align="center"><sub>A real run, sent through this API to <code>ibm_fez</code> on 13 December 2026.</sub></p>
+
+Real runs are limited to a few a day, shared by everyone. The simulator is open all day. More in the [quantum guide](https://tollvex.com/docs/quantum) and in [`examples/quantum`](examples/quantum/bell.mjs).
+
+## How it works
+
+<p align="center"><img src="media/how-it-works.png" width="100%" alt="Your agent calls Tollvex over MCP or REST. Tollvex checks the key, finds the tool, checks the input, runs it, credits the source and counts the limit. Behind it are 348 tools, 14 AI models and quantum computers"></p>
+
+The server is a Next.js app on Cloudflare Workers with a SQLite-compatible database. [docs/architecture.md](docs/architecture.md) walks through the code.
+
+## Examples
+
+Each one is a single file with no dependencies. Set `TOLLVEX_API_KEY` and run it with Node 18 or newer.
+
+| Example | What it shows |
+|---|---|
+| [`agent-loop/agent.mjs`](examples/agent-loop/agent.mjs) | A complete agent that finds and uses tools by itself |
+| [`quantum/bell.mjs`](examples/quantum/bell.mjs) | The same circuit on the simulator and on IBM hardware |
+| [`daily-brief/brief.mjs`](examples/daily-brief/brief.mjs) | Five sources in one batch request |
+| [`models/compare.mjs`](examples/models/compare.mjs) | One question to several AI models |
+
+```console
+$ node examples/daily-brief/brief.mjs Lisbon
+Lisbon: 9.7°C, fog
+1 EUR = 1.082 USD = 174.42 JPY
+Bitcoin: $47,498
+Earthquakes of magnitude 4.5 or more in the past day: 17
+...
+```
+
+## A look at the site
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://tollvex.com/market"><img src="media/site-market.png" alt="The market, with every tool and model"></a></td>
+    <td width="50%"><a href="https://tollvex.com/docs"><img src="media/site-docs.png" alt="The documentation"></a></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="https://tollvex.com/quantum"><img src="media/site-quantum.png" alt="The quantum page"></a></td>
+    <td width="50%"><a href="https://tollvex.com/market/weather.current"><img src="media/site-tool.png" alt="A tool page with a live form and code"></a></td>
+  </tr>
+</table>
+
+## What is in this repository
 
 | Path | What it is |
 |---|---|
-| `/` `/market` `/market/[slug]` `/docs` `/sellers` | Public pages. A listing's page has a "Try it" box that runs the tool. `/legal` lists terms, sources and licenses. |
-| `/signup` `/login` `/dashboard` | Accounts, API keys, usage, seller listings |
-| `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run`, `POST /api/v1/batch` | Tools REST API (batch: up to 10 calls in parallel) |
-| `GET /api/v1/usage` | Today's free limits and the last 20 calls |
-| `POST /api/v1/chat/completions`, `GET /api/v1/models` | OpenAI-compatible model proxy. Enabled only when `ANTHROPIC_API_KEY` (Claude, via the official SDK, text only for now) or `OPENROUTER_API_KEY` is set. |
-| `POST /mcp` | Stateless MCP server (Streamable HTTP) with `search_tools`, `run_tool`, `get_usage` |
-| `/SKILL.md`, `/llms.txt` | Instructions for agents, generated live from the catalog |
+| [`src/`](src) | The site, the REST API and the MCP server |
+| [`src/lib/tools/`](src/lib/tools) | The tools, one file per area. This is the best place to start reading |
+| [`src/lib/quantum/`](src/lib/quantum) | The circuit simulator, the OpenQASM parser and the IBM client |
+| [`packages/sdk-js`](packages/sdk-js) | JavaScript and TypeScript client with a command line |
+| [`packages/sdk-python`](packages/sdk-python) | Python client, standard library only |
+| [`packages/mcp`](packages/mcp) | MCP server for clients that start a local command |
+| [`templates/seller-endpoint`](templates/seller-endpoint) | List your own API so every agent on Tollvex can call it |
+| [`examples/`](examples) | Small programs to copy from |
+| [`edge/`](edge) | The Worker that serves pages near the visitor |
 
-Code map:
+The packages are not on npm or PyPI yet. Until then, use them from this repository.
 
-- `src/lib/gateway.ts`: auth and running listings.
-- `src/lib/quota.ts`: free daily limits (tool calls, per-user AI budget, shared Claude pool).
-- `src/lib/tools/attributions.ts`: source credit returned with every result.
-- `src/lib/tools/`: first-party catalog, one file per area (search, dev, geo, finance, science, utility, skills, runs).
-- `src/lib/catalog.ts`: merges first-party and seller listings.
-- `src/lib/net.ts`: SSRF-guarded fetch.
-- `src/app/actions.ts`: form actions.
+## Run it yourself
 
-Catalog kinds:
+```sh
+git clone https://github.com/tollvex/tollvex.git
+cd tollvex
+npm install
+npm run dev     # http://localhost:3000
+```
 
-- **api**: one lookup or action.
-- **data**: datasets and records.
-- **skill**: an AI task done by Claude with capped input and output; `aiCostMicros` is its worst-case cost, counted against the AI limit.
-- **run**: a multi-step report with a table and CSV.
+It needs no setup: the database is a local file made on the first request. Tools that need an upstream key stay hidden until you set that key. [docs/self-hosting.md](docs/self-hosting.md) covers the settings and how to deploy to Cloudflare.
 
-Model tokens count against the daily AI limit at the provider's list rate. Tools that need a free upstream key (`requiresEnv`) stay hidden until that key is set; see `.env.example`.
+## Contributing
 
-Tollvex is free. AI cost tracking uses integer micro-dollars (`1_000_000` = $1).
+A new tool is usually one object in one file, so it makes a good first contribution. [CONTRIBUTING.md](CONTRIBUTING.md) shows how. To ask for a tool or report one that broke, [open an issue](https://github.com/tollvex/tollvex/issues/new/choose). Report security problems in private, as [SECURITY.md](SECURITY.md) explains.
 
-Limits (env vars, defaults): `FREE_DAILY_CALLS` (1000 tool calls per user), `FREE_DAILY_AI_MICROS` (300000 = $0.30 per user), `FREE_DAILY_CLAUDE_GLOBAL_MICROS` (1000000 = $1 per day for all users together, paid by the Anthropic key).
+## License
 
-## Preview on the Cloudflare runtime
+The code is under the [Apache License 2.0](LICENSE): use it, change it and ship it, also in commercial work. Keep the license and the [NOTICE](NOTICE) file. The Tollvex name and logo are not part of the license.
 
-1. Put `DATABASE_URL`, `DATABASE_AUTH_TOKEN` and `ANTHROPIC_API_KEY` in `.dev.vars`.
-2. Run `npm.cmd run cf:preview`. It serves the app on http://localhost:8787.
+Data that the tools return stays under its source's license, named in each result. [tollvex.com/legal](https://tollvex.com/legal) lists every source.
 
-## Deploying (Cloudflare Workers + Turso)
-
-Production is two Cloudflare Workers and a Turso database:
-
-- `tollvex-edge` (`edge/`) owns the domain, runs in the data center nearest to the visitor and answers the prerendered pages and static files itself.
-- `tollvex` (`wrangler.jsonc`, built with the OpenNext adapter) runs next to the database and handles everything else: API, MCP, dashboard, forms.
-
-Public pages are prerendered, so they must not read cookies or the database. Signed-in and signed-out variants are both in the HTML and picked by CSS (`src/components/session-sync.tsx`); live parts are fetched from `/api/site/*`. Next.js is pinned to 16.4.6 because the adapter does not yet handle 16.5.
-
-1. Set these Worker secrets: `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ANTHROPIC_API_KEY`. Use `npx wrangler secret put NAME` or the Cloudflare dashboard. `NEXT_PUBLIC_BASE_URL` is set in `wrangler.jsonc`.
-2. Deploy with `npm.cmd run cf:deploy`. It builds with the names (never the values) of the Worker's secrets, so prerendered pages list the same tools as production, then deploys both Workers. After adding or removing a secret, deploy again.
-
-On Windows, a local `cf:build` needs Developer Mode turned on, because the build creates symlinks.
-
-## Known gaps (MVP)
-
-- Limits are per account per day; there is no per-second rate limit yet.
-- Every result carries its source and license. Some sources restrict redistribution, so check the terms before you republish their data.
-- The SSRF guard checks DNS before connecting. In production the Workers runtime also refuses non-public addresses (`global_fetch_strictly_public`); if you host it elsewhere, add your own egress rules.
-- Claude rates in `src/lib/models.ts` are Anthropic list prices, used for the AI limit; recheck them when Anthropic changes pricing. Tool calls and images are not translated yet on Claude routes.
+<p align="center">
+  <a href="https://tollvex.com">tollvex.com</a> · <a href="https://x.com/tollvex">@tollvex on X</a> · <a href="https://tollvex.com/status">Status</a>
+</p>

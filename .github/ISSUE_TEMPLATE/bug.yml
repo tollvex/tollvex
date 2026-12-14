@@ -1,0 +1,27 @@
+name: Something is broken
+description: A tool, a page or a package does not work as it should
+labels: [bug]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which tool, page or package?
+      placeholder: weather.current
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Paste the input you sent and the answer you got. Remove your API key first.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: request
+    attributes:
+      label: Request ID
+      description: The request_id in the answer, if you have it
