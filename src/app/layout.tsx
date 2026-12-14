@@ -18,7 +18,7 @@ const OG = { url: "/og.png", width: 1200, height: 630, alt: "Tollvex: AI models,
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "https://tollvex.com"),
-  title: { default: "Tollvex: one key for every tool", template: "%s · Tollvex" },
+  title: { default: "Tollvex: tools and quantum for AI agents", template: "%s · Tollvex" },
   description:
     "Give your AI agent hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
   // Each page's own title and description fill in the rest of the link preview.
@@ -41,7 +41,7 @@ function Footer() {
         <div className="grid gap-10 md:grid-cols-[1.4fr_3fr]">
           <div>
             <Logo />
-            <p className="mt-3 text-sm text-muted">One key for every tool.</p>
+            <p className="mt-3 text-sm text-muted">Tools and quantum for AI agents.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {FOOTER.map((c) => (

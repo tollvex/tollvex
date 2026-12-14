@@ -96,7 +96,7 @@ export default async function Home() {
             className="hero-in max-w-[9ch] text-balance text-[2.9rem] font-bold leading-[1.02] tracking-[-0.035em] sm:max-w-none sm:leading-[0.98] sm:tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
             style={{ animationDelay: "2.7s" }}
           >
-            One key for every tool
+            AI agents, meet quantum.
           </h1>
           <p className="hero-in mt-6 max-w-lg text-balance text-lg leading-relaxed text-muted sm:text-xl" style={{ animationDelay: "2.85s" }}>
             Give your AI agent {tools.length} tools, {models.length} models and a real quantum computer. Free, over MCP or REST.
