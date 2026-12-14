@@ -31,4 +31,4 @@ x-tollvex-signature: <hex HMAC-SHA256 of "timestamp.body" with your secret>
 
 Reply with any JSON and a 2xx status. Non-2xx replies reach the agent as a failed call and do not count toward its limits. Tollvex waits up to 30 seconds.
 
-MIT licensed.
+Licensed under Apache-2.0.

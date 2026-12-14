@@ -44,4 +44,4 @@ Every result includes an `attribution` naming the data source and its license; k
 
 ## License
 
-MIT. Data returned by tools stays under its source's license; see [tollvex.com/legal](https://tollvex.com/legal).
+Apache-2.0. Data returned by tools stays under its source's license; see [tollvex.com/legal](https://tollvex.com/legal).

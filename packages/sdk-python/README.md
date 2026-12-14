@@ -41,4 +41,4 @@ Keep the `attribution` field when you show or republish a result: it names the d
 
 ## License
 
-MIT. Data returned by tools stays under its source's license; see [tollvex.com/legal](https://tollvex.com/legal).
+Apache-2.0. Data returned by tools stays under its source's license; see [tollvex.com/legal](https://tollvex.com/legal).

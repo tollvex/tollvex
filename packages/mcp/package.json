@@ -29,7 +29,7 @@
   ],
   "repository": { "type": "git", "url": "git+https://github.com/tollvex/tollvex.git", "directory": "packages/mcp" },
   "homepage": "https://tollvex.com/docs#mcp",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "devDependencies": {
     "typescript": "^5.9.3",
     "@types/node": "^20.19.43"
