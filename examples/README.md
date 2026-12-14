@@ -1,13 +1,20 @@
 # Tollvex examples
 
-Runnable examples for [Tollvex](https://tollvex.com), quantum-ready tools for AI agents. Each needs a free key from [tollvex.com/signup](https://tollvex.com/signup) in `TOLLVEX_API_KEY`.
+Small programs for [Tollvex](https://tollvex.com). Each is one file with no dependencies and runs on Node 18 or newer. Get a free key at [tollvex.com/signup](https://tollvex.com/signup) and set it as `TOLLVEX_API_KEY`.
 
 | Example | What it shows |
 | --- | --- |
-| [`agent-loop/agent.mjs`](agent-loop/agent.mjs) | A complete tool-using agent in one file, no dependencies. The model and the tools both come from Tollvex; point `OPENAI_BASE_URL` and `MODEL` at another OpenAI-compatible provider and the Tollvex tools still work. |
+| [`agent-loop/agent.mjs`](agent-loop/agent.mjs) | A complete agent that finds and uses tools by itself. The model and the tools both come from Tollvex. Point `OPENAI_BASE_URL` and `MODEL` at another OpenAI-compatible provider and the tools still work. |
+| [`quantum/bell.mjs`](quantum/bell.mjs) | The same circuit on an exact simulator and, with `--real`, on an IBM quantum computer. |
+| [`daily-brief/brief.mjs`](daily-brief/brief.mjs) | Weather, currencies, Bitcoin, earthquakes and the Space Station in one batch request. |
+| [`models/compare.mjs`](models/compare.mjs) | One question to several AI models. |
 
 ```sh
-TOLLVEX_API_KEY=tvx_... node agent-loop/agent.mjs "What's the weather in Oslo and 100 EUR in NOK?"
+export TOLLVEX_API_KEY=tvx_...
+node agent-loop/agent.mjs "What's the weather in Oslo and 100 EUR in NOK?"
+node quantum/bell.mjs
+node daily-brief/brief.mjs Lisbon
+node models/compare.mjs
 ```
 
 ## Other ways in
