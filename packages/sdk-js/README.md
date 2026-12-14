@@ -22,8 +22,8 @@ console.log(r.output, r.attribution);
 
 // Up to 10 calls in parallel; each result has `ok`.
 const { results } = await tv.batch([
-  { tool: "fx.rates", input: { base: "EUR", symbols: ["USD"] } },
-  { tool: "crypto.price", input: { symbols: ["BTC"] } },
+  { tool: "earthquakes.recent", input: { period: "day" } },
+  { tool: "iss.position", input: {} },
 ]);
 
 const tools = await tv.listTools({ q: "npm" }); // no key needed
@@ -42,7 +42,7 @@ Keep the `attribution` field when you show or republish a result: it names the d
 npx tollvex search weather
 npx tollvex info weather.current
 npx tollvex run weather.current city=Lisbon
-npx tollvex run fx.rates '{"base":"EUR","symbols":["USD","JPY"]}'
+npx tollvex run earthquakes.recent '{"min_magnitude":"4.5","period":"day"}'
 npx tollvex usage
 npx tollvex status
 ```

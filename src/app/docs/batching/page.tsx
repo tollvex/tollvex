@@ -20,7 +20,7 @@ export default async function Batching() {
   -d '{
   "calls": [
     { "tool": "weather.current", "input": { "city": "Lisbon" } },
-    { "tool": "fx.rates", "input": { "base": "EUR", "symbols": ["USD"] } }
+    { "tool": "earthquakes.recent", "input": { "period": "day" } }
   ]
 }'`}
       />
@@ -29,7 +29,7 @@ export default async function Batching() {
         code={`{
   "results": [
     { "index": 0, "tool": "weather.current", "ok": true, "request_id": "...", "output": { ... }, "attribution": "...", "latency_ms": 380 },
-    { "index": 1, "tool": "fx.rates", "ok": true, "request_id": "...", "output": { ... }, "attribution": "...", "latency_ms": 212 }
+    { "index": 1, "tool": "earthquakes.recent", "ok": true, "request_id": "...", "output": { ... }, "attribution": "...", "latency_ms": 212 }
   ],
   "quota": { ... }
 }`}
@@ -48,8 +48,8 @@ export default async function Batching() {
 
       <H id="cache">Cached answers</H>
       <p>
-        If the same question was answered a moment ago, you get that answer right away. How long an answer is kept depends on the tool: about a minute for crypto prices, ten minutes for
-        weather, up to a day for reference data. Local utilities, live checks and tools listed by users are never cached.
+        If the same question was answered a moment ago, you get that answer right away. How long an answer is kept depends on the tool: five minutes for earthquakes, ten minutes for
+        current weather, up to a day for reference data. Local utilities, live checks and tools listed by users are never cached.
       </p>
       <p>
         A cached answer says so. <code>cache_age_s</code> is its age in seconds:

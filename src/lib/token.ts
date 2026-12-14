@@ -1,7 +1,7 @@
 /** The contract address on Robinhood Chain. The home page shows the token card once this is set. */
-const ADDRESS: string = "0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8";
+const ADDRESS: string = "";
 /** The token's page on Pons, where it launched. Its button appears once this is set. */
-const LAUNCH_URL: string = "https://ponsfamily.com/launchpad/0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8";
+const LAUNCH_URL: string = "";
 
 // On a local server, TOKEN_PREVIEW_ADDRESS and TOKEN_PREVIEW_LAUNCH_URL show the card before launch.
 const preview = (name: string) => (process.env.NODE_ENV === "development" ? (process.env[name] ?? "") : "");

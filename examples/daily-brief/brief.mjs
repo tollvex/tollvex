@@ -14,8 +14,8 @@ if (!KEY) {
 // Each line says which tool to call and how to print its output.
 const lines = [
   ["weather.current", { city }, (o) => `${o.place.name}: ${o.current.temperature_c}°C, ${o.current.conditions.replace(/_.*/, "")}`],
-  ["fx.rates", { base: "EUR", symbols: ["USD", "JPY"] }, (o) => `1 EUR = ${o.rates.USD} USD = ${o.rates.JPY} JPY`],
-  ["crypto.price", { symbols: ["BTC"] }, (o) => `Bitcoin: $${Math.round(o.prices[0].price).toLocaleString("en-US")}`],
+  ["sun.times", { city }, (o) => (o.sunrise ? `Sun: up ${o.sunrise.slice(11, 16)}, down ${o.sunset.slice(11, 16)} UTC` : `Sun: ${o.polar}`)],
+  ["hn.top", { list: "top", limit: 1 }, (o) => `Top of Hacker News: ${o[0].title}`],
   ["earthquakes.recent", { min_magnitude: "4.5", period: "day", limit: 100 }, (o) => `Earthquakes of magnitude 4.5 or more in the past day: ${o.count}`],
   ["iss.position", {}, (o) => `Space Station: ${o.altitude_km ? `${Math.round(o.altitude_km)} km up, ` : ""}at ${o.latitude.toFixed(1)}, ${o.longitude.toFixed(1)}`],
 ];

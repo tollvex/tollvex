@@ -35,7 +35,7 @@ type PolicyValues = { tools: string; dailyLimit: string; models: boolean };
 function PolicyFields({ v }: { v: PolicyValues }) {
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Field label="Allowed tools" hint="Leave empty for all. Separate with commas: weather.*, fx.rates">
+      <Field label="Allowed tools" hint="Leave empty for all. Separate with commas: weather.*, web.read">
         <Input name="tools" defaultValue={v.tools} placeholder="all tools" maxLength={1200} />
       </Field>
       <Field label="Daily call limit" hint="Leave empty to use only your account limit">

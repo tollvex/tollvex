@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
 </p>
 
-<h3 align="center">Give your AI agent 348 tools, 14 models and a real quantum computer.<br>One key, free, over MCP or REST.</h3>
+<h3 align="center">Give your AI agent 246 tools, 14 models and a real quantum computer.<br>One key, free, over MCP or REST.</h3>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -17,7 +17,6 @@
   <a href="#run-a-real-quantum-computer">Quantum</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
-  <a href="#token">Token</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -25,7 +24,7 @@
 
 An agent is only as useful as what it can reach. Normally every source means another account, another key and another client to maintain. Tollvex keeps those accounts for you and puts everything behind one API with one format.
 
-- **One key.** Weather, markets, research papers, government records, web search, AI models and quantum hardware.
+- **One key.** Weather, maps, research papers, government records, web search, AI models and quantum hardware.
 - **Small context.** Your agent sees five MCP tools, not hundreds. It searches the catalog and loads only what it needs.
 - **Honest results.** Every answer names its source and license. A call that fails never counts against your limit.
 - **Free.** No card and no paid plan. Each account gets 1,000 tool calls and $0.30 of AI usage a day.
@@ -154,12 +153,11 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 
 ## What your agent gets
 
-<p align="center"><a href="https://tollvex.com/market"><img src="media/catalog.png" width="100%" alt="Tools by category: 102 finance, 60 weather and places, 36 government, 29 utility, 20 research, 18 search, 15 developer, 14 quantum, 14 media, 13 web, 11 science, 7 food, 5 AI tasks, 4 security"></a></p>
+<p align="center"><a href="https://tollvex.com/market"><img src="media/catalog.png" width="100%" alt="Tools by category: 60 weather and places, 36 government, 29 utility, 20 research, 18 search, 15 developer, 14 quantum, 14 media, 13 web, 11 science, 7 food, 5 AI tasks, 4 security"></a></p>
 
 | Area | Try asking your agent | Tools it can use |
 |---|---|---|
 | **Quantum** | "Entangle 3 qubits on a real machine" | `quantum.run` `quantum.simulate` `quantum.random` |
-| **Finance** | "What is 100 EUR in yen, and where is Bitcoin?" | `fx.convert` `crypto.price` `macro.indicator` |
 | **Weather and places** | "Will it rain in Oslo tomorrow?" | `weather.forecast` `geo.search` `earthquakes.recent` |
 | **Research** | "Find recent trials on this drug" | `clinicaltrials.search` `pubmed.search` `arxiv.search` |
 | **Search and web** | "Read this page and list its links" | `web.search` `web.read` `web.links` |
@@ -183,7 +181,7 @@ Real runs are limited to a few a day, shared by everyone. The simulator is open 
 
 ## How it works
 
-<p align="center"><img src="media/how-it-works.png" width="100%" alt="Your agent calls Tollvex over MCP or REST. Tollvex checks the key, finds the tool, checks the input, runs it, credits the source and counts the limit. Behind it are 348 tools, 14 AI models and quantum computers"></p>
+<p align="center"><img src="media/how-it-works.png" width="100%" alt="Your agent calls Tollvex over MCP or REST. Tollvex checks the key, finds the tool, checks the input, runs it, credits the source and counts the limit. Behind it are 246 tools, 14 AI models and quantum computers"></p>
 
 The server is a Next.js app on Cloudflare Workers with a SQLite-compatible database. [docs/architecture.md](docs/architecture.md) walks through the code.
 
@@ -200,9 +198,9 @@ Each one is a single file with no dependencies. Set `TOLLVEX_API_KEY` and run it
 
 ```console
 $ node examples/daily-brief/brief.mjs Lisbon
-Lisbon: 9.7°C, fog
-1 EUR = 1.082 USD = 174.42 JPY
-Bitcoin: $47,498
+Lisbon: 14.2°C, clearsky
+Sun: up 07:46, down 17:15 UTC
+Top of Hacker News: DeepSeek-v4.1-Flash-1214
 Earthquakes of magnitude 4.5 or more in the past day: 17
 ...
 ```
@@ -246,18 +244,6 @@ npm run dev     # http://localhost:3000
 ```
 
 It needs no setup: the database is a local file made on the first request. Tools that need an upstream key stay hidden until you set that key. [docs/self-hosting.md](docs/self-hosting.md) covers the settings and how to deploy to Cloudflare.
-
-## Token
-
-$TOLLVEX is on Robinhood Chain. This is its only contract address:
-
-```
-0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8
-```
-
-[Explorer](https://robinhoodchain.blockscout.com/token/0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8) · [Pons](https://ponsfamily.com/launchpad/0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8)
-
-We publish it in three places: [tollvex.com](https://tollvex.com), [@tollvex](https://x.com/tollvex) on X and this repository. If an address from anywhere else does not match, it is not ours.
 
 ## Contributing
 

@@ -28,7 +28,7 @@ export async function skillMarkdown(base: string): Promise<string> {
   const models = availableModels();
   return `---
 name: tollvex
-description: One free key for hundreds of tools, AI models and a real quantum computer. Use it when a task needs quantum computing (run circuits on real IBM quantum hardware, simulate circuits exactly, quantum random numbers, post-quantum crypto) or live data (weather, search, prices, web pages, papers, packages, government data and community-listed APIs) and the user has a Tollvex API key.
+description: One free key for hundreds of tools, AI models and a real quantum computer. Use it when a task needs quantum computing (run circuits on real IBM quantum hardware, simulate circuits exactly, quantum random numbers, post-quantum crypto) or live data (weather, search, web pages, papers, packages, government data and community-listed APIs) and the user has a Tollvex API key.
 ---
 
 # Tollvex

@@ -39,7 +39,7 @@ const META_TOOLS = [
     function: {
       name: "search_tools",
       description: "Search the Tollvex catalog. Returns tool slugs, summaries and input schemas.",
-      parameters: { type: "object", properties: { query: { type: "string", description: "e.g. 'weather', 'exchange rate', 'npm'" } }, required: ["query"] },
+      parameters: { type: "object", properties: { query: { type: "string", description: "e.g. 'weather', 'earthquakes', 'npm'" } }, required: ["query"] },
     },
   },
   {

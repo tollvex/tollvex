@@ -6,12 +6,12 @@ Small programs for [Tollvex](https://tollvex.com). Each is one file with no depe
 | --- | --- |
 | [`agent-loop/agent.mjs`](agent-loop/agent.mjs) | A complete agent that finds and uses tools by itself. The model and the tools both come from Tollvex. Point `OPENAI_BASE_URL` and `MODEL` at another OpenAI-compatible provider and the tools still work. |
 | [`quantum/bell.mjs`](quantum/bell.mjs) | The same circuit on an exact simulator and, with `--real`, on an IBM quantum computer. |
-| [`daily-brief/brief.mjs`](daily-brief/brief.mjs) | Weather, currencies, Bitcoin, earthquakes and the Space Station in one batch request. |
+| [`daily-brief/brief.mjs`](daily-brief/brief.mjs) | Weather, sunrise, the top Hacker News story, earthquakes and the Space Station in one batch request. |
 | [`models/compare.mjs`](models/compare.mjs) | One question to several AI models. |
 
 ```sh
 export TOLLVEX_API_KEY=tvx_...
-node agent-loop/agent.mjs "What's the weather in Oslo and 100 EUR in NOK?"
+node agent-loop/agent.mjs "What's the weather in Oslo and when does the sun set there?"
 node quantum/bell.mjs
 node daily-brief/brief.mjs Lisbon
 node models/compare.mjs

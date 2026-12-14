@@ -14,7 +14,7 @@ Usage:
 Examples:
   tollvex search weather
   tollvex run weather.current city=Lisbon
-  tollvex run fx.rates '{"base":"EUR","symbols":["USD","JPY"]}'
+  tollvex run earthquakes.recent '{"min_magnitude":"4.5","period":"day"}'
 
 Set TOLLVEX_API_KEY first (free key: https://tollvex.com/signup).
 Options: --json prints the raw response.`;

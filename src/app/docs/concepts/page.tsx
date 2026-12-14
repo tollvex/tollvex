@@ -27,7 +27,7 @@ export default function Concepts() {
         head={["Kind", "What it is", "Example"]}
         rows={[
           [<code key="k">api</code>, "One lookup or action", <code key="e">weather.current</code>],
-          [<code key="k">data</code>, "Datasets and records", <code key="e">fx.rates</code>],
+          [<code key="k">data</code>, "Datasets and records", <code key="e">earthquakes.recent</code>],
           [<code key="k">skill</code>, "A task done by Claude, such as a summary or a translation", <code key="e">skill.summarize_url</code>],
           [<code key="k">run</code>, "Several steps that end in a report with a table and CSV", <code key="e">run.package_health</code>],
         ]}

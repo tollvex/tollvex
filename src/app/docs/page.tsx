@@ -4,6 +4,7 @@ import { Cards, Doc, docMeta, H, Steps } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
+import { FINANCE } from "@/lib/features";
 import { LIMITS } from "@/lib/quota";
 
 export const metadata = docMeta("/docs");
@@ -22,7 +23,7 @@ export default async function Introduction() {
       <H id="what">What you get</H>
       <ul>
         <li>
-          <strong>{tools} tools.</strong> Web search, news, research papers, weather, finance, science, government records, security checks, developer data and more. Browse them in the{" "}
+          <strong>{tools} tools.</strong> Web search, news, research papers, weather,{FINANCE ? " finance," : ""} science, government records, security checks, developer data and more. Browse them in the{" "}
           <Link href="/market">market</Link>.
         </li>
         <li>

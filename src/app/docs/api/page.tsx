@@ -58,36 +58,37 @@ export default async function Api() {
           [<code key="p">category</code>, codes(CATEGORIES_CLIENT)],
         ]}
       />
-      <CodeBlock title="curl" code={`curl "${base}/api/v1/tools?q=exchange+rates&category=finance"`} />
+      <CodeBlock title="curl" code={`curl "${base}/api/v1/tools?q=earthquakes&category=geo"`} />
       <p>
         The answer is <code>{`{"data": [...]}`}</code>, a list of the objects described next.
       </p>
 
       <H id="get-tool">Get a tool</H>
       <Endpoint method="GET" path="/api/v1/tools/{slug}" open />
-      <CodeBlock title="curl" code={`curl ${base}/api/v1/tools/fx.rates`} />
+      <CodeBlock title="curl" code={`curl ${base}/api/v1/tools/earthquakes.recent`} />
       <CodeBlock
         title="200 OK"
         code={`{
   "data": {
-    "slug": "fx.rates",
-    "name": "Currency exchange rates",
+    "slug": "earthquakes.recent",
+    "name": "Recent earthquakes",
     "kind": "data",
-    "category": "finance",
-    "summary": "Latest reference exchange rates (ECB data).",
-    "description": "Reference rates published by the European Central Bank, updated on working days.",
+    "category": "geo",
+    "summary": "Earthquakes worldwide from the USGS live feed, by magnitude and period.",
+    "description": "USGS GeoJSON summary feeds.",
     "seller": "Tollvex",
     "free": true,
     "rating": null,
-    "attribution": "Rates: European Central Bank reference rates via Frankfurter. ...",
+    "attribution": "Credit: U.S. Geological Survey.",
     "input_schema": {
       "type": "object",
       "properties": {
-        "base": { "type": "string", "description": "Base currency, ISO code", "default": "USD" },
-        "symbols": { "type": "array", "description": "Target currencies, e.g. [\\"EUR\\",\\"JPY\\"]. Omit for all." }
+        "min_magnitude": { "type": "string", "enum": ["significant", "4.5", "2.5", "1.0", "all"], "default": "4.5" },
+        "period": { "type": "string", "enum": ["hour", "day", "week", "month"], "default": "day" },
+        "limit": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 }
       }
     },
-    "example_input": { "base": "USD", "symbols": ["EUR", "GBP", "JPY"] }
+    "example_input": { "min_magnitude": "4.5", "period": "week", "limit": 5 }
   }
 }`}
       />
@@ -161,7 +162,7 @@ export default async function Api() {
     "claude_pool_usd_micros": { "used": 0, "limit": ${LIMITS.claudeMicrosGlobalDay} },
     "resets_at": "2026-12-14T00:00:00.000Z"
   },
-  "key": { "tools": ["weather.*", "fx.rates"], "models": false, "daily_limit": 200, "calls_today": 9 },
+  "key": { "tools": ["weather.*", "web.read"], "models": false, "daily_limit": 200, "calls_today": 9 },
   "recent_usage": [
     {
       "request_id": "076b234b-2b29-4d96-8a90-8cba85c90e9f",

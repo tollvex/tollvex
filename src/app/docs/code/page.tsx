@@ -12,8 +12,8 @@ export default async function Code() {
     <Doc href="/docs/code">
       <H id="request">One request</H>
       <p>
-        Every tool runs through the same address: <code>POST /api/v1/tools/&#123;slug&#125;/run</code>, with the tool&apos;s input under <code>input</code>. This gets the latest exchange
-        rates for the euro:
+        Every tool runs through the same address: <code>POST /api/v1/tools/&#123;slug&#125;/run</code>, with the tool&apos;s input under <code>input</code>. This gets today&apos;s
+        earthquakes:
       </p>
       <CodeTabs
         label="Language"
@@ -35,7 +35,7 @@ export default async function Code() {
   return body;
 }
 
-const { output, attribution } = await run("fx.rates", { base: "EUR", symbols: ["USD", "JPY"] });
+const { output, attribution } = await run("earthquakes.recent", { min_magnitude: "4.5", period: "day" });
 console.log(output, attribution);`,
           },
           {
@@ -55,20 +55,20 @@ def run(tool, input):
         raise RuntimeError(f"{body['error']['code']}: {body['error']['message']}")
     return body
 
-result = run("fx.rates", {"base": "EUR", "symbols": ["USD", "JPY"]})
+result = run("earthquakes.recent", {"min_magnitude": "4.5", "period": "day"})
 print(result["output"], result.get("attribution"))`,
           },
           {
             label: "curl",
-            code: `curl -X POST ${base}/api/v1/tools/fx.rates/run \\
+            code: `curl -X POST ${base}/api/v1/tools/earthquakes.recent/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
-  -d '{"input":{"base":"EUR","symbols":["USD","JPY"]}}'`,
+  -d '{"input":{"min_magnitude":"4.5","period":"day"}}'`,
           },
         ]}
       />
       <p>
-        To find a tool&apos;s input, open its page in the <Link href="/market">market</Link> or ask for it: <code>GET /api/v1/tools/fx.rates</code> returns the schema and a working
+        To find a tool&apos;s input, open its page in the <Link href="/market">market</Link> or ask for it: <code>GET /api/v1/tools/earthquakes.recent</code> returns the schema and a working
         example.
       </p>
 

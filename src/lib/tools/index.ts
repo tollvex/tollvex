@@ -7,6 +7,7 @@ import { SCIENCE_TOOLS } from "./science";
 import { SEARCH_TOOLS } from "./search";
 import type { BuiltinTool } from "./shared";
 import { declareCacheTtl } from "../cache";
+import { FINANCE } from "../features";
 import { SKILL_TOOLS } from "./skills";
 import { UTILITY_TOOLS } from "./utility";
 import { ATTRIBUTIONS } from "./attributions";
@@ -53,9 +54,12 @@ const ALL: BuiltinTool[] = [
  */
 const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage)\./;
 
-export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug)).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
+export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug) && (FINANCE || t.category !== "finance")).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 
 for (const t of BUILTIN_TOOLS) if (t.cacheTtl) declareCacheTtl(t.slug, t.cacheTtl);
 
-const dupes = BUILTIN_TOOLS.map((t) => t.slug).filter((s, i, a) => a.indexOf(s) !== i);
+/** Every slug Tollvex has built, also the ones not offered now, so no community listing can take their names. */
+export const RESERVED_SLUGS = new Set(ALL.map((t) => t.slug));
+
+const dupes = ALL.map((t) => t.slug).filter((s, i, a) => a.indexOf(s) !== i);
 if (dupes.length) throw new Error(`duplicate tool slugs: ${dupes.join(", ")}`);

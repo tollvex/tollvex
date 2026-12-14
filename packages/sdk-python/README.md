@@ -22,8 +22,8 @@ print(r["output"], r.get("attribution"))
 
 # Up to 10 calls in parallel; each result has "ok".
 out = tv.batch([
-    {"tool": "fx.rates", "input": {"base": "EUR", "symbols": ["USD"]}},
-    {"tool": "crypto.price", "input": {"symbols": ["BTC"]}},
+    {"tool": "earthquakes.recent", "input": {"period": "day"}},
+    {"tool": "iss.position", "input": {}},
 ])
 
 tools = tv.list_tools(q="npm")  # no key needed

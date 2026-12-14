@@ -3,7 +3,7 @@
 // so a single free key covers both. Swap BASE_URL/MODEL for any other OpenAI-compatible
 // provider and the Tollvex tools keep working.
 //
-//   TOLLVEX_API_KEY=tvx_... node agent.mjs "What's the weather in Oslo and 100 EUR in NOK?"
+//   TOLLVEX_API_KEY=tvx_... node agent.mjs "What's the weather in Oslo and when does the sun set there?"
 
 const KEY = process.env.TOLLVEX_API_KEY;
 const TOLLVEX = (process.env.TOLLVEX_BASE_URL ?? "https://tollvex.com").replace(/\/+$/, "");
@@ -63,7 +63,7 @@ async function runTool(name, args) {
   }
 }
 
-const question = process.argv.slice(2).join(" ") || "What's the weather in Oslo right now, and how much is 100 EUR in NOK?";
+const question = process.argv.slice(2).join(" ") || "What's the weather in Oslo right now, and when does the sun set there?";
 const messages = [
   {
     role: "system",

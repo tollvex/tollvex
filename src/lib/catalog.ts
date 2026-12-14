@@ -1,5 +1,5 @@
 import "server-only";
-import { BUILTIN_TOOLS } from "./tools";
+import { BUILTIN_TOOLS, RESERVED_SLUGS } from "./tools";
 import { isAvailable } from "./tools/shared";
 import { db } from "./db";
 import { ratingOf, ratingSummaries, verifiedSlugs, verifiedStats, type Rating, type VerifiedStats } from "./reviews";
@@ -203,4 +203,4 @@ export async function listingsBySeller(sellerId: string): Promise<SellerListing[
   return r.rows.map((row) => fromRow(row as unknown as Row));
 }
 
-export const isBuiltinSlug = (slug: string) => BUILTIN_TOOLS.some((b) => b.slug === slug);
+export const isBuiltinSlug = (slug: string) => RESERVED_SLUGS.has(slug);
