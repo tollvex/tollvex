@@ -256,3 +256,23 @@ html[data-current] .gate-line {
     display: none;
   }
 }
+
+/* The token card's outline (components/landing/token-card.tsx) */
+.token-box {
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+}
+.token-run {
+  stroke-dashoffset: var(--l);
+  animation: token-run 5s linear infinite;
+}
+@keyframes token-run {
+  to {
+    stroke-dashoffset: calc(var(--l) - 50px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .token-run {
+    animation: none;
+  }
+}

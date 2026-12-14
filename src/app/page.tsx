@@ -4,12 +4,14 @@ import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
+import { TOKEN, tokenExplorerUrl } from "@/lib/token";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { BellDemo } from "@/components/landing/bell-demo";
 import { CatalogTabs, type CatalogTab } from "@/components/landing/catalog-tabs";
 import { Divide, DotScene, HeroScene } from "@/components/landing/dot-scene";
 import { Odometer } from "@/components/landing/odometer";
 import { Steps } from "@/components/landing/steps";
+import { TokenCard } from "@/components/landing/token-card";
 import { ToolField } from "@/components/landing/tool-field";
 import { KeyButton } from "@/components/page-head";
 import { ServiceCount } from "@/components/service-count";
@@ -111,6 +113,11 @@ export default async function Home() {
       </section>
 
       <Divide kind={0} />
+      {TOKEN.address && (
+        <section className="mx-auto max-w-2xl px-6 pb-20 md:pb-28">
+          <TokenCard address={TOKEN.address} explorerUrl={tokenExplorerUrl(TOKEN.address)} launchUrl={TOKEN.launchUrl} />
+        </section>
+      )}
       <section className="mx-auto max-w-6xl px-6 pb-12 pt-4 md:pb-16">
         <p className="max-w-5xl text-balance text-4xl font-bold leading-[1.1] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
           <Odometer value={tools.length} /> tools your agent can call, all behind{" "}

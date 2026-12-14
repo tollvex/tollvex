@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /** Clipboard API first; a hidden textarea where it is missing or refused (in-app browsers, plain http). */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
