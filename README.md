@@ -17,6 +17,7 @@
   <a href="#run-a-real-quantum-computer">Quantum</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
+  <a href="#token">Token</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -245,6 +246,18 @@ npm run dev     # http://localhost:3000
 ```
 
 It needs no setup: the database is a local file made on the first request. Tools that need an upstream key stay hidden until you set that key. [docs/self-hosting.md](docs/self-hosting.md) covers the settings and how to deploy to Cloudflare.
+
+## Token
+
+$TOLLVEX is on Robinhood Chain. This is its only contract address:
+
+```
+0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8
+```
+
+[Explorer](https://robinhoodchain.blockscout.com/token/0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8) · [Pons](https://ponsfamily.com/launchpad/0xd84351c116642031bb7cdc7f4dd5aa6f8008d4c8)
+
+We publish it in three places: [tollvex.com](https://tollvex.com), [@tollvex](https://x.com/tollvex) on X and this repository. If an address from anywhere else does not match, it is not ours.
 
 ## Contributing
 
