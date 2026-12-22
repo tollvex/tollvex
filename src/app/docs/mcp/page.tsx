@@ -19,7 +19,12 @@ export default async function Mcp() {
       <Table
         head={["Setting", "Value"]}
         rows={[
-          ["URL", <code key="v">{base}/mcp</code>],
+          [
+            "URL",
+            <span key="v">
+              <code>https://mcp.tollvex.com</code> or <code>{base}/mcp</code>. Both reach the same server.
+            </span>,
+          ],
           ["Transport", "Streamable HTTP, stateless"],
           ["Authentication", <code key="v">Authorization: Bearer tvx_...</code>],
           ["Protocol versions", "2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05"],

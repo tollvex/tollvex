@@ -45,9 +45,38 @@ async function page(req: Request, env: Env, url: URL): Promise<Response | null> 
   return new Response(asset.body, { status: asset.status, headers: h });
 }
 
+const SITE = "https://tollvex.com";
+
+/** Send a request on to the app as if it came to tollvex.com at `path`. */
+const forward = (req: Request, env: Env, url: URL, path: string) => env.APP.fetch(new Request(SITE + path + url.search, req));
+
+const wantsPage = (req: Request) => req.method === "GET" && (req.headers.get("accept") ?? "").includes("text/html");
+
+/**
+ * mcp.tollvex.com and api.tollvex.com are short names for paths of tollvex.com, so an agent can be given
+ * https://mcp.tollvex.com or https://api.tollvex.com/v1. The old paths keep working. A person who opens
+ * either host in a browser lands on the docs for it.
+ */
+function shortHost(req: Request, env: Env, url: URL): Promise<Response> | Response | null {
+  const p = url.pathname;
+  if (url.hostname === "mcp.tollvex.com") {
+    if (p.startsWith("/.well-known/")) return forward(req, env, url, p);
+    if (p === "/" || p === "/mcp") return wantsPage(req) ? Response.redirect(`${SITE}/docs/mcp`, 302) : forward(req, env, url, "/mcp");
+    return Response.redirect(`${SITE}/docs/mcp`, 301);
+  }
+  if (url.hostname === "api.tollvex.com") {
+    if (p === "/v1" || p.startsWith("/v1/")) return forward(req, env, url, "/api" + p);
+    if (p.startsWith("/api/v1/") || p === "/openapi.json") return forward(req, env, url, p);
+    if (p === "/") return Response.redirect(`${SITE}/docs/api`, 302);
+    return Response.json({ error: { code: "not_found", message: "Unknown path. The API lives under https://api.tollvex.com/v1 (see https://tollvex.com/docs/api)." } }, { status: 404 });
+  }
+  return null;
+}
+
 const worker = {
   async fetch(req: Request, env: Env): Promise<Response> {
-    return (await page(req, env, new URL(req.url))) ?? env.APP.fetch(req);
+    const url = new URL(req.url);
+    return (await shortHost(req, env, url)) ?? (await page(req, env, url)) ?? env.APP.fetch(req);
   },
 };
 export default worker;

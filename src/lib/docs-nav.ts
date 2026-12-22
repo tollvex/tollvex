@@ -10,8 +10,8 @@ export const DOCS: { group: string; pages: DocPage[] }[] = [
         href: "/docs",
         title: "Introduction",
         lead: "Tollvex gives an AI agent one key for hundreds of tools, a set of AI models and real quantum computers. It is free.",
-        sections: [["what", "What you get"], ["how", "How it works"], ["paths", "Pick your path"], ["agents", "For agents reading this"]],
-        words: "overview start about what is tollvex skill.md llms.txt",
+        sections: [["endpoints", "Endpoints"], ["try", "Try it"], ["what", "What you get"], ["how", "How it works"], ["paths", "Pick your path"], ["agents", "For agents reading this"]],
+        words: "overview start about what is tollvex skill.md llms.txt endpoints mcp.tollvex.com api.tollvex.com base url",
       },
       {
         href: "/docs/quickstart",

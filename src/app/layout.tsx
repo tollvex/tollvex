@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     "Give your AI agent Base onchain data, hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
   // Each page's own title and description fill in the rest of the link preview.
   openGraph: { type: "website", siteName: "Tollvex", images: [OG] },
-  twitter: { card: "summary_large_image", site: "@tollvex", images: [OG] },
+  twitter: { card: "summary_large_image", site: "@TollvexHQ", images: [OG] },
 };
 
 const FOOTER: { title: string; links: [label: string, href: string][] }[] = [

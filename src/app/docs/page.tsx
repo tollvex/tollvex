@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CommandLine } from "@/components/code";
+import { CodeTabs } from "@/components/docs/code-tabs";
 import { Cards, Doc, docMeta, H, Steps } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
@@ -13,12 +14,82 @@ export default async function Introduction() {
   const base = await baseUrl();
   const tools = builtins().length;
   const models = availableModels().length;
+  const modelId = availableModels()[0]?.id ?? "gpt-oss-120b";
   return (
     <Doc href="/docs">
       <p>
         An agent is only as useful as what it can reach. Normally each source means another account, another key and another client to maintain. Tollvex keeps those accounts for
         you and puts everything behind one API with one format.
       </p>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
+        {[
+          [tools.toLocaleString("en-US"), "tools"],
+          [String(models), "AI models"],
+          [LIMITS.toolCallsPerDay.toLocaleString("en-US"), "free calls a day"],
+          ["1", "key for all of it"],
+        ].map(([n, label]) => (
+          <div key={label} className="bg-bg px-4 py-3.5">
+            <dt className="sr-only">{label}</dt>
+            <dd className="text-2xl font-semibold tracking-tight text-fg">{n}</dd>
+            <dd className="text-sm text-muted">{label}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <H id="endpoints">Endpoints</H>
+      <p>Three addresses cover everything. They take the same key and share the same limits.</p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { name: "MCP server", url: "https://mcp.tollvex.com", body: "For agents: Claude Code, Codex, Cursor, VS Code.", href: "/docs/mcp" },
+          { name: "REST API", url: "https://api.tollvex.com/v1", body: "For your own code. Plain HTTP and JSON.", href: "/docs/api" },
+          { name: "AI models", url: "https://api.tollvex.com/v1", body: "Works with any OpenAI client as its base URL.", href: "/docs/models" },
+        ].map((e) => (
+          <Link key={e.name} href={e.href} className="group flex flex-col rounded-xl border border-line bg-bg p-4 no-underline! transition-colors hover:border-toll">
+            <span className="text-sm font-semibold text-fg group-hover:text-toll">{e.name}</span>
+            <code title={e.url} className="mt-2 block truncate rounded-md bg-raised px-2 py-1 font-mono text-[13px] text-fg">{e.url.replace("https://", "")}</code>
+            <span className="mt-2 text-sm leading-relaxed text-muted">{e.body}</span>
+          </Link>
+        ))}
+      </div>
+      <p>
+        The long forms <code>{base}/mcp</code> and <code>{base}/api/v1</code> point to the same servers and keep working.
+      </p>
+
+      <H id="try">Try it</H>
+      <CodeTabs
+        label="Client"
+        tabs={[
+          {
+            label: "curl",
+            title: "shell",
+            code: `curl -X POST https://api.tollvex.com/v1/tools/base.gas/run \\
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
+  -H "content-type: application/json" \\
+  -d '{"input":{}}'`,
+            note: "Current gas on Base, read from the chain. Any tool runs the same way: change the slug and the input.",
+          },
+          {
+            label: "Claude Code",
+            title: "shell",
+            code: `claude mcp add --transport http tollvex https://mcp.tollvex.com \\
+  --header "Authorization: Bearer $TOLLVEX_API_KEY"`,
+            note: "Your agent gets search_tools and run_tool, and finds the rest of the catalog by itself.",
+          },
+          {
+            label: "OpenAI SDK",
+            title: "python",
+            code: `import os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.tollvex.com/v1", api_key=os.environ["TOLLVEX_API_KEY"])
+reply = client.chat.completions.create(
+    model="${modelId}",
+    messages=[{"role": "user", "content": "Explain Base in one sentence."}],
+)
+print(reply.choices[0].message.content)`,
+          },
+        ]}
+      />
 
       <H id="what">What you get</H>
       <ul>

@@ -13,7 +13,10 @@
 	"services": [{ "binding": "APP", "service": "tollvex" }],
 	"routes": [
 		{ "pattern": "tollvex.com", "custom_domain": true },
-		{ "pattern": "www.tollvex.com", "custom_domain": true }
+		{ "pattern": "www.tollvex.com", "custom_domain": true },
+		// Short hosts for agents: mcp.tollvex.com is the MCP server, api.tollvex.com/v1 is the REST API.
+		{ "pattern": "mcp.tollvex.com", "custom_domain": true },
+		{ "pattern": "api.tollvex.com", "custom_domain": true }
 	],
 	"workers_dev": false,
 	"preview_urls": false,

@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { DOC_PAGES } from "@/lib/docs-nav";
+import { DOC_PAGES, DOCS } from "@/lib/docs-nav";
+import { X_URL } from "@/components/x-mark";
 import { OnThisPage } from "./nav";
 
 const pageOf = (href: string) => {
   const i = DOC_PAGES.findIndex((p) => p.href === href);
   if (i < 0) throw new Error(`${href} is not in docs-nav.ts`);
-  return { page: DOC_PAGES[i], prev: DOC_PAGES[i - 1], next: DOC_PAGES[i + 1] };
+  const group = DOCS.find((g) => g.pages.some((p) => p.href === href))?.group;
+  return { page: DOC_PAGES[i], prev: DOC_PAGES[i - 1], next: DOC_PAGES[i + 1], group };
 };
+
+const REPO = "https://github.com/tollvex/tollvex";
+const sourceOf = (href: string) => `${REPO}/blob/main/src/app${href}/page.tsx`;
 
 export const docMeta = (href: string): Metadata => {
   const { page } = pageOf(href);
@@ -17,10 +22,23 @@ export const docMeta = (href: string): Metadata => {
 
 /** One documentation page: title, text, what comes before and after it, and its sections on the right. */
 export function Doc({ href, children }: { href: string; children: ReactNode }) {
-  const { page, prev, next } = pageOf(href);
+  const { page, prev, next, group } = pageOf(href);
   return (
     <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_176px]">
       <div className="min-w-0">
+        <p className="mb-3 flex items-center gap-2 text-sm font-medium text-toll">
+          <Link href="/docs" className="hover:underline">
+            Docs
+          </Link>
+          {group && (
+            <>
+              <span aria-hidden="true" className="text-dim">
+                /
+              </span>
+              <span>{group}</span>
+            </>
+          )}
+        </p>
         <article className="docs">
           <h1>{page.title}</h1>
           <p className="docs-lead">{page.lead}</p>
@@ -42,6 +60,22 @@ export function Doc({ href, children }: { href: string; children: ReactNode }) {
             </Link>
           )}
         </nav>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 text-sm text-dim">
+          <p>
+            Something unclear or wrong?{" "}
+            <a href={`${REPO}/issues/new?title=${encodeURIComponent(`Docs: ${page.title}`)}`} className="text-muted underline-offset-4 hover:text-toll hover:underline">
+              Open an issue
+            </a>{" "}
+            or ask{" "}
+            <a href={X_URL} className="text-muted underline-offset-4 hover:text-toll hover:underline">
+              @TollvexHQ
+            </a>
+            .
+          </p>
+          <a href={sourceOf(href)} className="text-muted underline-offset-4 hover:text-toll hover:underline">
+            Edit this page on GitHub
+          </a>
+        </div>
       </div>
       <OnThisPage sections={page.sections} />
     </div>

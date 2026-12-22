@@ -25,6 +25,22 @@ function NavBody({ onPick }: { onPick?: () => void }) {
   const path = usePathname();
   const router = useRouter();
   const [q, setQ] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Ctrl+K, Cmd+K or "/" jumps to the search box, as in most documentation sites.
+    const key = (e: KeyboardEvent) => {
+      const el = input.current;
+      if (!el || el.offsetParent === null) return;
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !typing)) {
+        e.preventDefault();
+        el.focus();
+        el.select();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const hits = q.trim() ? find(q) : null;
   const picked = () => {
     setQ("");
@@ -33,6 +49,7 @@ function NavBody({ onPick }: { onPick?: () => void }) {
   return (
     <>
       <form
+        className="relative"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
@@ -42,14 +59,21 @@ function NavBody({ onPick }: { onPick?: () => void }) {
         }}
       >
         <input
+          ref={input}
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQ("")}
           placeholder="Search the docs"
           aria-label="Search the docs"
-          className="h-10 w-full rounded-lg border border-line-strong bg-bg px-3 text-base outline-none placeholder:text-dim focus:border-toll lg:h-9 lg:text-sm"
+          className="peer h-10 w-full rounded-lg border border-line-strong bg-bg px-3 text-base lg:pr-12 outline-none placeholder:text-dim focus:border-toll lg:h-9 lg:text-sm"
         />
+        {!q && (<kbd
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border border-line bg-raised px-1.5 font-mono text-[11px] text-dim peer-focus:hidden lg:block"
+        >
+          Ctrl K
+        </kbd>)}
       </form>
       {hits ? (
         <div className="mt-4" aria-live="polite">

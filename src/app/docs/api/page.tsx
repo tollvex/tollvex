@@ -24,7 +24,8 @@ export default async function Api() {
       <H id="conventions">Conventions</H>
       <ul>
         <li>
-          The base URL is <code>{base}</code>. All endpoints below start with <code>/api/v1</code>.
+          The base URL is <code>{base}</code>. All endpoints below start with <code>/api/v1</code>. The short host <code>https://api.tollvex.com/v1</code> is the same API:{" "}
+          <code>https://api.tollvex.com/v1/tools</code> answers exactly like <code>{base}/api/v1/tools</code>.
         </li>
         <li>Requests and answers are JSON. Times are in UTC.</li>
         <li>

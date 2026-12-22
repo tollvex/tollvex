@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://x.com/tollvex"><img src="https://img.shields.io/badge/%40tollvex-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow @tollvex on X"></a>
+  <a href="https://x.com/TollvexHQ"><img src="https://img.shields.io/badge/%40TollvexHQ-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow @TollvexHQ on X"></a>
   <a href="https://tollvex.com"><img src="https://img.shields.io/badge/tollvex.com-1a16e0?style=for-the-badge" alt="Website"></a>
   <a href="https://tollvex.com/docs"><img src="https://img.shields.io/badge/Docs-1a16e0?style=for-the-badge" alt="Documentation"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
@@ -30,6 +30,14 @@ An agent is only as useful as what it can reach. Normally every source means ano
 - **Small context.** Your agent sees five MCP tools, not hundreds. It searches the catalog and loads only what it needs.
 - **Honest results.** Every answer names its source and license. A call that fails never counts against your limit.
 - **Free.** No card and no paid plan. Each account gets 1,000 tool calls and $0.30 of AI usage a day.
+
+| Endpoint | Address | For |
+|---|---|---|
+| MCP server | `https://mcp.tollvex.com` | Agents: Claude Code, Codex, Cursor, VS Code |
+| REST API | `https://api.tollvex.com/v1` | Your own code, plain HTTP and JSON |
+| AI models | `https://api.tollvex.com/v1` | Any OpenAI client, as its base URL |
+
+The long forms `https://tollvex.com/mcp` and `https://tollvex.com/api/v1` reach the same servers.
 
 ## Quick start
 
@@ -296,5 +304,5 @@ The code is under the [Apache License 2.0](LICENSE): use it, change it and ship 
 Data that the tools return stays under its source's license, named in each result. [tollvex.com/legal](https://tollvex.com/legal) lists every source.
 
 <p align="center">
-  <a href="https://tollvex.com">tollvex.com</a> · <a href="https://x.com/tollvex">@tollvex on X</a> · <a href="https://tollvex.com/status">Status</a>
+  <a href="https://tollvex.com">tollvex.com</a> · <a href="https://x.com/TollvexHQ">@TollvexHQ on X</a> · <a href="https://tollvex.com/status">Status</a>
 </p>

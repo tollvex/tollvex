@@ -1,5 +1,5 @@
 /** Tollvex on X. */
-export const X_URL = "https://x.com/tollvex";
+export const X_URL = "https://x.com/TollvexHQ";
 
 export const XMark = ({ className = "h-[18px] w-[18px]" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={`fill-current ${className}`} aria-hidden="true">
