@@ -28,12 +28,12 @@ export async function skillMarkdown(base: string): Promise<string> {
   const models = availableModels();
   return `---
 name: tollvex
-description: One free key for hundreds of tools, AI models and a real quantum computer. Use it when a task needs quantum computing (run circuits on real IBM quantum hardware, simulate circuits exactly, quantum random numbers, post-quantum crypto) or live data (weather, search, web pages, papers, packages, government data and community-listed APIs) and the user has a Tollvex API key.
+description: One free key for hundreds of tools on Base, AI models and a real quantum computer. Use it when a task needs Base onchain data (wallet balances and portfolios, token prices, DEX pools, gas and L1 fees, verified contracts, Basenames, swap quotes, Base DeFi TVL), quantum computing (run circuits on real IBM quantum hardware, simulate circuits exactly, quantum random numbers, post-quantum crypto) or live data (weather, search, web pages, papers, packages, government data and community-listed APIs) and the user has a Tollvex API key.
 ---
 
 # Tollvex
 
-Tollvex is one free key for hundreds of tools. Quantum: \`quantum.run\` + \`quantum.job\` run circuits on IBM quantum hardware (queued; small shared daily cap), \`quantum.random\` returns hardware quantum randomness (small shared cap), \`quantum.simulate\` / \`quantum.algorithms\` / \`quantum.bb84\` are an exact noise-free simulator (say "simulated" when you report those results), \`pqc.*\` are post-quantum cryptography tools. Prefer the simulator unless the user explicitly wants real hardware. Tollvex is free. Each account has daily limits: ${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls, plus an AI budget of ${formatUsd(LIMITS.aiMicrosPerUserDay)} (upstream cost) for Claude skills and models. Limits reset at 00:00 UTC. Failed calls are never counted.
+Tollvex is one free key for hundreds of tools, built for Base. Base: every onchain tool is pinned to Base (chain id 8453) and read-only; start with \`base.gas\`, \`basename.resolve\`, \`alchemy.portfolio\`, \`dexscreener.base\`, \`base.swap_quote\` (a quote, never a trade) and \`sourcify.contract\`. Quantum: \`quantum.run\` + \`quantum.job\` run circuits on IBM quantum hardware (queued; small shared daily cap), \`quantum.random\` returns hardware quantum randomness (small shared cap), \`quantum.simulate\` / \`quantum.algorithms\` / \`quantum.bb84\` are an exact noise-free simulator (say "simulated" when you report those results), \`pqc.*\` are post-quantum cryptography tools. Prefer the simulator unless the user explicitly wants real hardware. Tollvex is free. Each account has daily limits: ${LIMITS.toolCallsPerDay.toLocaleString("en-US")} tool calls, plus an AI budget of ${formatUsd(LIMITS.aiMicrosPerUserDay)} (upstream cost) for Claude skills and models. Limits reset at 00:00 UTC. Failed calls are never counted.
 
 ## Rules
 

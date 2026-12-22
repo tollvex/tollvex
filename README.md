@@ -9,11 +9,12 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
 </p>
 
-<h3 align="center">Give your AI agent 246 tools, 14 models and a real quantum computer.<br>One key, free, over MCP or REST.</h3>
+<h3 align="center">Tools for AI agents, on Base.<br>Base onchain data, 268 tools, 14 models and a real quantum computer. One key, free, over MCP or REST.</h3>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-your-agent-gets">What you get</a> ·
+  <a href="#read-base-onchain">Base</a> ·
   <a href="#run-a-real-quantum-computer">Quantum</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
@@ -24,6 +25,7 @@
 
 An agent is only as useful as what it can reach. Normally every source means another account, another key and another client to maintain. Tollvex keeps those accounts for you and puts everything behind one API with one format.
 
+- **Built for Base.** Wallets, tokens, DEX pools, gas, verified contracts, Basenames and swap quotes on Base, read-only.
 - **One key.** Weather, maps, research papers, government records, web search, AI models and quantum hardware.
 - **Small context.** Your agent sees five MCP tools, not hundreds. It searches the catalog and loads only what it needs.
 - **Honest results.** Every answer names its source and license. A call that fails never counts against your limit.
@@ -157,6 +159,7 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 
 | Area | Try asking your agent | Tools it can use |
 |---|---|---|
+| **Base** | "What does this Base wallet hold, and what would a swap to ETH return?" | `alchemy.portfolio` `base.swap_quote` `dexscreener.base` |
 | **Quantum** | "Entangle 3 qubits on a real machine" | `quantum.run` `quantum.simulate` `quantum.random` |
 | **Weather and places** | "Will it rain in Oslo tomorrow?" | `weather.forecast` `geo.search` `earthquakes.recent` |
 | **Research** | "Find recent trials on this drug" | `clinicaltrials.search` `pubmed.search` `arxiv.search` |
@@ -168,6 +171,29 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 The [market](https://tollvex.com/market) lists all of them, with inputs, examples and a box to try each one.
 
 **AI models** sit behind one endpoint that follows the OpenAI format: set `base_url` to `https://tollvex.com/api/v1` and use your Tollvex key. The list is at [`/api/v1/models`](https://tollvex.com/api/v1/models).
+
+## Read Base onchain
+
+Every onchain tool is pinned to Base (chain id 8453). They only read: Tollvex never holds a key, signs or sends a transaction.
+
+| Ask | Tool |
+|---|---|
+| What does gas cost right now, L1 data fee included? | `base.gas` |
+| Who is `jesse.base.eth`, or what name does this address use? | `basename.resolve` |
+| What does this wallet hold, priced in USD? | `alchemy.portfolio` `base.address` |
+| Where does this token trade, and how deep is the pool? | `dexscreener.base` `coingecko.dex` |
+| What would 100 USDC get me in ETH? | `base.swap_quote` |
+| Is this contract verified, and what can it do? | `sourcify.contract` |
+| What moved in the last few minutes? | `base.transfers` `base.logs` `base.block` |
+| How much is locked in Base DeFi? | `defi.chains` `defi.protocol` |
+
+```sh
+curl -X POST https://tollvex.com/api/v1/tools/base.gas/run \
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \
+  -H "content-type: application/json" -d '{"input":{}}'
+```
+
+All of them are on [tollvex.com/base](https://tollvex.com/base).
 
 ## Run a real quantum computer
 

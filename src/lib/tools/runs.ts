@@ -183,7 +183,7 @@ export const RUN_TOOLS: BuiltinTool[] = [
     name: "Crypto & macro snapshot",
     kind: "run",
     category: "finance",
-    summary: "Spot prices, FX rates, Robinhood Chain DeFi TVL and the busiest prediction markets in one call.",
+    summary: "Spot prices, FX rates, Base DeFi TVL and the busiest prediction markets in one call.",
     description: "Runs crypto.price, fx.rates, defi.chains and polymarket.markets in parallel. Sections that fail are reported, not hidden.",
     upstream: "Coinbase, ECB, DefiLlama, Polymarket",
     inputSchema: {
@@ -200,7 +200,7 @@ export const RUN_TOOLS: BuiltinTool[] = [
         settle(call("defi.chains", { days: 7 })),
         settle(call("polymarket.markets", { limit: 5 })),
       ]);
-      return { at: new Date().toISOString(), crypto, fx, robinhood_chain_defi: defi, prediction_markets: markets };
+      return { at: new Date().toISOString(), crypto, fx, base_defi: defi, prediction_markets: markets };
     },
   },
 ];

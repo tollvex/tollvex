@@ -23,7 +23,7 @@ export default async function Introduction() {
       <H id="what">What you get</H>
       <ul>
         <li>
-          <strong>{tools} tools.</strong> Web search, news, research papers, weather,{FINANCE ? " finance," : ""} science, government records, security checks, developer data and more. Browse them in the{" "}
+          <strong>{tools} tools.</strong> Base onchain data (see <Link href="/base">Base</Link>), web search, news, research papers, weather,{FINANCE ? " finance," : ""} science, government records, security checks, developer data and more. Browse them in the{" "}
           <Link href="/market">market</Link>.
         </li>
         <li>

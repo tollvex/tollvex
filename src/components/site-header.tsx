@@ -8,6 +8,7 @@ import { HoverLink } from "./hover-link";
 import { Logo } from "./logo";
 
 const NAV: [label: string, href: string][] = [
+  ["Base", "/base"],
   ["Quantum", "/quantum"],
   ["Market", "/market"],
   ["Playground", "/playground"],

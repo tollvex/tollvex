@@ -17,7 +17,8 @@ import { LOCAL_TOOLS } from "./local";
 import { MORE_TOOLS } from "./more";
 import { QUANTUM_TOOLS } from "./quantum";
 import { FINANCE_KEYED_TOOLS } from "./finance-keyed";
-import { ROBINHOOD_ONCHAIN_TOOLS } from "./robinhood-onchain";
+import { BASE_ONCHAIN_TOOLS } from "./base-onchain";
+import { BASE_NATIVE_TOOLS } from "./base-native";
 import { GEO_KEYED_TOOLS } from "./geo-keyed";
 import { MISC_KEYED_TOOLS } from "./misc-keyed";
 import { RESEARCH_KEYED_TOOLS } from "./research-keyed";
@@ -26,6 +27,7 @@ import { WEB_KEYED_TOOLS } from "./web-keyed";
 export type { BuiltinTool } from "./shared";
 
 const ALL: BuiltinTool[] = [
+  ...BASE_NATIVE_TOOLS,
   ...QUANTUM_TOOLS,
   ...WEB_KEYED_TOOLS,
   ...SEARCH_TOOLS,
@@ -39,7 +41,7 @@ const ALL: BuiltinTool[] = [
   ...CULTURE_TOOLS,
   ...MORE_TOOLS,
   ...FINANCE_KEYED_TOOLS,
-  ...ROBINHOOD_ONCHAIN_TOOLS,
+  ...BASE_ONCHAIN_TOOLS,
   ...GEO_KEYED_TOOLS,
   ...RESEARCH_KEYED_TOOLS,
   ...MISC_KEYED_TOOLS,
@@ -51,8 +53,11 @@ const ALL: BuiltinTool[] = [
  * Built and working, but not offered: these answer 429 to every request from Cloudflare's shared
  * addresses, whatever quota the key has left (no health check ever passed, same keys work elsewhere). A tool that
  * cannot run in production does not belong in the catalog. Remove a prefix to bring it back.
+ * blockscout.* and codex.*: Blockscout PRO serves Base only on paid plans, and the shared Codex key is out of
+ * monthly quota (both verified 2026-12-23). alchemy.transfers and alchemy.nft wait for Base Mainnet to be enabled on
+ * the Alchemy app (its dashboard, Networks tab); the other alchemy.* calls already work on Base.
  */
-const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage)\./;
+const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage|blockscout|codex)\.|^alchemy\.(transfers|nft)$/;
 
 export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug) && (FINANCE || t.category !== "finance")).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 

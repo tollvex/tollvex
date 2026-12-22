@@ -4,7 +4,7 @@ import { getJson, getText, q, UpstreamError, type BuiltinTool } from "./shared";
 /*
  * Keyed finance and economy upstreams: FRED (beyond fred.series), Alpha Vantage, Finnhub,
  * Financial Modeling Prep, CoinGecko (demo), BLS, EIA and the US Census Bureau, plus keyless
- * Robinhood Chain tools on its public JSON-RPC (the only chain covered on-chain).
+ * Base tools on its public JSON-RPC (the only chain covered on-chain).
  * Keys are read only inside run() via process.env and never returned: headers are used where the
  * upstream accepts them, and every keyed call strips the key from error messages.
  */
@@ -249,7 +249,7 @@ function fmpClean(row: L, drop: string[] = []): L {
 // ---------- CoinGecko ----------
 
 const CG_UP = "CoinGecko";
-const CG_ATTR = "Powered by CoinGecko API (coingecko.com). Robinhood Chain DEX data from GeckoTerminal by CoinGecko.";
+const CG_ATTR = "Powered by CoinGecko API (coingecko.com). Base DEX data from GeckoTerminal by CoinGecko.";
 const CG_LIMITS =
   "Demo key: 30 calls/minute, 10,000 calls/month. History is limited to the past 365 days (verified 401 beyond). Pro-only (verified): top gainers/losers, newly listed coins, global market-cap chart, supply charts, crypto news, DEX megafilter and token top holders.";
 
@@ -293,106 +293,102 @@ function cgPool(p: L) {
   };
 }
 
-// ---------- Robinhood Chain ----------
+// ---------- Base ----------
 
-const RH_UP = "Robinhood Chain RPC (Alchemy)";
-const RH_RPC = "https://rpc.mainnet.chain.robinhood.com";
-const RH_EXPLORER = "https://robinhoodchain.blockscout.com";
-const RH_ATTR = "On-chain data read from Robinhood Chain over JSON-RPC (Alchemy, with the public Robinhood Chain RPC as fallback). Explorer links: Blockscout.";
-const RH_LIMITS =
-  "Raw chain reads via Alchemy free tier; log queries (transfers, logs) use the public RPC, and fall back to Blockscout (max 1,000 logs, oldest first) when that is rate-limited. eth_getLogs returns at most 10,000 logs per query (verified), so ranges are capped. Use the blockscout.*, alchemy.* and codex.* tools for indexed history, holders and prices. Etherscan v2 lists Robinhood Chain (4663) but its free key refuses it (verified).";
+const BASE_UP = "Base RPC (Alchemy)";
+const BASE_RPC = "https://base-rpc.publicnode.com";
+const BASE_EXPLORER = "https://basescan.org";
+const BASE_ATTR = "On-chain data read from Base over JSON-RPC (Alchemy, with public Base RPCs as fallback). Explorer links: Basescan.";
+const BASE_LIMITS =
+  "Raw chain reads via Alchemy's free tier, falling back to public Base RPCs. Log queries (transfers, logs) use public RPCs: at most 20,000 logs per query and 2,000 blocks per window (Base makes a block every 2 seconds, so 2,000 blocks is about 67 minutes). Use alchemy.* for indexed transfer history and portfolios. Etherscan and Blockscout PRO only serve Base on paid plans (verified), so they are not used.";
 type RpcCall = [method: string, params: unknown[]];
 
 /** Alchemy first (the public RPC rate-limits shared Cloudflare IPs), public RPC when Alchemy is missing or failing. */
-async function rhPost(body: string, publicOnly = false): Promise<L> {
+async function basePost(body: string, publicOnly = false): Promise<L> {
   const init = { method: "POST", headers: { "content-type": "application/json" }, body };
   const key = process.env.ALCHEMY_API_KEY;
   if (key && !publicOnly) {
     try {
-      return await getJson<L>(`https://robinhood-mainnet.g.alchemy.com/v2/${key}`, init);
+      return await getJson<L>(`https://base-mainnet.g.alchemy.com/v2/${key}`, init);
     } catch {
       /* fall through to the public RPC */
     }
   }
-  return getJson<L>(RH_RPC, init);
+  return getJson<L>(BASE_RPC, init);
 }
 
-/** One JSON-RPC batch to Robinhood Chain in a single HTTP request; results in call order. */
-async function rhBatch(calls: RpcCall[], allowErrors = false): Promise<L[]> {
+/** One JSON-RPC batch to Base in a single HTTP request; results in call order. */
+async function baseBatch(calls: RpcCall[], allowErrors = false): Promise<L[]> {
   const body = calls.map(([method, params], id) => ({ jsonrpc: "2.0", id, method, params }));
   // Alchemy's free tier caps eth_getLogs at a 10-block range, so log queries go to the public RPC.
-  const r = await rhPost(JSON.stringify(body), calls.some(([m]) => m === "eth_getLogs"));
+  const r = await basePost(JSON.stringify(body), calls.some(([m]) => m === "eth_getLogs"));
   const arr: L[] = Array.isArray(r) ? r : [r];
   const byId = new Map(arr.map((x) => [x.id, x]));
   return calls.map((c, id) => {
     const x = byId.get(id);
     if (x?.error) {
       if (allowErrors) return null;
-      throw new UpstreamError(`Robinhood Chain RPC (${c[0]}): ${clip(x.error.message, 200)}`);
+      throw new UpstreamError(`Base RPC (${c[0]}): ${clip(x.error.message, 200)}`);
     }
     return x?.result ?? null;
   });
 }
-const rh = async (method: string, params: unknown[]) => (await rhBatch([[method, params]]))[0];
+const baseRpc = async (method: string, params: unknown[]) => (await baseBatch([[method, params]]))[0];
 /** Head block as the public RPC sees it, so log ranges never run past the node that serves eth_getLogs. */
-const rhLogHead = async () => {
+const baseLogHead = async () => {
   try {
-    const h = hexNum((await rhPost(JSON.stringify({ jsonrpc: "2.0", id: 0, method: "eth_blockNumber", params: [] }), true)).result);
+    const h = hexNum((await basePost(JSON.stringify({ jsonrpc: "2.0", id: 0, method: "eth_blockNumber", params: [] }), true)).result);
     if (h) return h;
   } catch {
     /* public RPC rate-limited: use the keyed head, minus a small margin for indexer lag */
   }
-  return Math.max(0, hexNum(await rh("eth_blockNumber", [])) - 5);
+  return Math.max(0, hexNum(await baseRpc("eth_blockNumber", [])) - 5);
 };
 
 type LogFilter = { fromBlock: string; toBlock: string; address?: string; topics?: (string | null)[] };
 /**
- * eth_getLogs on the public RPC; when that is rate-limited, the same filter through Blockscout's
- * logs API (PRO key), which returns at most 1,000 logs, oldest first.
+ * eth_getLogs on the public Base RPC (publicnode, up to 20,000 logs a query); when that fails, the same filters on
+ * Base's own public endpoint, then dRPC (free plan: 100 blocks at most).
  */
-async function rhLogs(filters: LogFilter[]): Promise<{ logs: L[]; source: string; truncated: boolean }> {
-  try {
-    const res = await rhBatch(filters.map((f) => ["eth_getLogs", [f]] as RpcCall));
-    return { logs: res.flat() as L[], source: "Robinhood Chain RPC", truncated: false };
-  } catch (e) {
-    const msg = errText(e);
-    if (/exceeds limit|10,?000/.test(msg)) throw new UpstreamError("too many matching logs (over 10,000); use a smaller blocks window");
-    const key = process.env.BLOCKSCOUT_API_KEY;
-    if (!key) throw e;
-    let truncated = false;
-    const all: L[] = [];
-    for (const f of filters) {
-      const q = new URLSearchParams({ module: "logs", action: "getLogs", fromBlock: String(hexNum(f.fromBlock)), toBlock: String(hexNum(f.toBlock)) });
-      if (f.address) q.set("address", f.address);
-      (f.topics ?? []).forEach((t, n) => {
-        if (!t) return;
-        q.set(`topic${n}`, t);
-        if (n > 0) q.set(`topic0_${n}_opr`, "and");
-      });
-      q.set("apikey", key);
-      let j: L;
-      try {
-        j = await getJson<L>(`https://api.blockscout.com/4663/api?${q}`);
-      } catch (e2) {
-        throw new UpstreamError(`Robinhood Chain logs unavailable (public RPC and Blockscout): ${clip(errText(e2).split(key).join("***"), 160)}`);
+async function baseLogs(filters: LogFilter[]): Promise<{ logs: L[]; source: string; truncated: boolean }> {
+  const body = (fl: LogFilter[]) => JSON.stringify(fl.map((f, id) => ({ jsonrpc: "2.0", id, method: "eth_getLogs", params: [f] })));
+  const span = Math.max(...filters.map((f) => hexNum(f.toBlock) - hexNum(f.fromBlock) + 1));
+  const endpoints: [string, string][] = [
+    [BASE_RPC, "Base public RPC (publicnode)"],
+    ["https://mainnet.base.org", "Base public RPC (mainnet.base.org)"],
+    ...(span <= 100 ? ([["https://base.drpc.org", "Base public RPC (dRPC)"]] as [string, string][]) : []),
+  ];
+  let last = "";
+  for (const [url, source] of endpoints) {
+    try {
+      const r = await getJson<L>(url, { method: "POST", headers: { "content-type": "application/json" }, body: body(filters) });
+      const arr: L[] = Array.isArray(r) ? r : [r];
+      const err = arr.find((x) => x?.error)?.error;
+      if (err) {
+        const msg = String(err.message ?? "");
+        if (/max results|exceeds|too many|10,?000|20,?000/i.test(msg)) throw new UpstreamError("too many matching logs (over 20,000); use a smaller blocks window");
+        last = clip(msg, 160);
+        continue;
       }
-      const rows: L[] = Array.isArray(j?.result) ? j.result : [];
-      if (rows.length >= 1000) truncated = true;
-      for (const r of rows) all.push({ ...r, topics: (r.topics ?? []).filter((t: unknown) => t) });
+      const logs = arr.sort((a, b) => a.id - b.id).flatMap((x) => (Array.isArray(x?.result) ? x.result : []));
+      return { logs, source, truncated: false };
+    } catch (e) {
+      if (e instanceof UpstreamError && /too many matching logs/.test(e.message)) throw e;
+      last = clip(errText(e), 160);
     }
-    return { logs: all, source: "Blockscout (public RPC rate-limited)", truncated };
   }
+  throw new UpstreamError(`Base logs unavailable on every public RPC right now (${last}); try again shortly or use a smaller blocks window`);
 }
 const blockTag = (v: unknown) => (v === undefined || v === null || v === "" || v === "latest" ? "latest" : `0x${Number(v).toString(16)}`);
 /** 32-byte ABI word for an address argument. */
 const addrWord = (a: string) => a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 
 /** symbol + decimals for up to 10 token contracts in one batch. */
-async function rhTokenMeta(tokens: string[]): Promise<Map<string, { symbol: string | null; decimals: number | null }>> {
+async function baseTokenMeta(tokens: string[]): Promise<Map<string, { symbol: string | null; decimals: number | null }>> {
   const uniq = [...new Set(tokens.map((t) => t.toLowerCase()))].slice(0, 10);
   const out = new Map<string, { symbol: string | null; decimals: number | null }>();
   if (!uniq.length) return out;
-  const res = await rhBatch(
+  const res = await baseBatch(
     uniq.flatMap((t): RpcCall[] => [
       ["eth_call", [{ to: t, data: "0x95d89b41" }, "latest"]],
       ["eth_call", [{ to: t, data: "0x313ce567" }, "latest"]],
@@ -407,8 +403,8 @@ async function rhTokenMeta(tokens: string[]): Promise<Map<string, { symbol: stri
 }
 
 /** Transfer logs -> readable rows (ERC-20 amounts scaled by decimals; ERC-721 token ids). */
-async function rhTransfers(logs: L[]) {
-  const meta = await rhTokenMeta(logs.map((l) => l.address));
+async function baseTransfers(logs: L[]) {
+  const meta = await baseTokenMeta(logs.map((l) => l.address));
   return logs.map((l) => {
     const m = meta.get(String(l.address).toLowerCase());
     const nft = l.topics.length === 4;
@@ -2111,7 +2107,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "finance",
     summary: "Top cryptocurrencies by market cap (or volume) with price, 1h/24h/7d/30d/1y change, ATH distance, supply and FDV; filter by category or ids.",
-    description: "CoinGecko /coins/markets for 15k+ coins. Use `category` (e.g. robinhood-ecosystem, robinhood-chain-stocks-ecosystem, robinhood-chain-meme, stablecoins, meme-token; see coingecko.categories) or `ids`.",
+    description: "CoinGecko /coins/markets for 15k+ coins. Use `category` (e.g. base-ecosystem, base-meme-coins, stablecoins, meme-token; see coingecko.categories) or `ids`.",
     upstream: CG_UP,
     attribution: CG_ATTR,
     requiresEnv: "COINGECKO_API_KEY",
@@ -2168,8 +2164,8 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     name: "Crypto asset profile (CoinGecko)",
     kind: "data",
     category: "finance",
-    summary: "Everything about one coin or Robinhood Chain token: description, categories, links, market data, ATH/ATL, supply, community sentiment.",
-    description: "Pass a CoinGecko id, ticker or name (`coin`, e.g. bitcoin, BTC), or a Robinhood Chain token `contract` address.",
+    summary: "Everything about one coin or Base token: description, categories, links, market data, ATH/ATL, supply, community sentiment.",
+    description: "Pass a CoinGecko id, ticker or name (`coin`, e.g. bitcoin, BTC), or a Base token `contract` address.",
     upstream: CG_UP,
     attribution: CG_ATTR,
     requiresEnv: "COINGECKO_API_KEY",
@@ -2177,7 +2173,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       type: "object",
       properties: {
         coin: { type: "string", description: "Id, ticker or name, e.g. bitcoin, BTC" },
-        contract: { type: "string", description: "Robinhood Chain token contract address" },
+        contract: { type: "string", description: "Base token contract address" },
       },
     },
     example: { coin: "bitcoin" },
@@ -2188,7 +2184,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     async run(i) {
       const flags = { localization: false, tickers: false, community_data: false, developer_data: false };
       let c: L;
-      if (i.contract) c = await cg<L>(`coins/robinhood/contract/${q(addr(i.contract, "contract").toLowerCase())}`);
+      if (i.contract) c = await cg<L>(`coins/base/contract/${q(addr(i.contract, "contract").toLowerCase())}`);
       else if (i.coin) c = await cg<L>(`coins/${q(await cgCoinId(String(i.coin)))}`, flags);
       else throw new UpstreamError("give coin or contract");
       const m = c.market_data ?? {};
@@ -2197,8 +2193,8 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         id: c.id,
         symbol: String(c.symbol).toUpperCase(),
         name: c.name,
-        // Chain "ecosystem" tags other than Robinhood are dropped (Tollvex covers Robinhood Chain only).
-        categories: (c.categories ?? []).filter((x: string) => x && (!/ecosystem/i.test(x) || /robinhood/i.test(x))),
+        // Chain "ecosystem" tags other than Base are dropped (Tollvex covers Base only).
+        categories: (c.categories ?? []).filter((x: string) => x && (!/ecosystem/i.test(x) || /\bbase\b/i.test(x))),
         genesis_date: c.genesis_date ?? null,
         hashing_algorithm: c.hashing_algorithm ?? null,
         description: c.description?.en ? clip(c.description.en.replace(/<[^>]+>/g, ""), 1000) : null,
@@ -2209,7 +2205,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
           github: c.links?.repos_url?.github?.[0] ?? null,
           subreddit: c.links?.subreddit_url || null,
         },
-        robinhood_chain_contract: c.platforms?.robinhood || null,
+        base_contract: c.platforms?.base || null,
         market: {
           rank: c.market_cap_rank ?? m.market_cap_rank ?? null,
           price_usd: usd(m.current_price),
@@ -2347,7 +2343,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     name: "Crypto sectors (CoinGecko)",
     kind: "data",
     category: "finance",
-    summary: "Crypto categories/sectors (AI, memes, RWA, DeFi, stablecoins, Robinhood Chain…) ranked by market cap or 24h change, with volume and top coins.",
+    summary: "Crypto categories/sectors (AI, memes, RWA, DeFi, stablecoins, Base…) ranked by market cap or 24h change, with volume and top coins.",
     description: "CoinGecko categories with market data. The `id` values work as `category` in coingecko.markets.",
     upstream: CG_UP,
     attribution: CG_ATTR,
@@ -2370,7 +2366,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       const needle = i.query ? String(i.query).toLowerCase() : "";
       return {
         categories: r
-          .filter((c) => (!/ecosystem/i.test(String(c.name)) || /robinhood/i.test(String(c.name))) && (!needle || String(c.name).toLowerCase().includes(needle)))
+          .filter((c) => (!/ecosystem/i.test(String(c.name)) || /\bbase\b/i.test(String(c.name))) && (!needle || String(c.name).toLowerCase().includes(needle)))
           .slice(0, Number(i.limit))
           .map((c) => ({ id: c.id, name: c.name, market_cap_usd: c.market_cap, market_cap_change_24h_pct: round(c.market_cap_change_24h, 2), volume_24h_usd: c.volume_24h, top_coins: c.top_3_coins_id ?? null, updated: c.updated_at })),
       };
@@ -2534,23 +2530,23 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "coingecko.token_price",
-    name: "Robinhood Chain token prices (CoinGecko)",
+    name: "Base token prices (CoinGecko)",
     kind: "data",
-    category: "finance",
-    summary: "USD price, market cap, 24h volume and 24h change for up to 30 Robinhood Chain token contracts (stock tokens, stablecoins, memes) in one call.",
-    description: "CoinGecko token prices by contract address on Robinhood Chain. Tokens CoinGecko does not track come back with price null.",
+    category: "base",
+    summary: "USD price, market cap, 24h volume and 24h change for up to 30 Base token contracts (stablecoins, WETH, cbBTC, memes) in one call.",
+    description: "CoinGecko token prices by contract address on Base. Tokens CoinGecko does not track come back with price null.",
     upstream: CG_UP,
     attribution: CG_ATTR,
     requiresEnv: "COINGECKO_API_KEY",
     inputSchema: {
       type: "object",
       properties: {
-        contracts: { type: "array", description: "Robinhood Chain token contract addresses (max 30)" },
+        contracts: { type: "array", description: "Base token contract addresses (max 30)" },
         vs: { type: "string", default: "usd" },
       },
       required: ["contracts"],
     },
-    example: { contracts: ["0x5fc5360d0400a0fd4f2af552add042d716f1d168", "0x117cc2133c37b721f49de2a7a74833232b3b4c0c"] },
+    example: { contracts: ["0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf"] },
     cacheTtl: 120,
     probe: { everyMinutes: 720 },
     globalDailyLimit: 30,
@@ -2559,7 +2555,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       const list_ = list(i.contracts).map((c) => addr(c, "contract").toLowerCase()).slice(0, 30);
       if (!list_.length) throw new UpstreamError("contracts must not be empty");
       const vs = String(i.vs).toLowerCase();
-      const r = await cg<Record<string, Record<string, number>>>("simple/token_price/robinhood", {
+      const r = await cg<Record<string, Record<string, number>>>("simple/token_price/base", {
         contract_addresses: list_.join(","),
         vs_currencies: vs,
         include_market_cap: true,
@@ -2570,20 +2566,20 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       const rows = list_.map((c) => {
         const x = r[c];
         return x
-          ? { contract: c, price: x[vs] ?? null, market_cap: x[`${vs}_market_cap`] ?? null, volume_24h: x[`${vs}_24h_vol`] ?? null, change_24h_pct: round(x[`${vs}_24h_change`] ?? null, 2), updated: unixIso(x.last_updated_at), explorer: `${RH_EXPLORER}/token/${c}` }
+          ? { contract: c, price: x[vs] ?? null, market_cap: x[`${vs}_market_cap`] ?? null, volume_24h: x[`${vs}_24h_vol`] ?? null, change_24h_pct: round(x[`${vs}_24h_change`] ?? null, 2), updated: unixIso(x.last_updated_at), explorer: `${BASE_EXPLORER}/token/${c}` }
           : { contract: c, price: null, note: "not tracked by CoinGecko" };
       });
-      if (rows.every((x) => x.price === null)) throw new UpstreamError("none of these contracts are tracked by CoinGecko on Robinhood Chain");
-      return { chain: "Robinhood Chain", vs, tokens: rows };
+      if (rows.every((x) => x.price === null)) throw new UpstreamError("none of these contracts are tracked by CoinGecko on Base");
+      return { chain: "Base", vs, tokens: rows };
     },
   },
   {
     slug: "coingecko.nft",
-    name: "Robinhood Chain NFT collections (CoinGecko)",
+    name: "Base NFT collections (CoinGecko)",
     kind: "data",
-    category: "finance",
-    summary: "NFT collections on Robinhood Chain: list them, or one collection's floor price, market cap, 24h volume, owners, supply and 7d/30d changes.",
-    description: "Without `collection`: Robinhood Chain collections tracked by CoinGecko. With `collection` (CoinGecko NFT id or name): its market stats. Collections on other networks are rejected.",
+    category: "base",
+    summary: "NFT collections on Base: list them, or one collection's floor price, market cap, 24h volume, owners, supply and 7d/30d changes.",
+    description: "Without `collection`: Base collections tracked by CoinGecko. With `collection` (CoinGecko NFT id or name): its market stats. Collections on other networks are rejected.",
     upstream: CG_UP,
     attribution: CG_ATTR,
     requiresEnv: "COINGECKO_API_KEY",
@@ -2601,8 +2597,8 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     limits: CG_LIMITS,
     async run(i) {
       if (!i.collection) {
-        const r = await cg<{ id: string; name: string; symbol: string; contract_address: string }[]>("nfts/list", { asset_platform_id: "robinhood", per_page: i.limit, order: "market_cap_usd_desc" });
-        return { chain: "Robinhood Chain", collections: r.map((n) => ({ id: n.id, name: n.name, symbol: n.symbol, contract: n.contract_address, explorer: `${RH_EXPLORER}/token/${n.contract_address}` })) };
+        const r = await cg<{ id: string; name: string; symbol: string; contract_address: string }[]>("nfts/list", { asset_platform_id: "base", per_page: i.limit, order: "market_cap_usd_desc" });
+        return { chain: "Base", collections: r.map((n) => ({ id: n.id, name: n.name, symbol: n.symbol, contract: n.contract_address, explorer: `${BASE_EXPLORER}/token/${n.contract_address}` })) };
       }
       const s = String(i.collection).trim().toLowerCase();
       let id = s;
@@ -2612,9 +2608,9 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         if (!id) throw new UpstreamError(`no NFT collection found for "${i.collection}"`);
       }
       const n = await cg<L>(`nfts/${q(id)}`);
-      if (n.asset_platform_id !== "robinhood") throw new UpstreamError("that collection is not on Robinhood Chain (only Robinhood Chain is covered)");
+      if (n.asset_platform_id !== "base") throw new UpstreamError("that collection is not on Base (only Base is covered)");
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         id: n.id,
         name: n.name,
         symbol: n.symbol,
@@ -2630,18 +2626,18 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         total_supply: n.total_supply ?? null,
         sales_24h: n.one_day_sales ?? null,
         website: n.links?.homepage ?? null,
-        explorer: `${RH_EXPLORER}/token/${n.contract_address}`,
+        explorer: `${BASE_EXPLORER}/token/${n.contract_address}`,
       };
     },
   },
   {
     slug: "coingecko.dex",
-    name: "Robinhood Chain DEX pools (GeckoTerminal)",
+    name: "Base DEX pools (GeckoTerminal)",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain DEX data: trending pools, newest pools, pool search, a token's price/liquidity/top pools, or pool OHLCV candles.",
+    category: "base",
+    summary: "Base DEX data: trending pools, newest pools, pool search, a token's price/liquidity/top pools, or pool OHLCV candles.",
     description:
-      "GeckoTerminal on-chain data for Robinhood Chain only. mode=trending | new: pools; search: pools matching `query` (name, symbol or address); token: token `address` with its top pools; ohlcv: candles for pool `address` (timeframe day/hour/minute).",
+      "GeckoTerminal on-chain data for Base only. mode=trending | new: pools; search: pools matching `query` (name, symbol or address); token: token `address` with its top pools; ohlcv: candles for pool `address` (timeframe day/hour/minute).",
     upstream: CG_UP,
     attribution: CG_ATTR,
     requiresEnv: "COINGECKO_API_KEY",
@@ -2662,11 +2658,11 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     limits: CG_LIMITS,
     async run(i) {
       const lim = Number(i.limit);
-      const net = "robinhood";
+      const net = "base";
       if (i.mode === "search") {
         if (!i.query) throw new UpstreamError("mode=search needs query");
         const r = await cg<{ data: L[] }>("onchain/search/pools", { query: i.query, network: net, include: "dex" });
-        return { chain: "Robinhood Chain", pools: r.data.slice(0, lim).map(cgPool) };
+        return { chain: "Base", pools: r.data.slice(0, lim).map(cgPool) };
       }
       if (i.mode === "token" || i.mode === "ohlcv") {
         if (!i.address) throw new UpstreamError(`mode=${String(i.mode)} needs address`);
@@ -2674,7 +2670,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         if (i.mode === "ohlcv") {
           const r = await cg<{ data: { attributes: { ohlcv_list: number[][] } }; meta?: L }>(`onchain/networks/${net}/pools/${a}/ohlcv/${i.timeframe}`, { limit: lim });
           return {
-            chain: "Robinhood Chain",
+            chain: "Base",
             pool: i.address,
             timeframe: i.timeframe,
             base: r.meta?.base?.symbol ?? null,
@@ -2685,7 +2681,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         const r = await cg<{ data: L; included?: L[] }>(`onchain/networks/${net}/tokens/${a}`, { include: "top_pools" });
         const t = r.data.attributes;
         return {
-          chain: "Robinhood Chain",
+          chain: "Base",
           address: t.address,
           name: t.name,
           symbol: t.symbol,
@@ -2697,31 +2693,31 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
           volume_24h_usd: num(t.volume_usd?.h24),
           coingecko_id: t.coingecko_coin_id ?? null,
           top_pools: (r.included ?? []).filter((x) => x.type === "pool").slice(0, lim).map(cgPool),
-          explorer: `${RH_EXPLORER}/token/${t.address}`,
+          explorer: `${BASE_EXPLORER}/token/${t.address}`,
         };
       }
       const r = await cg<{ data: L[] }>(`onchain/networks/${net}/${i.mode === "new" ? "new_pools" : "trending_pools"}`, { include: "dex" });
-      return { chain: "Robinhood Chain", mode: i.mode, pools: r.data.slice(0, lim).map(cgPool) };
+      return { chain: "Base", mode: i.mode, pools: r.data.slice(0, lim).map(cgPool) };
     },
   },
 
-  // ---------------- Robinhood Chain ----------------
+  // ---------------- Base ----------------
   {
-    slug: "robinhood.status",
-    name: "Robinhood Chain status",
+    slug: "base.status",
+    name: "Base status",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain (chain id 4663) live status: latest block, block time, gas price and base fee, L1 block, node client.",
-    description: "Reads the public Robinhood Chain RPC (a Nitro-based layer 2): chain id, latest block number and timestamp, seconds since that block, transactions in it, gas price and base fee in gwei, and the settlement-layer (L1) block it references.",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    category: "base",
+    summary: "Base (chain id 8453) live status: latest block, block time, gas price and base fee, node client.",
+    description: "Reads the public Base RPC (an OP Stack layer 2 built by Coinbase): chain id, latest block number and timestamp, seconds since that block, transactions in it, gas price and base fee in gwei, and the node client.",
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: { type: "object", properties: {} },
     example: {},
     cacheTtl: 15,
     probe: { everyMinutes: 60 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run() {
-      const [cid, gas, blk, client] = await rhBatch([
+      const [cid, gas, blk, client] = await baseBatch([
         ["eth_chainId", []],
         ["eth_gasPrice", []],
         ["eth_getBlockByNumber", ["latest", false]],
@@ -2729,7 +2725,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       ]);
       const ts = hexNum(blk.timestamp);
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         chain_id: hexNum(cid),
         latest_block: hexNum(blk.number),
         block_time: new Date(ts * 1000).toISOString(),
@@ -2737,21 +2733,20 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         transactions_in_block: blk.transactions?.length ?? null,
         gas_price_gwei: fromUnits(BigInt(gas).toString(), 9),
         base_fee_gwei: blk.baseFeePerGas ? fromUnits(BigInt(blk.baseFeePerGas).toString(), 9) : null,
-        l1_block: blk.l1BlockNumber ? hexNum(blk.l1BlockNumber) : null,
         client: client ?? null,
-        explorer: `${RH_EXPLORER}/block/${hexNum(blk.number)}`,
+        explorer: `${BASE_EXPLORER}/block/${hexNum(blk.number)}`,
       };
     },
   },
   {
-    slug: "robinhood.address",
-    name: "Robinhood Chain address",
+    slug: "base.address",
+    name: "Base address",
     kind: "data",
-    category: "finance",
-    summary: "ETH balance, transaction count and contract-or-wallet status of a Robinhood Chain address, plus balances of up to 10 ERC-20 tokens.",
+    category: "base",
+    summary: "ETH balance, transaction count and contract-or-wallet status of a Base address, plus balances of up to 10 ERC-20 tokens.",
     description: "Uses eth_getBalance, eth_getTransactionCount and eth_getCode, and balanceOf/symbol/decimals for each `tokens` contract, in one batched RPC request. Full history is not available from RPC (open the explorer link).",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: {
       type: "object",
       properties: {
@@ -2760,14 +2755,14 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x8366a39cc670b4001a1121b8f6a443a643e40951", tokens: ["0x5fc5360d0400a0fd4f2af552add042d716f1d168", "0x0bd7d308f8e1639fab988df18a8011f41eacad73"] },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", tokens: ["0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", "0x4200000000000000000000000000000000000006"] },
     cacheTtl: 30,
     probe: { everyMinutes: 120 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const a = addr(i.address);
       const tokens = list(i.tokens).map((t) => addr(t, "token")).slice(0, 10);
-      const res = await rhBatch(
+      const res = await baseBatch(
         [
           ["eth_getBalance", [a, "latest"]],
           ["eth_getTransactionCount", [a, "latest"]],
@@ -2780,10 +2775,10 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         ],
         true,
       );
-      if (res[0] === null) throw new UpstreamError("Robinhood Chain RPC did not return a balance");
+      if (res[0] === null) throw new UpstreamError("Base RPC did not return a balance");
       const code = String(res[2] ?? "0x");
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         address: a,
         eth_balance: fromUnits(res[0], 18),
         wei: BigInt(res[0]).toString(),
@@ -2796,41 +2791,41 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
           const raw = typeof bal === "string" && /^0x[0-9a-f]+$/i.test(bal) ? BigInt(bal).toString() : null;
           return { token: t, symbol: abiString(sym), balance: raw !== null && decimals !== null ? fromUnits(raw, decimals) : null, raw_balance: raw, ...(raw === null ? { error: "not an ERC-20 contract" } : {}) };
         }),
-        explorer: `${RH_EXPLORER}/address/${a}`,
+        explorer: `${BASE_EXPLORER}/address/${a}`,
       };
     },
   },
   {
-    slug: "robinhood.tx",
-    name: "Robinhood Chain transaction",
+    slug: "base.tx",
+    name: "Base transaction",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain transaction by hash: status, block time, from/to, ETH value, fee, gas, method selector and decoded token transfers.",
+    category: "base",
+    summary: "A Base transaction by hash: status, block time, from/to, ETH value, fee, gas, method selector and decoded token transfers.",
     description: "Combines eth_getTransactionByHash, the receipt and the block timestamp; ERC-20 Transfer logs are decoded with token symbols and decimals (ERC-721 transfers show the token id).",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: { type: "object", properties: { hash: { type: "string", description: "0x transaction hash" } }, required: ["hash"] },
-    example: { hash: "0x8ed1279e798b7d5e25ddd56cce7c5b6c229649a7385a1771a2cda9607f9d77b9" },
+    example: { hash: "0xd306bc4edae0f3883ba5eab15ea985e7456ee96a4a8c53a8cb5fae75c1379ee1" },
     cacheTtl: 3600,
     probe: { everyMinutes: 240 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const hash = String(i.hash).trim();
       if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new UpstreamError("hash must be a 0x-prefixed 64-hex-character transaction hash");
-      const [tx, rc] = await rhBatch([
+      const [tx, rc] = await baseBatch([
         ["eth_getTransactionByHash", [hash]],
         ["eth_getTransactionReceipt", [hash]],
       ]);
-      if (!tx) throw new UpstreamError("transaction not found on Robinhood Chain");
+      if (!tx) throw new UpstreamError("transaction not found on Base");
       const transferLogs = (rc?.logs ?? []).filter((l: L) => l.topics?.[0] === TRANSFER_TOPIC && l.topics.length >= 3).slice(0, 50);
       const [blk, transfers] = await Promise.all([
-        tx.blockNumber ? rh("eth_getBlockByNumber", [tx.blockNumber, false]).catch(() => null) : Promise.resolve(null),
-        rhTransfers(transferLogs),
+        tx.blockNumber ? baseRpc("eth_getBlockByNumber", [tx.blockNumber, false]).catch(() => null) : Promise.resolve(null),
+        baseTransfers(transferLogs),
       ]);
       const gasUsed = rc?.gasUsed ? BigInt(rc.gasUsed) : null;
       const price = BigInt(rc?.effectiveGasPrice ?? tx.gasPrice ?? "0x0");
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         hash,
         status: rc ? (rc.status === "0x1" ? "success" : "failed") : "pending",
         block: tx.blockNumber ? hexNum(tx.blockNumber) : null,
@@ -2847,19 +2842,19 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         method_selector: tx.input && tx.input.length >= 10 ? tx.input.slice(0, 10) : null,
         log_count: rc?.logs?.length ?? 0,
         token_transfers: transfers.map((t) => ({ token: t.token, symbol: t.symbol, from: t.from, to: t.to, amount: t.amount, raw_amount: t.raw_amount, token_id: t.token_id, log_index: t.log_index })),
-        explorer: `${RH_EXPLORER}/tx/${hash}`,
+        explorer: `${BASE_EXPLORER}/tx/${hash}`,
       };
     },
   },
   {
-    slug: "robinhood.block",
-    name: "Robinhood Chain block",
+    slug: "base.block",
+    name: "Base block",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain block (latest or by number): time, transaction count, gas used, base fee, L1 block, and optionally its transactions.",
+    category: "base",
+    summary: "A Base block (latest or by number): time, transaction count, gas used, base fee, and optionally its transactions.",
     description: "eth_getBlockByNumber with optional transaction list (hash, from, to, ETH value, method selector).",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: {
       type: "object",
       properties: {
@@ -2871,51 +2866,50 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     example: { include_transactions: true, limit: 3 },
     cacheTtl: 15,
     probe: { everyMinutes: 120 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const full = !!i.include_transactions;
-      const b = await rh("eth_getBlockByNumber", [blockTag(i.number), full]);
+      const b = await baseRpc("eth_getBlockByNumber", [blockTag(i.number), full]);
       if (!b) throw new UpstreamError("block not found (not produced yet?)");
       const n = hexNum(b.number);
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         number: n,
         hash: b.hash,
         time: new Date(hexNum(b.timestamp) * 1000).toISOString(),
         transaction_count: b.transactions?.length ?? 0,
         gas_used: hexNum(b.gasUsed),
         base_fee_gwei: b.baseFeePerGas ? fromUnits(BigInt(b.baseFeePerGas).toString(), 9) : null,
-        l1_block: b.l1BlockNumber ? hexNum(b.l1BlockNumber) : null,
         size_bytes: hexNum(b.size),
         transactions: full
           ? (b.transactions as L[]).slice(0, Number(i.limit)).map((t) => ({ hash: t.hash, from: t.from, to: t.to, value_eth: fromUnits(t.value, 18), type: hexNum(t.type), method_selector: t.input && t.input.length >= 10 ? t.input.slice(0, 10) : null }))
           : undefined,
-        explorer: `${RH_EXPLORER}/block/${n}`,
+        explorer: `${BASE_EXPLORER}/block/${n}`,
       };
     },
   },
   {
-    slug: "robinhood.token",
-    name: "Robinhood Chain ERC-20 token",
+    slug: "base.token",
+    name: "Base ERC-20 token",
     kind: "data",
-    category: "finance",
-    summary: "Name, symbol, decimals and total supply of a Robinhood Chain token (stablecoins, WETH, stock tokens like SPY), and optionally one holder's balance.",
+    category: "base",
+    summary: "Name, symbol, decimals and total supply of a Base token (stablecoins, WETH, cbBTC, AERO), and optionally one holder's balance.",
     description: "Reads name(), symbol(), decimals(), totalSupply() and balanceOf(holder) on-chain in one batched RPC request.",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: {
       type: "object",
       properties: { contract: { type: "string", description: "Token contract address" }, holder: { type: "string", description: "Optional address to get a balance for" } },
       required: ["contract"],
     },
-    example: { contract: "0x5fc5360d0400a0fd4f2af552add042d716f1d168" },
+    example: { contract: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913" },
     cacheTtl: 600,
     probe: { everyMinutes: 240 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const t = addr(i.contract, "contract");
       const holder = i.holder ? addr(i.holder, "holder") : null;
-      const [name, symbol, dec, supply, bal] = await rhBatch(
+      const [name, symbol, dec, supply, bal] = await baseBatch(
         [
           ["eth_call", [{ to: t, data: "0x06fdde03" }, "latest"]],
           ["eth_call", [{ to: t, data: "0x95d89b41" }, "latest"]],
@@ -2926,10 +2920,10 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         true,
       );
       const ok = (h: unknown) => typeof h === "string" && /^0x[0-9a-f]+$/i.test(h);
-      if (!ok(supply)) throw new UpstreamError("not an ERC-20 token contract on Robinhood Chain");
+      if (!ok(supply)) throw new UpstreamError("not an ERC-20 token contract on Base");
       const decimals = ok(dec) ? Number(BigInt(dec)) : null;
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         contract: t,
         name: abiString(name),
         symbol: abiString(symbol),
@@ -2937,38 +2931,38 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
         total_supply: decimals !== null ? fromUnits(supply, decimals) : null,
         total_supply_raw: BigInt(supply).toString(),
         ...(holder ? { holder, holder_balance: ok(bal) && decimals !== null ? fromUnits(bal, decimals) : null } : {}),
-        explorer: `${RH_EXPLORER}/token/${t}`,
+        explorer: `${BASE_EXPLORER}/token/${t}`,
       };
     },
   },
   {
-    slug: "robinhood.transfers",
-    name: "Robinhood Chain token transfers",
+    slug: "base.transfers",
+    name: "Base token transfers",
     kind: "data",
-    category: "finance",
-    summary: "Recent ERC-20/721 Transfer events on Robinhood Chain over the last N blocks, for one token and/or one address (sent or received), newest first.",
-    description: "eth_getLogs for the Transfer event over a recent block window (default 500, max 5,000 blocks; the RPC refuses queries matching over 10,000 logs, so narrow the window for busy tokens). Amounts are decoded with each token's decimals.",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    category: "base",
+    summary: "Recent ERC-20/721 Transfer events on Base over the last N blocks, for one token and/or one address (sent or received), newest first.",
+    description: "eth_getLogs for the Transfer event over a recent block window (default 100, max 2,000 blocks, 2 seconds each; the RPC refuses queries matching over 20,000 logs, so keep the window small for busy tokens like USDC). Amounts are decoded with each token's decimals.",
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: {
       type: "object",
       properties: {
         token: { type: "string", description: "Token contract to filter on" },
         address: { type: "string", description: "Wallet to filter on (as sender or recipient)" },
-        blocks: { type: "integer", minimum: 1, maximum: 5000, default: 500, description: "How many recent blocks to scan" },
+        blocks: { type: "integer", minimum: 1, maximum: 2000, default: 100, description: "How many recent blocks to scan (2 seconds each)" },
         to_block: { type: "integer", minimum: 0, description: "End of the window; default latest" },
         limit: { type: "integer", minimum: 1, maximum: 200, default: 25 },
       },
     },
-    example: { token: "0x5fc5360d0400a0fd4f2af552add042d716f1d168", blocks: 200, limit: 3 },
+    example: { token: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", blocks: 200, limit: 3 },
     cacheTtl: 30,
     probe: { everyMinutes: 120, weight: 2 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const token = i.token ? addr(i.token, "token") : undefined;
       const who = i.address ? addr(i.address) : null;
       if (!token && !who) throw new UpstreamError("give token and/or address");
-      const end = i.to_block !== undefined ? Number(i.to_block) : await rhLogHead();
+      const end = i.to_block !== undefined ? Number(i.to_block) : await baseLogHead();
       const start = Math.max(0, end - Number(i.blocks) + 1);
       const range = { fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}`, ...(token ? { address: token } : {}) };
       const queries: LogFilter[] = who
@@ -2977,61 +2971,59 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
             { ...range, topics: [TRANSFER_TOPIC, null, `0x${addrWord(who)}`] },
           ]
         : [{ ...range, topics: [TRANSFER_TOPIC] }];
-      const got = await rhLogs(queries);
+      const got = await baseLogs(queries);
       const logs = got.logs
         .filter((l) => l.topics?.length >= 3)
         .sort((a, b) => hexNum(b.blockNumber) - hexNum(a.blockNumber) || hexNum(b.logIndex) - hexNum(a.logIndex));
-      const rows = await rhTransfers(logs.slice(0, Number(i.limit)));
+      const rows = await baseTransfers(logs.slice(0, Number(i.limit)));
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         from_block: start,
         to_block: end,
         matched: logs.length,
         source: got.source,
-        ...(got.truncated ? { note: "Blockscout fallback returns at most 1,000 logs (oldest first); narrow the blocks window for the newest ones" } : {}),
-        transfers: rows.map((r) => ({ ...r, direction: who ? (r.from?.toLowerCase() === who.toLowerCase() ? "out" : "in") : undefined, explorer: `${RH_EXPLORER}/tx/${r.tx}` })),
+                transfers: rows.map((r) => ({ ...r, direction: who ? (r.from?.toLowerCase() === who.toLowerCase() ? "out" : "in") : undefined, explorer: `${BASE_EXPLORER}/tx/${r.tx}` })),
       };
     },
   },
   {
-    slug: "robinhood.logs",
-    name: "Robinhood Chain event logs",
+    slug: "base.logs",
+    name: "Base event logs",
     kind: "data",
-    category: "finance",
-    summary: "Raw event logs emitted by a Robinhood Chain contract (optionally one event topic) over a recent block window, newest first.",
-    description: "eth_getLogs for any contract/event (topic0 = keccak hash of the event signature). Window defaults to the last 500 blocks, max 5,000.",
-    upstream: RH_UP,
-    attribution: RH_ATTR,
+    category: "base",
+    summary: "Raw event logs emitted by a Base contract (optionally one event topic) over a recent block window, newest first.",
+    description: "eth_getLogs for any contract/event (topic0 = keccak hash of the event signature). Window defaults to the last 100 blocks (about 3 minutes), max 2,000.",
+    upstream: BASE_UP,
+    attribution: BASE_ATTR,
     inputSchema: {
       type: "object",
       properties: {
         address: { type: "string", description: "Contract address" },
         topic0: { type: "string", description: "Event signature hash" },
-        blocks: { type: "integer", minimum: 1, maximum: 5000, default: 500 },
+        blocks: { type: "integer", minimum: 1, maximum: 2000, default: 100 },
         to_block: { type: "integer", minimum: 0 },
         limit: { type: "integer", minimum: 1, maximum: 500, default: 25 },
       },
       required: ["address"],
     },
-    example: { address: "0x0bd7d308f8e1639fab988df18a8011f41eacad73", blocks: 100, limit: 3 },
+    example: { address: "0x4200000000000000000000000000000000000006", blocks: 100, limit: 3 },
     cacheTtl: 30,
     probe: { everyMinutes: 240, weight: 2 },
-    limits: RH_LIMITS,
+    limits: BASE_LIMITS,
     async run(i) {
       const a = addr(i.address);
-      const end = i.to_block !== undefined ? Number(i.to_block) : await rhLogHead();
+      const end = i.to_block !== undefined ? Number(i.to_block) : await baseLogHead();
       const start = Math.max(0, end - Number(i.blocks) + 1);
-      const got = await rhLogs([{ address: a, fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}`, ...(i.topic0 ? { topics: [String(i.topic0)] } : {}) }]);
+      const got = await baseLogs([{ address: a, fromBlock: `0x${start.toString(16)}`, toBlock: `0x${end.toString(16)}`, ...(i.topic0 ? { topics: [String(i.topic0)] } : {}) }]);
       const sorted = got.logs.sort((x, y) => hexNum(y.blockNumber) - hexNum(x.blockNumber) || hexNum(y.logIndex) - hexNum(x.logIndex));
       return {
-        chain: "Robinhood Chain",
+        chain: "Base",
         address: a,
         from_block: start,
         to_block: end,
         matched: sorted.length,
         source: got.source,
-        ...(got.truncated ? { note: "Blockscout fallback returns at most 1,000 logs (oldest first); narrow the blocks window for the newest ones" } : {}),
-        logs: sorted.slice(0, Number(i.limit)).map((l) => ({ block: hexNum(l.blockNumber), tx: l.transactionHash, log_index: hexNum(l.logIndex), topics: l.topics, data: l.data, explorer: `${RH_EXPLORER}/tx/${l.transactionHash}` })),
+                logs: sorted.slice(0, Number(i.limit)).map((l) => ({ block: hexNum(l.blockNumber), tx: l.transactionHash, log_index: hexNum(l.logIndex), topics: l.topics, data: l.data, explorer: `${BASE_EXPLORER}/tx/${l.transactionHash}` })),
       };
     },
   },

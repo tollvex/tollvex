@@ -1,8 +1,8 @@
 import "server-only";
 import { findCountry, getJson, imfSeries, q, UpstreamError, type BuiltinTool } from "./shared";
 
-/** On-chain and DeFi tools cover Robinhood Chain only (DefiLlama's chain name). */
-const RH_CHAIN = "Robinhood Chain";
+/** On-chain and DeFi tools cover Base only (DefiLlama's chain name). */
+const BASE_CHAIN = "Base";
 
 const IMF_ALIASES: Record<string, string> = {
   gdp_growth: "NGDP_RPCH",
@@ -90,7 +90,7 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     slug: "crypto.price",
     name: "Crypto spot price",
     kind: "api",
-    category: "finance",
+    category: "base",
     summary: "Spot prices for crypto assets by ticker symbol (BTC, ETH, SOL…).",
     description: "Coinbase public spot price API.",
     upstream: "Coinbase",
@@ -125,7 +125,7 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
     slug: "crypto.ticker",
     name: "Crypto 24h market stats",
     kind: "data",
-    category: "finance",
+    category: "base",
     summary: "Last price, 24h open/high/low, change, VWAP and volume for a crypto pair.",
     description: "Kraken public ticker. Pass a symbol (BTC, ETH, SOL…) and quote currency.",
     upstream: "Kraken",
@@ -160,43 +160,43 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "defi.chains",
-    name: "Robinhood Chain DeFi TVL",
+    name: "Base DeFi TVL",
     kind: "data",
-    category: "finance",
-    summary: "Total value locked on Robinhood Chain: today, 1/7/30-day change and daily history.",
-    description: "DefiLlama data for Robinhood Chain (chain id 4663). Rank is its position by TVL among all chains DefiLlama tracks.",
+    category: "base",
+    summary: "Total value locked on Base: today, 1/7/30-day change and daily history.",
+    description: "DefiLlama data for Base (chain id 8453). Rank is its position by TVL among all chains DefiLlama tracks.",
     upstream: "DefiLlama",
     inputSchema: { type: "object", properties: { days: { type: "integer", default: 30, minimum: 1, maximum: 365, description: "Days of daily history to return" } } },
     example: { days: 7 },
     async run({ days }) {
       const [all, hist] = await Promise.all([
         getJson<{ name: string; tvl: number }[]>("https://api.llama.fi/v2/chains"),
-        getJson<{ date: number; tvl: number }[]>(`https://api.llama.fi/v2/historicalChainTvl/${q(RH_CHAIN)}`),
+        getJson<{ date: number; tvl: number }[]>(`https://api.llama.fi/v2/historicalChainTvl/${q(BASE_CHAIN)}`),
       ]);
       const ranked = all.sort((a, b) => b.tvl - a.tvl);
-      const i = ranked.findIndex((c) => c.name === RH_CHAIN);
-      if (i < 0 || !hist.length) throw new UpstreamError("DefiLlama has no Robinhood Chain data right now");
+      const i = ranked.findIndex((c) => c.name === BASE_CHAIN);
+      if (i < 0 || !hist.length) throw new UpstreamError("DefiLlama has no Base data right now");
       const now = ranked[i].tvl;
       const ago = (d: number) => hist[hist.length - 1 - d]?.tvl;
       const pct = (old: number | undefined) => (old ? Math.round(((now - old) / old) * 10_000) / 100 : null);
       return {
-        chain: RH_CHAIN,
-        chain_id: 4663,
+        chain: BASE_CHAIN,
+        chain_id: 8453,
         tvl_usd: Math.round(now),
         rank_among_chains: i + 1,
         change_pct: { "1d": pct(ago(1)), "7d": pct(ago(7)), "30d": pct(ago(30)) },
         history: hist.slice(-Number(days)).map((h) => ({ date: new Date(h.date * 1000).toISOString().slice(0, 10), tvl_usd: Math.round(h.tvl) })),
-        url: "https://defillama.com/chain/robinhood-chain",
+        url: "https://defillama.com/chain/base",
       };
     },
   },
   {
     slug: "defi.protocol",
-    name: "Robinhood Chain DeFi protocols",
+    name: "Base DeFi protocols",
     kind: "api",
-    category: "finance",
-    summary: "DeFi protocols on Robinhood Chain ranked by TVL there, or one protocol's Robinhood Chain TVL.",
-    description: "DefiLlama data, Robinhood Chain only. Leave `protocol` empty for the ranking (optionally by category), or pass a DefiLlama slug such as morpho-blue.",
+    category: "base",
+    summary: "DeFi protocols on Base ranked by TVL there, or one protocol's Base TVL.",
+    description: "DefiLlama data, Base only. Leave `protocol` empty for the ranking (optionally by category), or pass a DefiLlama slug such as morpho-blue.",
     upstream: "DefiLlama",
     inputSchema: {
       type: "object",
@@ -212,19 +212,19 @@ export const FINANCE_TOOLS: BuiltinTool[] = [
         "https://api.llama.fi/protocols",
         { timeoutMs: 20_000 },
       );
-      const onRh = all
-        .filter((p) => p.chains?.includes(RH_CHAIN))
-        .map((p) => ({ name: p.name, slug: p.slug, category: p.category, tvl_usd: Math.round(p.chainTvls?.[RH_CHAIN] ?? 0), website: p.url ?? null, defillama_url: `https://defillama.com/protocol/${p.slug}` }))
+      const onBase = all
+        .filter((p) => p.chains?.includes(BASE_CHAIN))
+        .map((p) => ({ name: p.name, slug: p.slug, category: p.category, tvl_usd: Math.round(p.chainTvls?.[BASE_CHAIN] ?? 0), website: p.url ?? null, defillama_url: `https://defillama.com/protocol/${p.slug}` }))
         .sort((a, b) => b.tvl_usd - a.tvl_usd);
       if (protocol) {
         const s = String(protocol).toLowerCase();
-        const i = onRh.findIndex((p) => p.slug === s || p.name.toLowerCase() === s);
-        if (i < 0) throw new UpstreamError(`"${protocol}" is not listed on Robinhood Chain by DefiLlama`);
-        return { chain: RH_CHAIN, rank_on_chain: i + 1, ...onRh[i] };
+        const i = onBase.findIndex((p) => p.slug === s || p.name.toLowerCase() === s);
+        if (i < 0) throw new UpstreamError(`"${protocol}" is not listed on Base by DefiLlama`);
+        return { chain: BASE_CHAIN, rank_on_chain: i + 1, ...onBase[i] };
       }
       const cat = category ? String(category).toLowerCase() : "";
-      const rows = onRh.filter((p) => !cat || p.category?.toLowerCase() === cat);
-      return { chain: RH_CHAIN, protocols_on_chain: onRh.length, protocols: rows.slice(0, Number(limit)).map((p, i) => ({ rank: i + 1, ...p })) };
+      const rows = onBase.filter((p) => !cat || p.category?.toLowerCase() === cat);
+      return { chain: BASE_CHAIN, protocols_on_chain: onBase.length, protocols: rows.slice(0, Number(limit)).map((p, i) => ({ rank: i + 1, ...p })) };
     },
   },
   {

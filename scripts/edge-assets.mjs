@@ -26,6 +26,6 @@ for (const f of readdirSync(APP, { recursive: true }).map((x) => String(x).repla
   for (const seg of meta.segmentPaths ?? []) put(`__p/${name}/${segmentFile(seg)}`, readFileSync(`${src}.segments${seg}.segment.rsc`));
   pages.push(name === "index" ? "/" : `/${name}`);
 }
-for (const must of ["/", "/market", "/docs", "/quantum", "/login", "/signup"]) if (!pages.includes(must)) throw new Error(`${must} was not prerendered`);
+for (const must of ["/", "/market", "/docs", "/base", "/quantum", "/login", "/signup"]) if (!pages.includes(must)) throw new Error(`${must} was not prerendered`);
 writeFileSync(".open-next/edge-pages.json", JSON.stringify(pages.sort()));
 console.log(`edge: ${pages.length} prerendered pages`);

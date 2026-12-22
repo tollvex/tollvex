@@ -4,14 +4,12 @@ import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
-import { TOKEN, tokenExplorerUrl } from "@/lib/token";
 import { CodeBlock, CommandLine } from "@/components/code";
 import { BellDemo } from "@/components/landing/bell-demo";
 import { CatalogTabs, type CatalogTab } from "@/components/landing/catalog-tabs";
 import { Divide, DotScene, HeroScene } from "@/components/landing/dot-scene";
 import { Odometer } from "@/components/landing/odometer";
 import { Steps } from "@/components/landing/steps";
-import { TokenCard } from "@/components/landing/token-card";
 import { ToolField } from "@/components/landing/tool-field";
 import { KeyButton } from "@/components/page-head";
 import { ServiceCount } from "@/components/service-count";
@@ -21,6 +19,7 @@ const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 
 /** Catalog tabs of the home page, with the tools to show first. The rest of each row fills up from the catalog. */
 const TABS: { id: string; label: string; first: string[] }[] = [
+  { id: "base", label: "Base", first: ["base.gas", "basename.resolve", "dexscreener.base", "base.swap_quote", "alchemy.portfolio", "sourcify.contract"] },
   { id: "quantum", label: "Quantum", first: ["quantum.run", "quantum.random", "pqc.check", "quantum.simulate", "quantum.algorithms", "quantum.bb84"] },
   { id: "research", label: "Research", first: ["web.search", "news.search", "arxiv.search", "skill.research_brief", "web.render", "pubmed.search"] },
   { id: "finance", label: "Finance", first: ["fx.rates", "crypto.price", "sec.filings", "macro.indicator", "treasury.rates", "polymarket.markets"] },
@@ -39,6 +38,10 @@ const STEPS = [
 ];
 
 const FAQ = [
+  {
+    q: "Which chain do the onchain tools cover?",
+    a: "Base, and only Base (chain id 8453): wallets, tokens, DEX pools, gas, contracts, Basenames and swap quotes. The tools only read. Tollvex never holds a key, signs or sends a transaction.",
+  },
   {
     q: "Is the quantum part real?",
     a: "Yes, and every result says which kind it is. quantum.run executes on IBM quantum processors. quantum.random reads a hardware source at the Australian National University. The simulator computes exact quantum mechanics on classical servers and is labelled as a simulator.",
@@ -98,26 +101,21 @@ export default async function Home() {
             className="hero-in max-w-[9ch] text-balance text-[2.9rem] font-bold leading-[1.02] tracking-[-0.035em] sm:max-w-none sm:leading-[0.98] sm:tracking-[-0.045em] sm:text-7xl lg:text-[5.25rem]"
             style={{ animationDelay: "2.7s" }}
           >
-            AI agents, meet quantum.
+            AI agents, on Base.
           </h1>
           <p className="hero-in mt-6 max-w-lg text-balance text-lg leading-relaxed text-muted sm:text-xl" style={{ animationDelay: "2.85s" }}>
-            Give your AI agent {tools.length} tools, {models.length} models and a real quantum computer. Free, over MCP or REST.
+            Give your agent Base onchain data, swap quotes and Basenames, plus {tools.length} tools, {models.length} models and a real quantum computer. Free, over MCP or REST.
           </p>
           <div className="hero-in pointer-events-auto mt-8 flex flex-col items-center gap-3 sm:flex-row" style={{ animationDelay: "3s" }}>
             <KeyButton className="h-12 px-6! text-base!" />
-            <ButtonLink href="/market" variant="ghost" className="h-12 bg-white px-6! text-base!">
-              Browse the tools
+            <ButtonLink href="/base" variant="ghost" className="h-12 bg-white px-6! text-base!">
+              Explore Base
             </ButtonLink>
           </div>
         </div>
       </section>
 
       <Divide kind={0} />
-      {TOKEN.address && (
-        <section className="mx-auto max-w-2xl px-6 pb-20 md:pb-28">
-          <TokenCard address={TOKEN.address} explorerUrl={tokenExplorerUrl(TOKEN.address)} launchUrl={TOKEN.launchUrl} />
-        </section>
-      )}
       <section className="mx-auto max-w-6xl px-6 pb-12 pt-4 md:pb-16">
         <p className="max-w-5xl text-balance text-4xl font-bold leading-[1.1] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
           <Odometer value={tools.length} /> tools your agent can call, all behind{" "}
@@ -125,7 +123,7 @@ export default async function Home() {
         </p>
         <p className="mt-8 text-lg text-muted">Every dot below is one of them. Pick a dot to open the tool.</p>
       </section>
-      <ToolField slugs={tools.map((t) => t.slug)} highlight={tools.flatMap((t, i) => (t.category === "quantum" ? [i] : []))} />
+      <ToolField slugs={tools.map((t) => t.slug)} highlight={tools.flatMap((t, i) => (t.category === "base" ? [i] : []))} />
 
       <Divide kind={2} />
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-4 lg:grid-cols-2">
@@ -153,6 +151,28 @@ export default async function Home() {
         <div className="mt-12">
           <CatalogTabs tabs={tabs} />
         </div>
+      </section>
+
+      <Divide kind={2} />
+      <section className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-[1fr_1.35fr] lg:items-center">
+        <div>
+          <h2 className={H2}>Base, read in one call</h2>
+          <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
+            Ask what a wallet holds, what gas costs right now, who owns a Basename or what a swap would return. Your agent reads Base directly, and never signs a thing.
+          </p>
+          <p className="mt-8">
+            <Link href="/base" className="font-medium text-toll hover:underline">
+              All Base tools →
+            </Link>
+          </p>
+        </div>
+        <CodeBlock
+          title="Base gas right now"
+          code={`curl ${base}/api/v1/tools/base.gas/run \\
+  -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
+  -H "content-type: application/json" \\
+  -d '{"input":{}}'`}
+        />
       </section>
 
       <Divide kind={0} />

@@ -3,8 +3,8 @@ import { USER_AGENT } from "../net";
 import { getJson, q, UpstreamError, type BuiltinTool } from "./shared";
 
 /*
- * Robinhood Chain (chain id 4663) indexer and market-data tools: Blockscout PRO API, Alchemy,
- * Codex (codex.io) and Zerion. Robinhood Chain is the only chain covered: every request is pinned
+ * Base (chain id 8453) indexer and market-data tools: Alchemy, plus Blockscout PRO, Codex (codex.io)
+ * and Zerion (built, but not offered: see BLOCKED_IN_PRODUCTION in index.ts). Base is the only chain covered: every request is pinned
  * to it and anything about other networks is dropped from responses.
  * Keys are read only inside run() via process.env, sent as headers where the upstream allows,
  * and scrubbed (raw and URL-encoded) from every error message. Nothing returned contains a key.
@@ -15,8 +15,8 @@ import { getJson, q, UpstreamError, type BuiltinTool } from "./shared";
 type L = any;
 type Params = Record<string, unknown>;
 
-const CHAIN = "Robinhood Chain";
-const EXPLORER = "https://robinhoodchain.blockscout.com";
+const CHAIN = "Base";
+const EXPLORER = "https://basescan.org";
 const txLink = (h: unknown) => (h ? `${EXPLORER}/tx/${h}` : null);
 const addrLink = (a: unknown) => (a ? `${EXPLORER}/address/${a}` : null);
 const tokenLink = (a: unknown) => (a ? `${EXPLORER}/token/${a}` : null);
@@ -80,7 +80,7 @@ const list = (v: unknown): string[] =>
 
 function addr(v: unknown, field = "address"): string {
   const s = String(v ?? "").trim();
-  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) throw new UpstreamError(`${field} must be a 0x-prefixed 40-hex-character Robinhood Chain address`);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) throw new UpstreamError(`${field} must be a 0x-prefixed 40-hex-character Base address`);
   return s.toLowerCase();
 }
 /** Token/pair address, or a 32-byte pool id (v4-style pools are identified that way). */
@@ -158,16 +158,16 @@ const url = (u: unknown) => (typeof u === "string" && /^https?:\/\//.test(u) ? u
 // Blockscout PRO API
 // =====================================================================
 
-const BS_UP = "Blockscout PRO API (Robinhood Chain explorer indexer)";
-const BS_ATTR = "Data: Blockscout (blockscout.com), Robinhood Chain explorer robinhoodchain.blockscout.com.";
+const BS_UP = "Blockscout PRO API (Base explorer indexer)";
+const BS_ATTR = "Data: Blockscout (blockscout.com).";
 const BS_LIMITS =
   "Free Blockscout PRO plan: 100,000 credits/day and 5 requests/second (docs; verified via x-credits-remaining / x-ratelimit headers). One REST call costs about 10-30 credits (measured). Pages are fixed at 50 items; follow next_cursor for more. Verified source/ABI exists only for contracts someone verified on the explorer.";
-const BS_BASE = "https://api.blockscout.com/4663/api";
+const BS_BASE = "https://api.blockscout.com/8453/api";
 
 async function bs<T = L>(path: string, params: Params = {}): Promise<T> {
   const key = need("BLOCKSCOUT_API_KEY");
   return keyed(key, () => getJson<T>(`${BS_BASE}/v2/${path}?${qs({ ...params, apikey: key })}`, { timeoutMs: 25_000 }), (m) => {
-    if (m === "not found") return "not found on Robinhood Chain (Blockscout)";
+    if (m === "not found") return "not found on Base (Blockscout)";
     if (/HTTP 422/.test(m)) return "Blockscout rejected the input (check the address, hash or filter)";
     if (/HTTP 4(01|03)/.test(m)) return "Blockscout refused the API key";
     if (/HTTP 429/.test(m)) return "Blockscout rate limit or daily credits exhausted; retry later";
@@ -266,16 +266,16 @@ function bsSummary(s: L): string {
 // Alchemy
 // =====================================================================
 
-const AL_UP = "Alchemy (robinhood-mainnet)";
+const AL_UP = "Alchemy (base-mainnet)";
 const AL_ATTR = "Data: Alchemy (alchemy.com).";
 const AL_LIMITS =
-  "Alchemy free tier (docs): 30M compute units/month. On robinhood-mainnet the free key has alchemy_getAssetTransfers, token balances/metadata, NFT API v3 (owners, collections, metadata), current token prices by address and the Portfolio tokens/NFTs endpoints (verified). Refused or unsupported here (verified): historical token prices, transaction-history Data API, NFT floor prices, spam-contract check, NFT sales (deprecated), asset-change simulation (internal error), trace_* (not on this network), debug_* (paid tiers), and eth_getLogs beyond a 10-block range.";
-const AL_NET = "robinhood-mainnet";
+  "Alchemy free tier (docs): 30M compute units/month. Used on base-mainnet: alchemy_getAssetTransfers, token balances/metadata, NFT API v3 (owners, collections, metadata), token prices by address (current and historical) and the Portfolio tokens/NFTs endpoints. Not used: transaction-history Data API (internal error when tested), debug_* (paid tiers) and eth_getLogs beyond a 10-block range on the free tier.";
+const AL_NET = "base-mainnet";
 
 async function alRpc<T = L>(method: string, params: unknown[]): Promise<T> {
   const key = need("ALCHEMY_API_KEY");
   const r = await keyed(key, () =>
-    getJson<L>(`https://robinhood-mainnet.g.alchemy.com/v2/${key}`, {
+    getJson<L>(`https://base-mainnet.g.alchemy.com/v2/${key}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -287,7 +287,7 @@ async function alRpc<T = L>(method: string, params: unknown[]): Promise<T> {
 }
 async function alNft<T = L>(path: string, params: Params): Promise<T> {
   const key = need("ALCHEMY_API_KEY");
-  return keyed(key, () => getJson<T>(`https://robinhood-mainnet.g.alchemy.com/nft/v3/${key}/${path}?${qs(params)}`, { timeoutMs: 20_000 }), (m) =>
+  return keyed(key, () => getJson<T>(`https://base-mainnet.g.alchemy.com/nft/v3/${key}/${path}?${qs(params)}`, { timeoutMs: 20_000 }), (m) =>
     /HTTP 400/.test(m) ? `Alchemy NFT API: ${clip(m.replace(/^.*?"message":"?/, "").replace(/"?\}+$/, ""), 160)}` : undefined,
   );
 }
@@ -301,7 +301,7 @@ async function alApi<T = L>(path: string, body?: unknown): Promise<T> {
   );
 }
 
-/** USD prices for Robinhood Chain token addresses (25 per request). */
+/** USD prices for Base token addresses (25 per request). */
 async function alPrices(addresses: string[]): Promise<Map<string, { usd: number | null; updated: string | null }>> {
   const out = new Map<string, { usd: number | null; updated: string | null }>();
   const chunks: string[][] = [];
@@ -354,8 +354,8 @@ const alContractRow = (c: L) => ({
 const CX_UP = "Codex GraphQL API (codex.io)";
 const CX_ATTR = "Data: Codex (codex.io).";
 const CX_LIMITS =
-  "Codex free plan (docs): 10,000 compute units per month, 5 requests/second, so calls are capped per day here. Included and verified on Robinhood Chain: token filters/search/trending, token info and prices (current and historical), OHLCV bars, swap events for a token, pair or wallet, pair stats and network stats. Refused on the free plan (verified 'Not authorized: please upgrade'): token holders, wallet balances, wallet stats/PnL, wallet filters and top traders; websockets, webhooks and launchpad events are paid-only (docs).";
-const CX_NET = 4663;
+  "Codex free plan (docs): 10,000 compute units per month, 5 requests/second, so calls are capped per day here. Included and verified on Base: token filters/search/trending, token info and prices (current and historical), OHLCV bars, swap events for a token, pair or wallet, pair stats and network stats. Refused on the free plan (verified 'Not authorized: please upgrade'): token holders, wallet balances, wallet stats/PnL, wallet filters and top traders; websockets, webhooks and launchpad events are paid-only (docs).";
+const CX_NET = 8453;
 
 async function cx<T = L>(query: string, variables: Params = {}): Promise<T> {
   const key = need("CODEX_API_KEY");
@@ -468,7 +468,7 @@ function cxTokenRow(r: L) {
 const ZR_UP = "Zerion API";
 const ZR_ATTR = "Data: Zerion (zerion.io).";
 const ZR_LIMITS =
-  "Zerion demo/free key: 300 requests per day and 1 request/second for the whole key (verified from ratelimit-org-* headers). Zerion also throttles shared Cloudflare egress IPs, so calls can return 429 with quota left (verified Dec 2026); so every tool here makes one request and is capped per day. All queries are filtered to Robinhood Chain. Fresh wallets can answer 202 (still indexing) or 503 (PnL being computed); retry after ~10 s. NFT positions on Robinhood Chain stayed 'processing' with no data in testing, so no NFT tool is offered.";
+  "Zerion demo/free key: 300 requests per day and 1 request/second for the whole key (verified from ratelimit-org-* headers). Zerion also throttles shared Cloudflare egress IPs, so calls can return 429 with quota left (verified Dec 2026); so every tool here makes one request and is capped per day. All queries are filtered to Base. Fresh wallets can answer 202 (still indexing) or 503 (PnL being computed); retry after ~10 s. NFT positions on Base stayed 'processing' with no data in testing, so no NFT tool is offered.";
 
 async function zr(path: string, params: Params = {}): Promise<{ status: number; body: L }> {
   const key = need("ZERION_API_KEY");
@@ -502,9 +502,9 @@ async function zr(path: string, params: Params = {}): Promise<{ status: number; 
   });
 }
 
-/** Robinhood Chain implementation of a Zerion fungible (address + decimals). */
-const zrImpl = (f: L) => (f?.implementations ?? []).find((i: L) => i.chain_id === "robinhood") ?? null;
-/** Zerion names the native coin after its home network; on Robinhood Chain it is plain Ether. */
+/** Base implementation of a Zerion fungible (address + decimals). */
+const zrImpl = (f: L) => (f?.implementations ?? []).find((i: L) => i.chain_id === "base") ?? null;
+/** Zerion names the native coin after its home network; on Base it is plain Ether. */
 const zrName = (f: L) => (f?.id === "eth" ? "Ether" : f?.name ?? null);
 const zrToken = (f: L) => {
   const impl = zrImpl(f);
@@ -524,16 +524,16 @@ const zrCursor = (next: unknown) => {
 // Tools
 // =====================================================================
 
-export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
+export const BASE_ONCHAIN_TOOLS: BuiltinTool[] = [
   // ---------------- Blockscout ----------------
   {
     slug: "blockscout.address",
-    name: "Robinhood Chain address profile (Blockscout)",
+    name: "Base address profile (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Who is this Robinhood Chain address: name/labels, wallet or contract, verified, scam flag, ETH balance in USD, creator, proxy implementation and lifetime counts of transactions and token transfers.",
+    category: "base",
+    summary: "Who is this Base address: name/labels, wallet or contract, verified, scam flag, ETH balance in USD, creator, proxy implementation and lifetime counts of transactions and token transfers.",
     description:
-      "Blockscout indexer profile of one address on Robinhood Chain: contract name and public labels, contract/verified/proxy status, creator and creation tx, ETH balance with USD value, and lifetime counters (transactions, token transfers, gas used). Up to 20 extra `addresses` get only their ETH balances (one batched call).",
+      "Blockscout indexer profile of one address on Base: contract name and public labels, contract/verified/proxy status, creator and creation tx, ETH balance with USD value, and lifetime counters (transactions, token transfers, gas used). Up to 20 extra `addresses` get only their ETH balances (one batched call).",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -545,7 +545,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x8366a39cc670b4001a1121b8f6a443a643e40951" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" },
     cacheTtl: 120,
     probe: { everyMinutes: 240, weight: 2 },
     globalDailyLimit: 300,
@@ -595,12 +595,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.history",
-    name: "Robinhood Chain address history (Blockscout)",
+    name: "Base address history (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Full, paginated history of a Robinhood Chain address: transactions, token transfers (ERC-20/721/1155), internal ETH transfers, or ETH balance history, newest first.",
+    category: "base",
+    summary: "Full, paginated history of a Base address: transactions, token transfers (ERC-20/721/1155), internal ETH transfers, or ETH balance history, newest first.",
     description:
-      "kind=transactions | token_transfers | internal | balance_history. `direction` (from|to) filters transactions, token transfers and internal transfers; `token` limits token transfers to one contract; `token_type` filters ERC-20/ERC-721/ERC-1155. Returns up to 50 rows per page; pass next_cursor back as `cursor` for older rows. Unlike robinhood.transfers (recent block window), this covers the address's whole history.",
+      "kind=transactions | token_transfers | internal | balance_history. `direction` (from|to) filters transactions, token transfers and internal transfers; `token` limits token transfers to one contract; `token_type` filters ERC-20/ERC-721/ERC-1155. Returns up to 50 rows per page; pass next_cursor back as `cursor` for older rows. Unlike base.transfers (recent block window), this covers the address's whole history.",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -616,7 +616,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411", kind: "token_transfers", token_type: "ERC-20" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", kind: "token_transfers", token_type: "ERC-20" },
     cacheTtl: 60,
     probe: { everyMinutes: 240 },
     globalDailyLimit: 400,
@@ -690,10 +690,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.holdings",
-    name: "Robinhood Chain token holdings (Blockscout)",
+    name: "Base token holdings (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Every token a Robinhood Chain address holds (ERC-20, or NFTs with ERC-721/1155), with balances, USD price and value where known, and scam flags; sorted by USD value.",
+    category: "base",
+    summary: "Every token a Base address holds (ERC-20, or NFTs with ERC-721/1155), with balances, USD price and value where known, and scam flags; sorted by USD value.",
     description:
       "Blockscout's indexed token balances for one address. ERC-20 rows carry an exact decimal amount, the raw integer, USD price (exchange_rate) and value. Tokens Blockscout marks as scam are hidden unless include_flagged=true. One page holds up to 50 tokens; pass next_cursor as `cursor` for more.",
     upstream: BS_UP,
@@ -709,7 +709,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" },
     cacheTtl: 120,
     probe: { everyMinutes: 240 },
     globalDailyLimit: 300,
@@ -757,10 +757,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.token",
-    name: "Robinhood Chain token: info, holders, transfers (Blockscout)",
+    name: "Base token: info, holders, transfers (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain token's indexed profile (holder count, transfer count, supply, price, market cap, 24h volume), its full holder list ranked by balance, or its complete transfer history.",
+    category: "base",
+    summary: "A Base token's indexed profile (holder count, transfer count, supply, price, market cap, 24h volume), its full holder list ranked by balance, or its complete transfer history.",
     description:
       "mode=info: name/symbol/type/decimals, total and circulating supply, USD price, market cap, 24h volume, holder and transfer counts. mode=holders: top holders with balance, share of supply and labels (50 per page). mode=transfers: newest transfers of the token (50 per page). Pass next_cursor as `cursor` to page.",
     upstream: BS_UP,
@@ -775,7 +775,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0bd7d308f8e1639fab988df18a8011f41eacad73", mode: "holders" },
+    example: { address: "0x4200000000000000000000000000000000000006", mode: "holders" },
     cacheTtl: 300,
     probe: { everyMinutes: 240 },
     globalDailyLimit: 300,
@@ -822,12 +822,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.tokens",
-    name: "Robinhood Chain token list (Blockscout)",
+    name: "Base token list (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "List or search every token on Robinhood Chain (ERC-20 or NFT collections) ranked by holders, market cap or 24h volume, with price and holder counts.",
+    category: "base",
+    summary: "List or search every token on Base (ERC-20 or NFT collections) ranked by holders, market cap or 24h volume, with price and holder counts.",
     description:
-      "Blockscout token index for Robinhood Chain. `query` matches name or symbol. `type` ERC-20 | ERC-721 | ERC-1155. `sort` holders_count | circulating_market_cap | fiat_value (price). Tokens flagged as scam are dropped unless include_flagged=true. 50 per page; use next_cursor.",
+      "Blockscout token index for Base. `query` matches name or symbol. `type` ERC-20 | ERC-721 | ERC-1155. `sort` holders_count | circulating_market_cap | fiat_value (price). Tokens flagged as scam are dropped unless include_flagged=true. 50 per page; use next_cursor.",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -868,10 +868,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.contract",
-    name: "Robinhood Chain verified contract (Blockscout)",
+    name: "Base verified contract (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Verified smart-contract data on Robinhood Chain: name, compiler, license, proxy implementation and function list, the full ABI, the Solidity source, or a search of recently verified contracts.",
+    category: "base",
+    summary: "Verified smart-contract data on Base: name, compiler, license, proxy implementation and function list, the full ABI, the Solidity source, or a search of recently verified contracts.",
     description:
       "mode=summary: verification details plus readable/writable function signatures and events from the ABI. mode=abi: the full ABI JSON. mode=source: main source file and up to `max_files` additional files, each clipped to `max_chars`. mode=search: verified contracts whose name matches `query` (newest verification first). Unverified contracts return verified=false (bytecode only).",
     upstream: BS_UP,
@@ -887,7 +887,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         max_files: { type: "integer", minimum: 0, maximum: 30, default: 3 },
       },
     },
-    example: { address: "0x8366a39cc670b4001a1121b8f6a443a643e40951", mode: "summary" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", mode: "summary" },
     cacheTtl: 3600,
     probe: { everyMinutes: 720 },
     globalDailyLimit: 200,
@@ -933,11 +933,11 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         explorer: addrLink(a),
       };
       if (i.mode === "abi") {
-        if (!abi.length) throw new UpstreamError("no verified ABI for this contract on Robinhood Chain");
+        if (!abi.length) throw new UpstreamError("no verified ABI for this contract on Base");
         return { ...base, abi };
       }
       if (i.mode === "source") {
-        if (!c.source_code) throw new UpstreamError("contract source is not verified on Robinhood Chain");
+        if (!c.source_code) throw new UpstreamError("contract source is not verified on Base");
         const max = Number(i.max_chars);
         const extra: L[] = c.additional_sources ?? [];
         return {
@@ -964,12 +964,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.tx",
-    name: "Robinhood Chain transaction, decoded (Blockscout)",
+    name: "Base transaction, decoded (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain transaction decoded: plain-English summary, method name with decoded arguments, token transfers with symbols, fee in ETH and USD, revert reason, and optionally decoded event logs.",
+    category: "base",
+    summary: "A Base transaction decoded: plain-English summary, method name with decoded arguments, token transfers with symbols, fee in ETH and USD, revert reason, and optionally decoded event logs.",
     description:
-      "Blockscout's view of one transaction: the transaction interpreter's human-readable summary, decoded input (method signature and named parameters from the verified ABI), token transfers (first 50), fee, gas, status and revert reason. include_logs=true adds event logs decoded against verified ABIs. robinhood.tx gives the raw RPC view; this adds decoding and context.",
+      "Blockscout's view of one transaction: the transaction interpreter's human-readable summary, decoded input (method signature and named parameters from the verified ABI), token transfers (first 50), fee, gas, status and revert reason. include_logs=true adds event logs decoded against verified ABIs. base.tx gives the raw RPC view; this adds decoding and context.",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -981,7 +981,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["hash"],
     },
-    example: { hash: "0x663c3c30212eee4d5756dd8af1e7c6b41fc4c271b3a0da16f996eb1805ba24fc", include_logs: true },
+    example: { hash: "0xd306bc4edae0f3883ba5eab15ea985e7456ee96a4a8c53a8cb5fae75c1379ee1", include_logs: true },
     cacheTtl: 3600,
     probe: { everyMinutes: 360, weight: 3 },
     globalDailyLimit: 300,
@@ -1055,10 +1055,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.nft",
-    name: "Robinhood Chain NFTs (Blockscout)",
+    name: "Base NFTs (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain NFTs: the NFTs an address owns, the items of a collection, or one item's owner, metadata, image and attributes.",
+    category: "base",
+    summary: "Base NFTs: the NFTs an address owns, the items of a collection, or one item's owner, metadata, image and attributes.",
     description:
       "mode=owned: NFTs held by `address` (ERC-721 and ERC-1155) grouped with their collections. mode=collection: items of collection `address` (50 per page). mode=item: one token (`address` + `token_id`) with owner, metadata name/description/attributes and media links. Inline data: images are omitted (too large); open the explorer link to view them.",
     upstream: BS_UP,
@@ -1074,7 +1074,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { mode: "item", address: "0x14c49e6118f46525de9ab41a51cbaa3c6ebf181d", token_id: "3" },
+    example: { mode: "item", address: "0xba5e05cb26b78eda3a2f8e3b3814726305dcac83", token_id: "3" },
     cacheTtl: 600,
     probe: { everyMinutes: 360 },
     globalDailyLimit: 200,
@@ -1114,12 +1114,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.stats",
-    name: "Robinhood Chain network stats (Blockscout)",
+    name: "Base network stats (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain network totals (addresses, transactions, blocks, transactions today, gas used today, gas price tiers, ETH price) plus a daily chart of transactions or ETH price/market cap.",
+    category: "base",
+    summary: "Base network totals (addresses, transactions, blocks, transactions today, gas used today, gas price tiers, ETH price) plus a daily chart of transactions or ETH price/market cap.",
     description:
-      "Blockscout indexer stats for Robinhood Chain: total addresses, total transactions and blocks, transactions and gas used today, average block time, slow/average/fast gas prices in gwei, and ETH's USD price. `chart` adds a daily series: transactions (daily transaction count) or market (ETH closing price and market cap), last `days` days.",
+      "Blockscout indexer stats for Base: total addresses, total transactions and blocks, transactions and gas used today, average block time, slow/average/fast gas prices in gwei, and ETH's USD price. `chart` adds a daily series: transactions (daily transaction count) or market (ETH closing price and market cap), last `days` days.",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -1164,11 +1164,11 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.search",
-    name: "Robinhood Chain search (Blockscout)",
+    name: "Base search (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "Search Robinhood Chain by name, symbol, address, tx hash or block: returns matching tokens, contracts, addresses, transactions and blocks.",
-    description: "Blockscout's explorer search, limited to Robinhood Chain results (name-service entries from other networks are dropped).",
+    category: "base",
+    summary: "Search Base by name, symbol, address, tx hash or block: returns matching tokens, contracts, addresses, transactions and blocks.",
+    description: "Blockscout's explorer search, limited to Base results (name-service entries from other networks are dropped).",
     upstream: BS_UP,
     attribution: BS_ATTR,
     requiresEnv: "BLOCKSCOUT_API_KEY",
@@ -1202,10 +1202,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "blockscout.block_at",
-    name: "Robinhood Chain block at a time (Blockscout)",
+    name: "Base block at a time (Blockscout)",
     kind: "data",
-    category: "finance",
-    summary: "The Robinhood Chain block number at a given date/time (closest before or after), for turning dates into block ranges.",
+    category: "base",
+    summary: "The Base block number at a given date/time (closest before or after), for turning dates into block ranges.",
     description: "Blockscout getblocknobytime. `time` is ISO 8601 or unix seconds; `closest` before|after.",
     upstream: BS_UP,
     attribution: BS_ATTR,
@@ -1234,12 +1234,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   // ---------------- Alchemy ----------------
   {
     slug: "alchemy.transfers",
-    name: "Robinhood Chain asset transfers (Alchemy)",
+    name: "Base asset transfers (Alchemy)",
     kind: "data",
-    category: "finance",
-    summary: "Every ETH, internal, ERC-20, ERC-721 and ERC-1155 transfer into or out of a Robinhood Chain address across its full history, filterable by token and block range, with exact amounts.",
+    category: "base",
+    summary: "Every ETH, internal, ERC-20, ERC-721 and ERC-1155 transfer into or out of a Base address across its full history, filterable by token and block range, with exact amounts.",
     description:
-      "alchemy_getAssetTransfers on Robinhood Chain. direction=in | out | both (both merges the newest of each, no paging). `categories` any of external, internal, erc20, erc721, erc1155. `token` filters to one contract (token categories only). Block range via from_block/to_block. With direction in or out, pass next_page_key as page_key for more.",
+      "alchemy_getAssetTransfers on Base. direction=in | out | both (both merges the newest of each, no paging). `categories` any of external, internal, erc20, erc721, erc1155. `token` filters to one contract (token categories only). Block range via from_block/to_block. With direction in or out, pass next_page_key as page_key for more.",
     upstream: AL_UP,
     attribution: AL_ATTR,
     requiresEnv: "ALCHEMY_API_KEY",
@@ -1258,7 +1258,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411", direction: "both", limit: 5 },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", direction: "both", limit: 5 },
     cacheTtl: 60,
     probe: { everyMinutes: 180, weight: 2 },
     globalDailyLimit: 1500,
@@ -1327,10 +1327,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "alchemy.portfolio",
-    name: "Robinhood Chain wallet portfolio (Alchemy)",
+    name: "Base wallet portfolio (Alchemy)",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain wallet's ETH and ERC-20 balances with token metadata, live USD prices and values, and a total; unpriced (often spam) tokens are counted but hidden by default.",
+    category: "base",
+    summary: "A Base wallet's ETH and ERC-20 balances with token metadata, live USD prices and values, and a total; unpriced (often spam) tokens are counted but hidden by default.",
     description:
       "Alchemy Portfolio API (tokens by address) for balances and metadata, then Alchemy Prices API by contract address for up to 50 held tokens, plus the ETH price. Rows are sorted by USD value. priced_only=false also lists tokens with no market price.",
     upstream: AL_UP,
@@ -1344,7 +1344,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" },
     cacheTtl: 120,
     probe: { everyMinutes: 240, weight: 4 },
     globalDailyLimit: 800,
@@ -1401,23 +1401,23 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "alchemy.prices",
-    name: "Robinhood Chain token prices (Alchemy)",
+    name: "Base token prices (Alchemy)",
     kind: "data",
-    category: "finance",
-    summary: "Live USD prices for up to 50 Robinhood Chain token contracts in one call (stock tokens, stablecoins, WETH, cbBTC, memes), plus the ETH price.",
-    description: "Alchemy Prices API by contract address on robinhood-mainnet (25 per upstream request). Tokens without a market price return price_usd null. Historical prices are not available for this network.",
+    category: "base",
+    summary: "Live USD prices for up to 50 Base token contracts in one call (stablecoins, WETH, cbBTC, AERO, memes), plus the ETH price.",
+    description: "Alchemy Prices API by contract address on base-mainnet (25 per upstream request). Tokens without a market price return price_usd null.",
     upstream: AL_UP,
     attribution: AL_ATTR,
     requiresEnv: "ALCHEMY_API_KEY",
     inputSchema: {
       type: "object",
       properties: {
-        tokens: { type: "array", description: "Robinhood Chain token contract addresses (max 50)" },
+        tokens: { type: "array", description: "Base token contract addresses (max 50)" },
         include_eth: { type: "boolean", default: true, description: "Also return the native ETH price" },
       },
       required: ["tokens"],
     },
-    example: { tokens: ["0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0xcec185eb182c47d1ba1efc84e6959e18cd620be4"] },
+    example: { tokens: ["0x4200000000000000000000000000000000000006", "0x940181a94a35a4569e4529a3cdfb74e38fd98631"] },
     cacheTtl: 60,
     probe: { everyMinutes: 180, weight: 2 },
     globalDailyLimit: 1500,
@@ -1427,16 +1427,16 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       if (!toks.length) throw new UpstreamError("tokens must not be empty");
       const [p, eth] = await Promise.all([alPrices(toks), i.include_eth ? alEthPrice().catch(() => null) : Promise.resolve(undefined)]);
       const rows = toks.map((t) => ({ token: t, price_usd: p.get(t)?.usd ?? null, updated: p.get(t)?.updated ?? null, explorer: tokenLink(t) }));
-      if (rows.every((x) => x.price_usd === null)) throw new UpstreamError("Alchemy has no price for any of these Robinhood Chain tokens");
+      if (rows.every((x) => x.price_usd === null)) throw new UpstreamError("Alchemy has no price for any of these Base tokens");
       return { chain: CHAIN, eth_price_usd: eth, tokens: rows };
     },
   },
   {
     slug: "alchemy.nft",
-    name: "Robinhood Chain NFT ownership (Alchemy)",
+    name: "Base NFT ownership (Alchemy)",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain NFT data from Alchemy: NFTs or collections a wallet owns, a collection's metadata and items, one NFT's metadata and owners, or every owner of a collection.",
+    category: "base",
+    summary: "Base NFT data from Alchemy: NFTs or collections a wallet owns, a collection's metadata and items, one NFT's metadata and owners, or every owner of a collection.",
     description:
       "mode=owned: NFTs held by `address` (optionally only collection `contract`). mode=collections: collections held by `address` with counts. mode=collection: metadata and first items of collection `contract`. mode=token: one NFT (`contract` + `token_id`) with metadata, attributes and current owners. mode=owners: owner addresses of collection `contract`. Paged with page_key.",
     upstream: AL_UP,
@@ -1453,7 +1453,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         page_key: { type: "string" },
       },
     },
-    example: { mode: "token", contract: "0x14c49e6118f46525de9ab41a51cbaa3c6ebf181d", token_id: "3" },
+    example: { mode: "token", contract: "0xba5e05cb26b78eda3a2f8e3b3814726305dcac83", token_id: "3" },
     cacheTtl: 600,
     probe: { everyMinutes: 360, weight: 2 },
     globalDailyLimit: 800,
@@ -1499,12 +1499,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   // ---------------- Codex ----------------
   {
     slug: "codex.tokens",
-    name: "Robinhood Chain token screener (Codex)",
+    name: "Base token screener (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "Screen Robinhood Chain DEX tokens: trending, top by 24h volume, market cap or liquidity, biggest gainers or losers, newest, or search by name/symbol, with price, % changes, volume, liquidity and holders.",
+    category: "base",
+    summary: "Screen Base DEX tokens: trending, top by 24h volume, market cap or liquidity, biggest gainers or losers, newest, or search by name/symbol, with price, % changes, volume, liquidity and holders.",
     description:
-      "Codex filterTokens on Robinhood Chain (network 4663). mode=trending | volume | market_cap | liquidity | gainers | losers | new | search (`query`). min_liquidity_usd (default 10,000; 0 to disable) drops illiquid and wash-traded tokens.",
+      "Codex filterTokens on Base (network 8453). mode=trending | volume | market_cap | liquidity | gainers | losers | new | search (`query`). min_liquidity_usd (default 10,000; 0 to disable) drops illiquid and wash-traded tokens.",
     upstream: CX_UP,
     attribution: CX_ATTR,
     requiresEnv: "CODEX_API_KEY",
@@ -1547,10 +1547,10 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "codex.token",
-    name: "Robinhood Chain token market detail (Codex)",
+    name: "Base token market detail (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "Deep market stats for one Robinhood Chain token: price, 1h/4h/12h/24h changes, 24h high/low, buy vs sell volume and counts, unique buyers/sellers, liquidity, market cap, holders, plus its DEX pairs ranked by liquidity.",
+    category: "base",
+    summary: "Deep market stats for one Base token: price, 1h/4h/12h/24h changes, 24h high/low, buy vs sell volume and counts, unique buyers/sellers, liquidity, market cap, holders, plus its DEX pairs ranked by liquidity.",
     description: "One Codex request combining filterTokens stats, token info (supply, description, socials) and listPairsWithMetadataForToken (up to `pairs` pairs with DEX, fee tier, liquidity and volume).",
     upstream: CX_UP,
     attribution: CX_ATTR,
@@ -1563,7 +1563,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0bd7d308f8e1639fab988df18a8011f41eacad73" },
+    example: { address: "0x4200000000000000000000000000000000000006" },
     cacheTtl: 120,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 25,
@@ -1580,7 +1580,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         { id: `${a}:${CX_NET}`, a, n: CX_NET, np: Math.max(np, 1) },
       );
       const s = r.s?.results?.[0];
-      if (!s) throw new UpstreamError("Codex has no market data for this token on Robinhood Chain");
+      if (!s) throw new UpstreamError("Codex has no market data for this token on Base");
       const soc = r.t?.socialLinks ?? {};
       return {
         chain: CHAIN,
@@ -1605,11 +1605,11 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "codex.prices",
-    name: "Robinhood Chain token prices, live or historical (Codex)",
+    name: "Base token prices, live or historical (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "USD prices for up to 25 Robinhood Chain tokens now or at any past moment (by ISO time or unix seconds), from on-chain DEX trades.",
-    description: "Codex getTokenPrices on network 4663. With `at`, every token is priced at that time (historical); without it, the latest price.",
+    category: "base",
+    summary: "USD prices for up to 25 Base tokens now or at any past moment (by ISO time or unix seconds), from on-chain DEX trades.",
+    description: "Codex getTokenPrices on network 8453. With `at`, every token is priced at that time (historical); without it, the latest price.",
     upstream: CX_UP,
     attribution: CX_ATTR,
     requiresEnv: "CODEX_API_KEY",
@@ -1621,7 +1621,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["tokens"],
     },
-    example: { tokens: ["0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0xcec185eb182c47d1ba1efc84e6959e18cd620be4"], at: "2026-12-01T00:00:00Z" },
+    example: { tokens: ["0x4200000000000000000000000000000000000006", "0x940181a94a35a4569e4529a3cdfb74e38fd98631"], at: "2026-12-01T00:00:00Z" },
     cacheTtl: 120,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 25,
@@ -1634,16 +1634,16 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         in: toks.map((address) => ({ address, networkId: CX_NET, ...(at ? { timestamp: at } : {}) })),
       });
       const rows = (r.getTokenPrices ?? []).map((p: L, k: number) => ({ token: p?.address ?? toks[k], price_usd: num(p?.priceUsd), time: unixIso(p?.timestamp), explorer: tokenLink(p?.address ?? toks[k]) }));
-      if (rows.every((x: L) => x.price_usd === null)) throw new UpstreamError("Codex has no price for these tokens on Robinhood Chain");
+      if (rows.every((x: L) => x.price_usd === null)) throw new UpstreamError("Codex has no price for these tokens on Base");
       return { chain: CHAIN, at: at ? new Date(at * 1000).toISOString() : "latest", prices: rows };
     },
   },
   {
     slug: "codex.chart",
-    name: "Robinhood Chain token or pair OHLCV (Codex)",
+    name: "Base token or pair OHLCV (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "OHLCV candles in USD for a Robinhood Chain token or DEX pair at 1m to 1W resolution over any time range.",
+    category: "base",
+    summary: "OHLCV candles in USD for a Base token or DEX pair at 1m to 1W resolution over any time range.",
     description:
       "Codex getBars. `address` is a token (its main pair, priced in USD) or a pair address. resolution 1, 5, 15, 30, 60, 240, 720 (minutes), 1D or 7D. from/to as ISO or unix seconds (default: enough bars back from now for `count`). Empty periods are skipped.",
     upstream: CX_UP,
@@ -1660,7 +1660,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0xcec185eb182c47d1ba1efc84e6959e18cd620be4", resolution: "1D", count: 7 },
+    example: { address: "0x940181a94a35a4569e4529a3cdfb74e38fd98631", resolution: "1D", count: 7 },
     cacheTtl: 300,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 25,
@@ -1678,16 +1678,16 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       );
       const b = r.getBars ?? {};
       const candles = (b.t ?? []).map((t: number, k: number) => ({ time: unixIso(t), open: num(b.o[k]), high: num(b.h[k]), low: num(b.l[k]), close: num(b.c[k]), volume_usd: round(num(b.volume?.[k]), 2) }));
-      if (!candles.length) throw new UpstreamError("no trades for this token or pair in that window on Robinhood Chain");
+      if (!candles.length) throw new UpstreamError("no trades for this token or pair in that window on Base");
       return { chain: CHAIN, address: a, resolution: res, candles: candles.slice(-1500), explorer: a.length === 42 ? addrLink(a) : null };
     },
   },
   {
     slug: "codex.trades",
-    name: "Robinhood Chain DEX trades for a token (Codex)",
+    name: "Base DEX trades for a token (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "Latest DEX swaps of a Robinhood Chain token or pair: buy/sell side, amount, USD price and value, counter-token, trader wallet and tx, newest first, pageable.",
+    category: "base",
+    summary: "Latest DEX swaps of a Base token or pair: buy/sell side, amount, USD price and value, counter-token, trader wallet and tx, newest first, pageable.",
     description:
       "Codex getTokenEvents. For a token address, swaps are framed from that token's side (Buy = trader bought it). `side` filters Buy or Sell. `min_usd` drops small trades. Pass next_cursor as `cursor` for older trades.",
     upstream: CX_UP,
@@ -1704,7 +1704,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0bd7d308f8e1639fab988df18a8011f41eacad73", limit: 5 },
+    example: { address: "0x4200000000000000000000000000000000000006", limit: 5 },
     cacheTtl: 30,
     probe: { everyMinutes: 1440, weight: 2 },
     globalDailyLimit: 25,
@@ -1732,11 +1732,11 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "codex.wallet_trades",
-    name: "Robinhood Chain wallet DEX trades (Codex)",
+    name: "Base wallet DEX trades (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "A Robinhood Chain wallet's DEX trading history: every swap with token bought or sold, amount, USD price and value and tx, newest first, pageable.",
-    description: "Codex getTokenEventsForMaker on network 4663, with token symbols resolved. Wallet PnL and balances are paid Codex features (use alchemy.portfolio instead).",
+    category: "base",
+    summary: "A Base wallet's DEX trading history: every swap with token bought or sold, amount, USD price and value and tx, newest first, pageable.",
+    description: "Codex getTokenEventsForMaker on network 8453, with token symbols resolved. Wallet PnL and balances are paid Codex features (use alchemy.portfolio instead).",
     upstream: CX_UP,
     attribution: CX_ATTR,
     requiresEnv: "CODEX_API_KEY",
@@ -1750,7 +1750,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0xe8289076a7f481b55f9ec2e58379858c0b005cc3", limit: 5 },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", limit: 5 },
     cacheTtl: 60,
     probe: { everyMinutes: 1440, weight: 2 },
     globalDailyLimit: 25,
@@ -1776,12 +1776,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "codex.pairs",
-    name: "Robinhood Chain DEX pairs and network stats (Codex)",
+    name: "Base DEX pairs and network stats (Codex)",
     kind: "data",
-    category: "finance",
-    summary: "Robinhood Chain DEX overview (24h volume, liquidity, transactions) with top pairs by volume or liquidity, or one pair's price, liquidity, and hour/day/week volume, buys/sells and trader counts.",
+    category: "base",
+    summary: "Base DEX overview (24h volume, liquidity, transactions) with top pairs by volume or liquidity, or one pair's price, liquidity, and hour/day/week volume, buys/sells and trader counts.",
     description:
-      "Without `pair`: getNetworkStats for network 4663 plus filterPairs ranked by `sort` (pairs under min_liquidity_usd dropped, default 10,000). With `pair`: pairMetadata and getDetailedPairStats (1h, 24h and 7d windows).",
+      "Without `pair`: getNetworkStats for network 8453 plus filterPairs ranked by `sort` (pairs under min_liquidity_usd dropped, default 10,000). With `pair`: pairMetadata and getDetailedPairStats (1h, 24h and 7d windows).",
     upstream: CX_UP,
     attribution: CX_ATTR,
     requiresEnv: "CODEX_API_KEY",
@@ -1812,7 +1812,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
           { id: `${p}:${CX_NET}`, p, n: CX_NET },
         );
         const m = r.m;
-        if (!m) throw new UpstreamError("Codex has no data for this pair on Robinhood Chain");
+        if (!m) throw new UpstreamError("Codex has no data for this pair on Base");
         const w = (s: L) =>
           s
             ? {
@@ -1892,12 +1892,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   // ---------------- Zerion ----------------
   {
     slug: "zerion.portfolio",
-    name: "Robinhood Chain wallet positions (Zerion)",
+    name: "Base wallet positions (Zerion)",
     kind: "data",
-    category: "finance",
-    summary: "A wallet's Robinhood Chain positions from Zerion: tokens in the wallet plus DeFi deposits, staking, loans and LP positions with protocol names, USD values, 1-day changes and a total.",
+    category: "base",
+    summary: "A wallet's Base positions from Zerion: tokens in the wallet plus DeFi deposits, staking, loans and LP positions with protocol names, USD values, 1-day changes and a total.",
     description:
-      "Zerion wallet positions filtered to Robinhood Chain only. Includes protocol positions (deposited, borrowed, staked, locked, rewards) with the protocol name. Tokens Zerion classifies as trash are hidden unless include_trash=true. Totals are summed here from the Robinhood Chain positions.",
+      "Zerion wallet positions filtered to Base only. Includes protocol positions (deposited, borrowed, staked, locked, rewards) with the protocol name. Tokens Zerion classifies as trash are hidden unless include_trash=true. Totals are summed here from the Base positions.",
     upstream: ZR_UP,
     attribution: ZR_ATTR,
     requiresEnv: "ZERION_API_KEY",
@@ -1909,7 +1909,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" },
     cacheTtl: 300,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 40,
@@ -1917,14 +1917,14 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
     async run(i) {
       const a = addr(i.address);
       const { status, body } = await zr(`wallets/${a}/positions/`, {
-        "filter[chain_ids]": "robinhood",
+        "filter[chain_ids]": "base",
         "filter[positions]": "no_filter",
         "filter[trash]": i.include_trash ? "no_filter" : "only_non_trash",
         currency: "usd",
         sort: "-value",
       });
       const rows = (body?.data ?? [])
-        .filter((p: L) => p.relationships?.chain?.data?.id === "robinhood")
+        .filter((p: L) => p.relationships?.chain?.data?.id === "base")
         .map((p: L) => {
           const at = p.attributes ?? {};
           return {
@@ -1963,12 +1963,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "zerion.transactions",
-    name: "Robinhood Chain wallet activity, interpreted (Zerion)",
+    name: "Base wallet activity, interpreted (Zerion)",
     kind: "data",
-    category: "finance",
-    summary: "A wallet's Robinhood Chain activity as Zerion interprets it: trade, send, receive, approve, mint, deposit, withdraw, with tokens moved, USD values at the time, fees and the app used.",
+    category: "base",
+    summary: "A wallet's Base activity as Zerion interprets it: trade, send, receive, approve, mint, deposit, withdraw, with tokens moved, USD values at the time, fees and the app used.",
     description:
-      "Zerion wallet transactions filtered to Robinhood Chain. `types` limits operation types (trade, send, receive, approve, execute, deploy, mint, burn, deposit, withdraw, claim, revoke). Trash (spam) transactions are hidden unless include_trash=true. Pass next_cursor as `cursor` for older activity.",
+      "Zerion wallet transactions filtered to Base. `types` limits operation types (trade, send, receive, approve, execute, deploy, mint, burn, deposit, withdraw, claim, revoke). Trash (spam) transactions are hidden unless include_trash=true. Pass next_cursor as `cursor` for older activity.",
     upstream: ZR_UP,
     attribution: ZR_ATTR,
     requiresEnv: "ZERION_API_KEY",
@@ -1983,7 +1983,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411", limit: 5 },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", limit: 5 },
     cacheTtl: 120,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 40,
@@ -1992,7 +1992,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       const a = addr(i.address);
       const types = list(i.types).map((t) => t.toLowerCase());
       const { status, body } = await zr(`wallets/${a}/transactions/`, {
-        "filter[chain_ids]": "robinhood",
+        "filter[chain_ids]": "base",
         "filter[trash]": i.include_trash ? "no_filter" : "only_non_trash",
         "filter[operation_types]": types.length ? types.join(",") : undefined,
         "page[size]": i.limit,
@@ -2000,7 +2000,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
         currency: "usd",
       });
       const rows = (body?.data ?? [])
-        .filter((t: L) => t.relationships?.chain?.data?.id === "robinhood")
+        .filter((t: L) => t.relationships?.chain?.data?.id === "base")
         .map((t: L) => {
           const at = t.attributes ?? {};
           return {
@@ -2041,25 +2041,25 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "zerion.pnl",
-    name: "Robinhood Chain wallet PnL (Zerion)",
+    name: "Base wallet PnL (Zerion)",
     kind: "data",
-    category: "finance",
-    summary: "Profit and loss of a wallet's Robinhood Chain holdings: realized, unrealized and total gain in USD and %, amount invested, net invested, cost basis, fees, and value received/sent externally.",
-    description: "Zerion wallet PnL (FIFO cost basis) filtered to Robinhood Chain only. The first request for a wallet may take ~10 s to compute; a retry then succeeds.",
+    category: "base",
+    summary: "Profit and loss of a wallet's Base holdings: realized, unrealized and total gain in USD and %, amount invested, net invested, cost basis, fees, and value received/sent externally.",
+    description: "Zerion wallet PnL (FIFO cost basis) filtered to Base only. The first request for a wallet may take ~10 s to compute; a retry then succeeds.",
     upstream: ZR_UP,
     attribution: ZR_ATTR,
     requiresEnv: "ZERION_API_KEY",
     inputSchema: { type: "object", properties: { address: { type: "string", description: "0x wallet address" } }, required: ["address"] },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411" },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" },
     cacheTtl: 600,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 40,
     limits: ZR_LIMITS,
     async run(i) {
       const a = addr(i.address);
-      const { body } = await zr(`wallets/${a}/pnl/`, { "filter[chain_ids]": "robinhood", currency: "usd" });
+      const { body } = await zr(`wallets/${a}/pnl/`, { "filter[chain_ids]": "base", currency: "usd" });
       const p = body?.data?.attributes;
-      if (!p) throw new UpstreamError("Zerion returned no PnL for this wallet on Robinhood Chain");
+      if (!p) throw new UpstreamError("Zerion returned no PnL for this wallet on Base");
       return {
         chain: CHAIN,
         address: a,
@@ -2083,11 +2083,11 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "zerion.chart",
-    name: "Robinhood Chain wallet value history (Zerion)",
+    name: "Base wallet value history (Zerion)",
     kind: "data",
-    category: "finance",
-    summary: "How a wallet's Robinhood Chain balance in USD moved over the last hour, day, week, month, 3 months, year or all time, as a time series with start, end, high, low and change.",
-    description: "Zerion wallet chart filtered to Robinhood Chain. Up to `points` evenly spaced points (default 60).",
+    category: "base",
+    summary: "How a wallet's Base balance in USD moved over the last hour, day, week, month, 3 months, year or all time, as a time series with start, end, high, low and change.",
+    description: "Zerion wallet chart filtered to Base. Up to `points` evenly spaced points (default 60).",
     upstream: ZR_UP,
     attribution: ZR_ATTR,
     requiresEnv: "ZERION_API_KEY",
@@ -2100,17 +2100,17 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       },
       required: ["address"],
     },
-    example: { address: "0x0cffe9e78d8d1ec6377d570efb2472919d70e411", period: "week", points: 10 },
+    example: { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045", period: "week", points: 10 },
     cacheTtl: 600,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 40,
     limits: ZR_LIMITS,
     async run(i) {
       const a = addr(i.address);
-      const { body } = await zr(`wallets/${a}/charts/${q(String(i.period))}`, { "filter[chain_ids]": "robinhood", currency: "usd" });
+      const { body } = await zr(`wallets/${a}/charts/${q(String(i.period))}`, { "filter[chain_ids]": "base", currency: "usd" });
       const at = body?.data?.attributes;
       const pts: [number, number][] = at?.points ?? [];
-      if (!pts.length) throw new UpstreamError("Zerion has no chart for this wallet on Robinhood Chain");
+      if (!pts.length) throw new UpstreamError("Zerion has no chart for this wallet on Base");
       const vals = pts.map((p) => p[1]);
       const first = vals[0];
       const last = vals[vals.length - 1];
@@ -2132,12 +2132,12 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "zerion.tokens",
-    name: "Robinhood Chain tokens with market data (Zerion)",
+    name: "Base tokens with market data (Zerion)",
     kind: "data",
-    category: "finance",
-    summary: "Tokens deployed on Robinhood Chain with market data from Zerion: price, market cap, FDV, 1d/30d/90d/365d change and Robinhood Chain 24h volume; rank, search, or look up by contract.",
+    category: "base",
+    summary: "Tokens deployed on Base with market data from Zerion: price, market cap, FDV, 1d/30d/90d/365d change and Base 24h volume; rank, search, or look up by contract.",
     description:
-      "Zerion fungibles that have a Robinhood Chain deployment. `query` searches name/symbol; `address` looks up one Robinhood Chain contract; `sort` market_cap | change_1d | change_1d_asc. Only the Robinhood Chain contract address is returned.",
+      "Zerion fungibles that have a Base deployment. `query` searches name/symbol; `address` looks up one Base contract; `sort` market_cap | change_1d | change_1d_asc. Only the Base contract address is returned.",
     upstream: ZR_UP,
     attribution: ZR_ATTR,
     requiresEnv: "ZERION_API_KEY",
@@ -2145,13 +2145,13 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
       type: "object",
       properties: {
         query: { type: "string", description: "Name or symbol" },
-        address: { type: "string", description: "Robinhood Chain token contract" },
+        address: { type: "string", description: "Base token contract" },
         sort: { type: "string", enum: ["market_cap", "change_1d", "change_1d_asc"], default: "market_cap" },
         limit: { type: "integer", minimum: 1, maximum: 100, default: 20 },
         cursor: { type: "string" },
       },
     },
-    example: { address: "0xcec185eb182c47d1ba1efc84e6959e18cd620be4" },
+    example: { address: "0x940181a94a35a4569e4529a3cdfb74e38fd98631" },
     cacheTtl: 900,
     probe: { everyMinutes: 1440 },
     globalDailyLimit: 40,
@@ -2159,7 +2159,7 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
     async run(i) {
       const sorts: Record<string, string> = { market_cap: "-market_data.market_cap", change_1d: "-market_data.price.percent_change_1d", change_1d_asc: "market_data.price.percent_change_1d" };
       const { body } = await zr("fungibles/", {
-        "filter[implementation_chain_id]": "robinhood",
+        "filter[implementation_chain_id]": "base",
         "filter[implementation_address]": i.address ? addr(i.address) : undefined,
         "filter[search_query]": i.query ? String(i.query).trim() : undefined,
         sort: i.address || i.query ? undefined : sorts[String(i.sort)],
@@ -2187,13 +2187,13 @@ export const ROBINHOOD_ONCHAIN_TOOLS: BuiltinTool[] = [
             change_30d_pct: round(num(md.changes?.percent_30d), 2),
             change_90d_pct: round(num(md.changes?.percent_90d), 2),
             change_365d_pct: round(num(md.changes?.percent_365d), 2),
-            robinhood_chain_volume_1d_usd: round(num(impl.market_data?.trading_volumes?.volume_1d), 0),
+            base_volume_1d_usd: round(num(impl.market_data?.trading_volumes?.volume_1d), 0),
             deployed: isoOrNull(impl.deployment_date),
             explorer: impl.address ? tokenLink(impl.address) : EXPLORER,
           };
         })
         .filter(Boolean);
-      if (i.address && !rows.length) throw new UpstreamError("Zerion does not track this Robinhood Chain token");
+      if (i.address && !rows.length) throw new UpstreamError("Zerion does not track this Base token");
       return { chain: CHAIN, tokens: rows, next_cursor: zrCursor(body?.links?.next) };
     },
   },

@@ -18,16 +18,16 @@ const OG = { url: "/og.png", width: 1200, height: 630, alt: "Tollvex: AI models,
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "https://tollvex.com"),
-  title: { default: "Tollvex: tools and quantum for AI agents", template: "%s · Tollvex" },
+  title: { default: "Tollvex: tools for AI agents, on Base", template: "%s · Tollvex" },
   description:
-    "Give your AI agent hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
+    "Give your AI agent Base onchain data, hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
   // Each page's own title and description fill in the rest of the link preview.
   openGraph: { type: "website", siteName: "Tollvex", images: [OG] },
   twitter: { card: "summary_large_image", site: "@tollvex", images: [OG] },
 };
 
 const FOOTER: { title: string; links: [label: string, href: string][] }[] = [
-  { title: "Tools", links: [["Market", "/market"], ["Quantum", "/quantum"], ["Playground", "/playground"], ["Services", "/market?kind=service"]] },
+  { title: "Tools", links: [["Market", "/market"], ["Base", "/base"], ["Quantum", "/quantum"], ["Playground", "/playground"], ["Services", "/market?kind=service"]] },
   { title: "Build", links: [["Docs", "/docs"], ["SKILL.md", "/SKILL.md"], ["llms.txt", "/llms.txt"], ["OpenAPI", "/openapi.json"]] },
   { title: "Offer", links: [["List an API", "/sellers"], ["Offer a service", "/services"]] },
   { title: "Tollvex", links: [["GitHub", REPO], ["X", X_URL], ["Status", "/status"], ["Legal", "/legal"]] },
@@ -41,7 +41,7 @@ function Footer() {
         <div className="grid gap-10 md:grid-cols-[1.4fr_3fr]">
           <div>
             <Logo />
-            <p className="mt-3 text-sm text-muted">Tools and quantum for AI agents.</p>
+            <p className="mt-3 text-sm text-muted">Tools for AI agents, on Base.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {FOOTER.map((c) => (
