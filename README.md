@@ -195,6 +195,20 @@ curl -X POST https://tollvex.com/api/v1/tools/base.gas/run \
 
 All of them are on [tollvex.com/base](https://tollvex.com/base).
 
+### Why Base?
+
+An agent that acts on its own needs a way to pay, a way to be trusted, and a chain fast and cheap enough to use on every request. Base has all three:
+
+- **Docs for agents.** Base publishes [resources for AI agents](https://docs.base.org/get-started/resources-for-ai-agents): an [llms.txt](https://docs.base.org/llms.txt), a docs MCP server and [skills](https://github.com/base/skills).
+- **Pay per request.** [x402](https://www.x402.org) brings back HTTP 402 so an agent can pay an API with a signed stablecoin payment, no account or key. Base documents it in [Pay per API request](https://docs.base.org/build-on-base/accept-payments/pay-per-api-request).
+- **Identity and reputation.** [ERC-8004: Trustless Agents](https://eips.ethereum.org/EIPS/eip-8004) (draft). Its Identity Registry ([`0x8004A169…a432`](https://basescan.org/address/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432)) and Reputation Registry ([`0x8004BAa1…9b63`](https://basescan.org/address/0x8004BAa17C55a88189AE136b182e5fdA19dE9b63)) are live on Base.
+- **200 ms blocks.** Five blocks a second since the [Denim upgrade](https://docs.base.org/upgrades/denim/200ms-blocks) on 5 November 2026.
+- **Low fees.** An execution fee plus an L1 data fee ([network fees](https://docs.base.org/specifications/transactions/network-fees)), with data posted to Ethereum as [EIP-4844](https://eips.ethereum.org/EIPS/eip-4844) blobs.
+- **Smart accounts.** [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegations already work on Base.
+- **Readable names.** [Basenames](https://www.base.org/names) like `jesse.base.eth`.
+
+The full version, with every source, is at [tollvex.com/base#why-base](https://tollvex.com/base#why-base).
+
 ## Run a real quantum computer
 
 `quantum.run` sends your circuit to an IBM quantum processor and `quantum.job` reads the answer. `quantum.simulate` runs the same circuit without noise, so you can see what the machine should have said.

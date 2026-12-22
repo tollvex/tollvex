@@ -300,7 +300,7 @@ const BASE_RPC = "https://base-rpc.publicnode.com";
 const BASE_EXPLORER = "https://basescan.org";
 const BASE_ATTR = "On-chain data read from Base over JSON-RPC (Alchemy, with public Base RPCs as fallback). Explorer links: Basescan.";
 const BASE_LIMITS =
-  "Raw chain reads via Alchemy's free tier, falling back to public Base RPCs. Log queries (transfers, logs) use Ankr, then public RPCs: at most 10,000 logs per query and 2,000 blocks per window (Base makes a block every 2 seconds, so 2,000 blocks is about 67 minutes). Use alchemy.* for indexed transfer history and portfolios. Etherscan and Blockscout PRO only serve Base on paid plans (verified), so they are not used.";
+  "Raw chain reads via Alchemy's free tier, falling back to public Base RPCs. Log queries (transfers, logs) use Ankr, then public RPCs: at most 10,000 logs per query and 9,000 blocks per window (Base makes five blocks a second since the Denim upgrade of 5 November 2026, so 9,000 blocks is 30 minutes). Use alchemy.* for indexed transfer history and portfolios. Etherscan and Blockscout PRO only serve Base on paid plans (verified), so they are not used.";
 type RpcCall = [method: string, params: unknown[]];
 
 /** Alchemy first (the public RPC rate-limits shared Cloudflare IPs), public RPC when Alchemy is missing or failing. */
@@ -2943,7 +2943,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "base",
     summary: "Recent ERC-20/721 Transfer events on Base over the last N blocks, for one token and/or one address (sent or received), newest first.",
-    description: "eth_getLogs for the Transfer event over a recent block window (default 100, max 2,000 blocks, 2 seconds each; the RPC refuses queries matching over 10,000 logs, so keep the window small for busy tokens like USDC). Amounts are decoded with each token's decimals.",
+    description: "eth_getLogs for the Transfer event over a recent block window (default 300 blocks, one minute; max 9,000, 30 minutes; Base blocks are 200 ms; the RPC refuses queries matching over 10,000 logs, so keep the window small for busy tokens like USDC). Amounts are decoded with each token's decimals.",
     upstream: BASE_UP,
     attribution: BASE_ATTR,
     inputSchema: {
@@ -2951,7 +2951,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       properties: {
         token: { type: "string", description: "Token contract to filter on" },
         address: { type: "string", description: "Wallet to filter on (as sender or recipient)" },
-        blocks: { type: "integer", minimum: 1, maximum: 2000, default: 100, description: "How many recent blocks to scan (2 seconds each)" },
+        blocks: { type: "integer", minimum: 1, maximum: 9000, default: 300, description: "How many recent blocks to scan (200 ms each; 300 is one minute)" },
         to_block: { type: "integer", minimum: 0, description: "End of the window; default latest" },
         limit: { type: "integer", minimum: 1, maximum: 200, default: 25 },
       },
@@ -2994,7 +2994,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "base",
     summary: "Raw event logs emitted by a Base contract (optionally one event topic) over a recent block window, newest first.",
-    description: "eth_getLogs for any contract/event (topic0 = keccak hash of the event signature). Window defaults to the last 100 blocks (about 3 minutes), max 2,000.",
+    description: "eth_getLogs for any contract/event (topic0 = keccak hash of the event signature). Window defaults to the last 300 blocks (one minute at 200 ms a block), max 9,000 (30 minutes).",
     upstream: BASE_UP,
     attribution: BASE_ATTR,
     inputSchema: {
@@ -3002,7 +3002,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
       properties: {
         address: { type: "string", description: "Contract address" },
         topic0: { type: "string", description: "Event signature hash" },
-        blocks: { type: "integer", minimum: 1, maximum: 2000, default: 100 },
+        blocks: { type: "integer", minimum: 1, maximum: 9000, default: 300 },
         to_block: { type: "integer", minimum: 0 },
         limit: { type: "integer", minimum: 1, maximum: 500, default: 25 },
       },

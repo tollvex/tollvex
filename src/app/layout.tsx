@@ -41,7 +41,13 @@ function Footer() {
         <div className="grid gap-10 md:grid-cols-[1.4fr_3fr]">
           <div>
             <Logo />
-            <p className="mt-3 text-sm text-muted">Tools for AI agents, on Base.</p>
+            <p className="mt-3 font-semibold tracking-tight">The toll-free road for AI agents on Base.</p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
+              Why Base? Agents there can pay per request with x402, carry an ERC-8004 identity, and land in a block every 200 ms.
+            </p>
+            <HoverLink href="/base#why-base" className="mt-3 inline-block text-sm font-medium text-toll hover:underline">
+              Why we build on Base →
+            </HoverLink>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {FOOTER.map((c) => (
