@@ -53,11 +53,9 @@ const ALL: BuiltinTool[] = [
  * Built and working, but not offered: these answer 429 to every request from Cloudflare's shared
  * addresses, whatever quota the key has left (no health check ever passed, same keys work elsewhere). A tool that
  * cannot run in production does not belong in the catalog. Remove a prefix to bring it back.
- * blockscout.* and codex.*: Blockscout PRO serves Base only on paid plans, and the shared Codex key is out of
- * monthly quota (both verified 2026-12-23). alchemy.transfers and alchemy.nft wait for Base Mainnet to be enabled on
- * the Alchemy app (its dashboard, Networks tab); the other alchemy.* calls already work on Base.
+ * blockscout.*: Blockscout PRO serves Base only on paid plans (verified 2026-12-23).
  */
-const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage|blockscout|codex)\.|^alchemy\.(transfers|nft)$/;
+const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage|blockscout)\./;
 
 export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug) && (FINANCE || t.category !== "finance")).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 
