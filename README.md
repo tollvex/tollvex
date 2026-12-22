@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
 </p>
 
-<h3 align="center">Tools for AI agents, on Base.<br>Base onchain data, 267 tools, 14 models and a real quantum computer. One key, free, over MCP or REST.</h3>
+<h3 align="center">Tools for AI agents, on Base.<br>Base onchain data, 275 tools, 14 models and a real quantum computer. One key, free, over MCP or REST.</h3>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -159,7 +159,7 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 
 | Area | Try asking your agent | Tools it can use |
 |---|---|---|
-| **Base** | "What does this Base wallet hold, and what would a swap to ETH return?" | `alchemy.portfolio` `base.swap_quote` `dexscreener.base` |
+| **Base** | "What does this Base wallet hold, and what would a swap to ETH return?" | `alchemy.portfolio` `base.swap_quote` `codex.tokens` |
 | **Quantum** | "Entangle 3 qubits on a real machine" | `quantum.run` `quantum.simulate` `quantum.random` |
 | **Weather and places** | "Will it rain in Oslo tomorrow?" | `weather.forecast` `geo.search` `earthquakes.recent` |
 | **Research** | "Find recent trials on this drug" | `clinicaltrials.search` `pubmed.search` `arxiv.search` |
@@ -181,7 +181,7 @@ Every onchain tool is pinned to Base (chain id 8453). They only read: Tollvex ne
 | What does gas cost right now, L1 data fee included? | `base.gas` |
 | Who is `jesse.base.eth`, or what name does this address use? | `basename.resolve` |
 | What does this wallet hold, priced in USD? | `alchemy.portfolio` `base.address` |
-| Where does this token trade, and how deep is the pool? | `dexscreener.base` `coingecko.dex` |
+| Which tokens are trending, and where do they trade? | `codex.tokens` `codex.pairs` `coingecko.dex` |
 | What would 100 USDC get me in ETH? | `base.swap_quote` |
 | Is this contract verified, and what can it do? | `sourcify.contract` |
 | What moved in the last few minutes? | `base.transfers` `base.logs` `base.block` |

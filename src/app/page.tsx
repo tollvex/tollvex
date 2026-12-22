@@ -19,7 +19,7 @@ const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 
 /** Catalog tabs of the home page, with the tools to show first. The rest of each row fills up from the catalog. */
 const TABS: { id: string; label: string; first: string[] }[] = [
-  { id: "base", label: "Base", first: ["base.gas", "basename.resolve", "dexscreener.base", "base.swap_quote", "alchemy.portfolio", "sourcify.contract"] },
+  { id: "base", label: "Base", first: ["base.gas", "basename.resolve", "codex.tokens", "base.swap_quote", "alchemy.portfolio", "sourcify.contract"] },
   { id: "quantum", label: "Quantum", first: ["quantum.run", "quantum.random", "pqc.check", "quantum.simulate", "quantum.algorithms", "quantum.bb84"] },
   { id: "research", label: "Research", first: ["web.search", "news.search", "arxiv.search", "skill.research_brief", "web.render", "pubmed.search"] },
   { id: "finance", label: "Finance", first: ["fx.rates", "crypto.price", "sec.filings", "macro.indicator", "treasury.rates", "polymarket.markets"] },

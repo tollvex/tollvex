@@ -6,7 +6,7 @@ import { getJson, q, UpstreamError, type BuiltinTool } from "./shared";
 
 /*
  * Keyless Base tools: Basenames (read on-chain from the Basenames registry), gas and the L1 data fee (from Base's
- * GasPriceOracle predeploy), DEX pairs (DexScreener), verified contracts (Sourcify) and swap quotes (LI.FI).
+ * GasPriceOracle predeploy), DEX pairs (DexScreener), verified contracts (Sourcify) and swap quotes (KyberSwap, LI.FI as fallback).
  * Every request is pinned to Base (chain id 8453). Nothing here signs or sends a transaction.
  */
 
@@ -19,12 +19,27 @@ const CHAIN_ID = 8453;
 const EXPLORER = "https://basescan.org";
 const ZERO = "0x0000000000000000000000000000000000000000";
 
-const client = createPublicClient({
-  chain: base,
-  transport: fallback([http("https://base-rpc.publicnode.com", { timeout: 12_000 }), http("https://mainnet.base.org", { timeout: 12_000 })]),
-});
+const makeClient = (key?: string) =>
+  createPublicClient({
+    chain: base,
+    transport: fallback([
+      ...(key ? [http(`https://base-mainnet.g.alchemy.com/v2/${key}`, { timeout: 12_000 })] : []),
+      http("https://base-rpc.publicnode.com", { timeout: 12_000 }),
+      http("https://mainnet.base.org", { timeout: 12_000 }),
+    ]),
+  });
+let cached: ReturnType<typeof makeClient> | null = null;
+/** Alchemy first when its key is set (public Base RPCs rate-limit Cloudflare's shared addresses), then public RPCs. */
+function rpc() {
+  cached ??= makeClient(process.env.ALCHEMY_API_KEY);
+  return cached;
+}
 
-const rpcError = (e: unknown) => new UpstreamError(`Base RPC: ${String(e instanceof Error ? e.message : e).split("\n")[0].slice(0, 200)}`);
+const scrubKey = (m: string) => {
+  const key = process.env.ALCHEMY_API_KEY;
+  return key ? m.split(key).join("***") : m;
+};
+const rpcError = (e: unknown) => new UpstreamError(`Base RPC: ${scrubKey(String(e instanceof Error ? e.message : e).split("\n")[0]).slice(0, 200)}`);
 
 function addr(v: unknown, field = "address"): Address {
   const s = String(v ?? "").trim();
@@ -61,7 +76,7 @@ const BN_TEXT = ["avatar", "description", "url", "com.twitter", "com.github", "x
 const BASE_REVERSE = "80002105.reverse";
 
 async function bnResolver(node: `0x${string}`): Promise<Address | null> {
-  const r = await client.readContract({ address: BN_REGISTRY, abi: REGISTRY_ABI, functionName: "resolver", args: [node] });
+  const r = await rpc().readContract({ address: BN_REGISTRY, abi: REGISTRY_ABI, functionName: "resolver", args: [node] });
   return r && r.toLowerCase() !== ZERO ? r : null;
 }
 async function bnProfile(name: string) {
@@ -69,8 +84,8 @@ async function bnProfile(name: string) {
   const resolver = await bnResolver(node);
   if (!resolver) return null;
   const [address, ...texts] = await Promise.all([
-    client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "addr", args: [node] }).catch(() => null),
-    ...BN_TEXT.map((k) => client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "text", args: [node, k] }).catch(() => "")),
+    rpc().readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "addr", args: [node] }).catch(() => null),
+    ...BN_TEXT.map((k) => rpc().readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "text", args: [node, k] }).catch(() => "")),
   ]);
   const records = Object.fromEntries(BN_TEXT.map((k, i) => [k, texts[i] || null]).filter(([, v]) => v));
   return { name, address: address && address.toLowerCase() !== ZERO ? address : null, records };
@@ -99,16 +114,47 @@ function dsPair(p: L) {
   };
 }
 
-// ---------------- LI.FI ----------------
+// ---------------- Swap quotes (KyberSwap, LI.FI) ----------------
 
-const NATIVE: Record<string, Address> = { ETH: ZERO };
-function tokenArg(v: unknown, field: string): string {
+const NATIVE_EEE = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+/** Common Base tokens by symbol, so agents can say USDC instead of an address. */
+const KNOWN: Record<string, { address: string; decimals: number }> = {
+  ETH: { address: NATIVE_EEE, decimals: 18 },
+  WETH: { address: "0x4200000000000000000000000000000000000006", decimals: 18 },
+  USDC: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", decimals: 6 },
+  USDBC: { address: "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca", decimals: 6 },
+  EURC: { address: "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42", decimals: 6 },
+  DAI: { address: "0x50c5725949a6f0c72e6c4a641f24049a917db0cb", decimals: 18 },
+  CBBTC: { address: "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf", decimals: 8 },
+  CBETH: { address: "0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22", decimals: 18 },
+  WSTETH: { address: "0xc1cba3fcea344f92d9239c08c0568f6f2f0ee452", decimals: 18 },
+  AERO: { address: "0x940181a94a35a4569e4529a3cdfb74e38fd98631", decimals: 18 },
+};
+const ERC20_META = parseAbi(["function decimals() view returns (uint8)", "function symbol() view returns (string)"]);
+
+async function swapToken(v: unknown, field: string): Promise<{ address: string; decimals: number; symbol: string }> {
   const s = String(v ?? "").trim();
-  if (NATIVE[s.toUpperCase()]) return NATIVE[s.toUpperCase()];
-  if (isAddress(s, { strict: false })) return s.toLowerCase();
-  if (/^[A-Za-z0-9.+-]{2,12}$/.test(s)) return s.toUpperCase();
-  throw new UpstreamError(`${field} must be a Base token address or a symbol such as ETH, USDC or WETH`);
+  const known = KNOWN[s.toUpperCase()];
+  if (known) return { ...known, symbol: s.toUpperCase() === "USDBC" ? "USDbC" : s.toUpperCase() };
+  if (!isAddress(s, { strict: false })) throw new UpstreamError(`${field} must be a Base token address or one of ${Object.keys(KNOWN).join(", ")}`);
+  const a = s.toLowerCase();
+  if (a === NATIVE_EEE || a === ZERO) return { address: NATIVE_EEE, decimals: 18, symbol: "ETH" };
+  const hit = Object.entries(KNOWN).find(([, k]) => k.address === a);
+  if (hit) return { ...hit[1], symbol: hit[0] };
+  try {
+    const [decimals, symbol] = await Promise.all([
+      rpc().readContract({ address: a as Address, abi: ERC20_META, functionName: "decimals" }),
+      rpc().readContract({ address: a as Address, abi: ERC20_META, functionName: "symbol" }).catch(() => "?"),
+    ]);
+    return { address: a, decimals: Number(decimals), symbol };
+  } catch {
+    throw new UpstreamError(`${field} is not an ERC-20 token on Base`);
+  }
 }
+const toRaw = (amt: number, dec: number) => {
+  const [w, f = ""] = amt.toFixed(Math.min(dec, 18)).split(".");
+  return BigInt(w + f.padEnd(dec, "0").slice(0, dec)).toString();
+};
 
 export const BASE_NATIVE_TOOLS: BuiltinTool[] = [
   {
@@ -152,7 +198,7 @@ export const BASE_NATIVE_TOOLS: BuiltinTool[] = [
         const a = addr(i.address);
         const rnode = namehash(`${a.slice(2)}.${BASE_REVERSE}`);
         const resolver = await bnResolver(rnode);
-        const name = resolver ? await client.readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "name", args: [rnode] }).catch(() => "") : "";
+        const name = resolver ? await rpc().readContract({ address: resolver, abi: RESOLVER_ABI, functionName: "name", args: [rnode] }).catch(() => "") : "";
         if (!name) return { chain: CHAIN, address: a, primary_name: null };
         const p = await bnProfile(name);
         const verified = !!p?.address && p.address.toLowerCase() === a;
@@ -183,11 +229,11 @@ export const BASE_NATIVE_TOOLS: BuiltinTool[] = [
       let fh: L, l1Base: bigint, blob: bigint, l1Transfer: bigint, l1Swap: bigint;
       try {
         [fh, l1Base, blob, l1Transfer, l1Swap] = await Promise.all([
-          client.request({ method: "eth_feeHistory", params: [`0x${Number(i.blocks).toString(16)}`, "latest", [10, 50, 90]] }),
-          client.readContract({ address: ORACLE, abi: oracleAbi, functionName: "l1BaseFee" }),
-          client.readContract({ address: ORACLE, abi: oracleAbi, functionName: "blobBaseFee" }),
-          client.readContract({ address: ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [BigInt(120)] }),
-          client.readContract({ address: ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [BigInt(400)] }),
+          rpc().request({ method: "eth_feeHistory", params: [`0x${Number(i.blocks).toString(16)}`, "latest", [10, 50, 90]] }),
+          rpc().readContract({ address: ORACLE, abi: oracleAbi, functionName: "l1BaseFee" }),
+          rpc().readContract({ address: ORACLE, abi: oracleAbi, functionName: "blobBaseFee" }),
+          rpc().readContract({ address: ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [BigInt(120)] }),
+          rpc().readContract({ address: ORACLE, abi: oracleAbi, functionName: "getL1FeeUpperBound", args: [BigInt(400)] }),
         ]);
       } catch (e) {
         throw rpcError(e);
@@ -323,14 +369,14 @@ export const BASE_NATIVE_TOOLS: BuiltinTool[] = [
   },
   {
     slug: "base.swap_quote",
-    name: "Base swap quote (LI.FI)",
+    name: "Base swap quote",
     kind: "data",
     category: "base",
-    summary: "Best swap route between two Base tokens right now: output amount, minimum after slippage, price impact, fees and gas, across Base DEXs.",
+    summary: "Best swap route between two Base tokens right now: output amount, minimum after slippage, price impact, gas in USD and the DEXs used.",
     description:
-      "LI.FI's aggregator quote for a same-chain swap on Base. Give tokens as addresses or symbols (ETH, USDC, WETH, cbBTC...) and `amount` in whole tokens (for example 100 for 100 USDC). Quote only: Tollvex never signs or sends anything, and the route is not reserved. LI.FI's own fee is listed under fees.",
-    upstream: "LI.FI API",
-    attribution: "Quotes: LI.FI (li.fi).",
+      "Aggregator quote for a swap on Base from KyberSwap, with LI.FI as a fallback. Give tokens as addresses or symbols (ETH, WETH, USDC, USDbC, EURC, DAI, cbBTC, cbETH, wstETH, AERO) and `amount` in whole tokens (100 means 100 USDC). Quote only: Tollvex never signs or sends anything, and the route is not reserved.",
+    upstream: "KyberSwap Aggregator API, LI.FI API",
+    attribution: "Quotes: KyberSwap (kyberswap.com) or LI.FI (li.fi), named in each result.",
     inputSchema: {
       type: "object",
       properties: {
@@ -345,60 +391,83 @@ export const BASE_NATIVE_TOOLS: BuiltinTool[] = [
     cacheTtl: 15,
     probe: { everyMinutes: 240 },
     globalDailyLimit: 2000,
-    limits: "LI.FI public API without a key: about 200 requests per 2 hours per address, so busy periods may fail. Quotes expire within a minute.",
+    limits: "Free public aggregator APIs without keys; busy periods may fail. Quotes expire within a minute.",
     async run(i) {
-      const from = tokenArg(i.from_token, "from_token");
-      const to = tokenArg(i.to_token, "to_token");
-      const tok = await getJson<L>(`https://li.quest/v1/token?chain=${CHAIN_ID}&token=${q(from)}`).catch(() => {
-        throw new UpstreamError(`LI.FI does not know from_token ${String(i.from_token)} on Base`);
-      });
       const amt = Number(i.amount);
       if (!(amt > 0)) throw new UpstreamError("amount must be more than 0");
-      const dec = Number(tok.decimals);
-      const [w, f = ""] = amt.toFixed(Math.min(dec, 18)).split(".");
-      const raw = BigInt(w + f.padEnd(dec, "0").slice(0, dec)).toString();
+      const [from, to] = await Promise.all([swapToken(i.from_token, "from_token"), swapToken(i.to_token, "to_token")]);
+      if (from.address === to.address) throw new UpstreamError("from_token and to_token are the same");
+      const raw = toRaw(amt, from.decimals);
       if (raw === "0") throw new UpstreamError("amount is too small");
-      const params = new URLSearchParams({
-        fromChain: String(CHAIN_ID),
-        toChain: String(CHAIN_ID),
-        fromToken: from,
-        toToken: to,
-        fromAmount: raw,
-        // A quote needs a sender; this burn-style placeholder never signs anything.
-        fromAddress: "0x000000000000000000000000000000000000dEaD",
-        slippage: String(Number(i.slippage_pct) / 100),
-      });
-      let r: L;
+      const slip = Number(i.slippage_pct);
+      const minOut = (out: string) => (BigInt(out) * BigInt(Math.round((100 - slip) * 100))) / BigInt(10_000);
+      const sell = { symbol: from.symbol, address: from.address, amount: units(raw, from.decimals) };
+      const errors: string[] = [];
+
       try {
-        r = await getJson<L>(`https://li.quest/v1/quote?${params}`, { timeoutMs: 20_000 });
+        const r = await getJson<L>(
+          `https://aggregator-api.kyberswap.com/base/api/v1/routes?tokenIn=${from.address}&tokenOut=${to.address}&amountIn=${raw}`,
+          { headers: { "x-client-id": "tollvex" }, timeoutMs: 12_000 },
+        );
+        const rs = r?.data?.routeSummary;
+        if (!rs?.amountOut || rs.amountOut === "0") throw new UpstreamError(r?.message ?? "no route");
+        const inUsd = num(rs.amountInUsd);
+        const outUsd = num(rs.amountOutUsd);
+        const dexes = [...new Set((rs.route ?? []).flat().map((h: L) => h.exchange).filter(Boolean))];
+        return {
+          chain: CHAIN,
+          source: "KyberSwap",
+          sell: { ...sell, usd: inUsd },
+          buy: { symbol: to.symbol, address: to.address, amount: units(rs.amountOut, to.decimals), minimum_after_slippage: units(minOut(rs.amountOut), to.decimals), usd: outUsd },
+          rate: Number(units(rs.amountOut, to.decimals)) / amt,
+          value_lost_pct: inUsd && outUsd ? Number((((inUsd - outUsd) / inUsd) * 100).toFixed(3)) : null,
+          dexes,
+          gas_usd: num(rs.gasUsd),
+          approval_needed_for: from.address === NATIVE_EEE ? null : (r.data.routerAddress ?? null),
+          quoted_at: new Date().toISOString(),
+        };
       } catch (e) {
-        const m = e instanceof Error ? e.message : String(e);
-        throw new UpstreamError(/HTTP 404|^not found$|No available quotes/i.test(m) ? "no route found for that pair and amount" : `LI.FI: ${m.slice(0, 200)}`);
+        errors.push(`KyberSwap: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
       }
-      const est = r.estimate ?? {};
-      const outTok = r.action?.toToken ?? {};
-      const inUsd = num(est.fromAmountUSD);
-      const outUsd = num(est.toAmountUSD);
-      return {
-        chain: CHAIN,
-        sell: { symbol: tok.symbol, address: tok.address, amount: units(raw, dec), usd: inUsd },
-        buy: {
-          symbol: outTok.symbol ?? null,
-          address: outTok.address ?? null,
-          amount: est.toAmount ? units(est.toAmount, Number(outTok.decimals)) : null,
-          minimum_after_slippage: est.toAmountMin ? units(est.toAmountMin, Number(outTok.decimals)) : null,
-          usd: outUsd,
-        },
-        rate: est.toAmount ? Number(units(est.toAmount, Number(outTok.decimals))) / amt : null,
-        value_lost_pct: inUsd && outUsd ? Number((((inUsd - outUsd) / inUsd) * 100).toFixed(3)) : null,
-        route: r.toolDetails?.name ?? r.tool ?? null,
-        steps: (r.includedSteps ?? []).map((s: L) => s.toolDetails?.name ?? s.tool).filter(Boolean),
-        fees: (est.feeCosts ?? []).map((x: L) => ({ name: x.name, usd: num(x.amountUSD), included: !!x.included })),
-        gas_usd: (est.gasCosts ?? []).reduce((s: number, g: L) => s + (num(g.amountUSD) ?? 0), 0) || null,
-        approval_needed_for: from === ZERO ? null : (est.approvalAddress ?? null),
-        execution_seconds: num(est.executionDuration),
-        quoted_at: new Date().toISOString(),
-      };
+
+      try {
+        const params = new URLSearchParams({
+          fromChain: String(CHAIN_ID),
+          toChain: String(CHAIN_ID),
+          fromToken: from.address === NATIVE_EEE ? ZERO : from.address,
+          toToken: to.address === NATIVE_EEE ? ZERO : to.address,
+          fromAmount: raw,
+          // A quote needs a sender; this placeholder never signs anything.
+          fromAddress: "0x000000000000000000000000000000000000dEaD",
+          slippage: String(slip / 100),
+        });
+        const r = await getJson<L>(`https://li.quest/v1/quote?${params}`, { timeoutMs: 20_000 });
+        const est = r.estimate ?? {};
+        const inUsd = num(est.fromAmountUSD);
+        const outUsd = num(est.toAmountUSD);
+        return {
+          chain: CHAIN,
+          source: "LI.FI",
+          sell: { ...sell, usd: inUsd },
+          buy: {
+            symbol: to.symbol,
+            address: to.address,
+            amount: est.toAmount ? units(est.toAmount, to.decimals) : null,
+            minimum_after_slippage: est.toAmountMin ? units(est.toAmountMin, to.decimals) : null,
+            usd: outUsd,
+          },
+          rate: est.toAmount ? Number(units(est.toAmount, to.decimals)) / amt : null,
+          value_lost_pct: inUsd && outUsd ? Number((((inUsd - outUsd) / inUsd) * 100).toFixed(3)) : null,
+          dexes: (r.includedSteps ?? []).map((x: L) => x.toolDetails?.name ?? x.tool).filter(Boolean),
+          fees: (est.feeCosts ?? []).map((x: L) => ({ name: x.name, usd: num(x.amountUSD), included: !!x.included })),
+          gas_usd: (est.gasCosts ?? []).reduce((t: number, g: L) => t + (num(g.amountUSD) ?? 0), 0) || null,
+          approval_needed_for: from.address === NATIVE_EEE ? null : (est.approvalAddress ?? null),
+          quoted_at: new Date().toISOString(),
+        };
+      } catch (e) {
+        errors.push(`LI.FI: ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
+      }
+      throw new UpstreamError(`no swap quote right now (${errors.join("; ")})`);
     },
   },
 ];

@@ -53,9 +53,10 @@ const ALL: BuiltinTool[] = [
  * Built and working, but not offered: these answer 429 to every request from Cloudflare's shared
  * addresses, whatever quota the key has left (no health check ever passed, same keys work elsewhere). A tool that
  * cannot run in production does not belong in the catalog. Remove a prefix to bring it back.
- * blockscout.*: Blockscout PRO serves Base only on paid plans (verified 2026-12-23).
+ * blockscout.*: Blockscout PRO serves Base only on paid plans (verified 2026-12-23). dexscreener.*: Cloudflare error 1015
+ * from Worker addresses (coingecko.dex covers the same pools).
  */
-const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage|blockscout)\./;
+const BLOCKED_IN_PRODUCTION = /^(discogs|zerion|alphavantage|blockscout)\.|^dexscreener\./;
 
 export const BUILTIN_TOOLS: BuiltinTool[] = ALL.filter((t) => !BLOCKED_IN_PRODUCTION.test(t.slug) && (FINANCE || t.category !== "finance")).map((t) => ({ ...t, attribution: t.attribution ?? ATTRIBUTIONS[t.slug] }));
 

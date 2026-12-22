@@ -300,7 +300,7 @@ const BASE_RPC = "https://base-rpc.publicnode.com";
 const BASE_EXPLORER = "https://basescan.org";
 const BASE_ATTR = "On-chain data read from Base over JSON-RPC (Alchemy, with public Base RPCs as fallback). Explorer links: Basescan.";
 const BASE_LIMITS =
-  "Raw chain reads via Alchemy's free tier, falling back to public Base RPCs. Log queries (transfers, logs) use public RPCs: at most 20,000 logs per query and 2,000 blocks per window (Base makes a block every 2 seconds, so 2,000 blocks is about 67 minutes). Use alchemy.* for indexed transfer history and portfolios. Etherscan and Blockscout PRO only serve Base on paid plans (verified), so they are not used.";
+  "Raw chain reads via Alchemy's free tier, falling back to public Base RPCs. Log queries (transfers, logs) use Ankr, then public RPCs: at most 10,000 logs per query and 2,000 blocks per window (Base makes a block every 2 seconds, so 2,000 blocks is about 67 minutes). Use alchemy.* for indexed transfer history and portfolios. Etherscan and Blockscout PRO only serve Base on paid plans (verified), so they are not used.";
 type RpcCall = [method: string, params: unknown[]];
 
 /** Alchemy first (the public RPC rate-limits shared Cloudflare IPs), public RPC when Alchemy is missing or failing. */
@@ -347,13 +347,15 @@ const baseLogHead = async () => {
 
 type LogFilter = { fromBlock: string; toBlock: string; address?: string; topics?: (string | null)[] };
 /**
- * eth_getLogs on the public Base RPC (publicnode, up to 20,000 logs a query); when that fails, the same filters on
- * Base's own public endpoint, then dRPC (free plan: 100 blocks at most).
+ * eth_getLogs on Ankr (keyed, up to 10,000 logs a query) when ANKR_API_KEY is set, then the public Base RPCs (publicnode,
+ * mainnet.base.org, then dRPC for 100 blocks at most). Public RPCs rate-limit Cloudflare's shared addresses.
  */
 async function baseLogs(filters: LogFilter[]): Promise<{ logs: L[]; source: string; truncated: boolean }> {
   const body = (fl: LogFilter[]) => JSON.stringify(fl.map((f, id) => ({ jsonrpc: "2.0", id, method: "eth_getLogs", params: [f] })));
   const span = Math.max(...filters.map((f) => hexNum(f.toBlock) - hexNum(f.fromBlock) + 1));
+  const ankr = process.env.ANKR_API_KEY;
   const endpoints: [string, string][] = [
+    ...(ankr ? ([[`https://rpc.ankr.com/base/${ankr}`, "Base RPC (Ankr)"]] as [string, string][]) : []),
     [BASE_RPC, "Base public RPC (publicnode)"],
     ["https://mainnet.base.org", "Base public RPC (mainnet.base.org)"],
     ...(span <= 100 ? ([["https://base.drpc.org", "Base public RPC (dRPC)"]] as [string, string][]) : []),
@@ -366,7 +368,7 @@ async function baseLogs(filters: LogFilter[]): Promise<{ logs: L[]; source: stri
       const err = arr.find((x) => x?.error)?.error;
       if (err) {
         const msg = String(err.message ?? "");
-        if (/max results|exceeds|too many|10,?000|20,?000/i.test(msg)) throw new UpstreamError("too many matching logs (over 20,000); use a smaller blocks window");
+        if (/max results|exceeds|too many|10,?000|20,?000/i.test(msg)) throw new UpstreamError("too many matching logs (over 10,000); use a smaller blocks window");
         last = clip(msg, 160);
         continue;
       }
@@ -374,7 +376,7 @@ async function baseLogs(filters: LogFilter[]): Promise<{ logs: L[]; source: stri
       return { logs, source, truncated: false };
     } catch (e) {
       if (e instanceof UpstreamError && /too many matching logs/.test(e.message)) throw e;
-      last = clip(errText(e), 160);
+      last = clip(ankr ? errText(e).split(ankr).join("***") : errText(e), 160);
     }
   }
   throw new UpstreamError(`Base logs unavailable on every public RPC right now (${last}); try again shortly or use a smaller blocks window`);
@@ -2941,7 +2943,7 @@ export const FINANCE_KEYED_TOOLS: BuiltinTool[] = [
     kind: "data",
     category: "base",
     summary: "Recent ERC-20/721 Transfer events on Base over the last N blocks, for one token and/or one address (sent or received), newest first.",
-    description: "eth_getLogs for the Transfer event over a recent block window (default 100, max 2,000 blocks, 2 seconds each; the RPC refuses queries matching over 20,000 logs, so keep the window small for busy tokens like USDC). Amounts are decoded with each token's decimals.",
+    description: "eth_getLogs for the Transfer event over a recent block window (default 100, max 2,000 blocks, 2 seconds each; the RPC refuses queries matching over 10,000 logs, so keep the window small for busy tokens like USDC). Amounts are decoded with each token's decimals.",
     upstream: BASE_UP,
     attribution: BASE_ATTR,
     inputSchema: {

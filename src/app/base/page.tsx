@@ -39,7 +39,7 @@ const PILLARS = [
 const PROMISES = [
   ["Read-only", "Tollvex never holds a key, signs or sends a transaction. Swap quotes are quotes, never trades."],
   ["Base only", "Every onchain tool is pinned to Base (chain id 8453). Results from other networks are left out."],
-  ["Sources named", "Each result names where it came from: Base RPC, Alchemy, CoinGecko, DEX Screener, Sourcify, LI.FI or DefiLlama."],
+  ["Sources named", "Each result names where it came from: Base RPC, Alchemy, Ankr, Codex, CoinGecko, Sourcify, KyberSwap, LI.FI or DefiLlama."],
 ];
 
 export default async function BasePage() {
