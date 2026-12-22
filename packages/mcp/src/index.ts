@@ -4,18 +4,19 @@
  *
  * MCP clients that launch servers as a command (stdio transport) can use
  * Tollvex through this bridge. Each JSON-RPC message read from stdin is sent to
- * the remote Streamable HTTP endpoint (https://tollvex.com/mcp) with your API
+ * the remote Streamable HTTP endpoint (https://mcp.tollvex.com) with your API
  * key, and the reply is written to stdout. Logs go to stderr only, because
  * stdout carries the protocol.
  *
- * Env: TOLLVEX_API_KEY (needed to run tools), TOLLVEX_BASE_URL (default https://tollvex.com).
+ * Env: TOLLVEX_API_KEY (needed to run tools), TOLLVEX_BASE_URL (unset: https://mcp.tollvex.com;
+ * set it, e.g. http://localhost:3000, to use <base>/mcp instead).
  */
 
 import { createInterface } from "node:readline";
 
 const VERSION = "0.1.0";
 const base = (process.env.TOLLVEX_BASE_URL ?? "https://tollvex.com").replace(/\/+$/, "");
-const endpoint = `${base}/mcp`;
+const endpoint = process.env.TOLLVEX_BASE_URL ? `${base}/mcp` : "https://mcp.tollvex.com";
 const apiKey = process.env.TOLLVEX_API_KEY?.trim();
 const TIMEOUT_MS = Number(process.env.TOLLVEX_TIMEOUT_MS) || 120_000;
 

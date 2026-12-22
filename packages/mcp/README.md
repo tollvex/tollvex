@@ -1,6 +1,6 @@
 # tollvex-mcp
 
-Local (stdio) MCP server for [Tollvex](https://tollvex.com), quantum-ready tools for AI agents: real quantum hardware, quantum randomness and a circuit simulator, plus 300+ tools, data sources and AI skills, all behind one free API key.
+Local (stdio) MCP server for [Tollvex](https://tollvex.com), tools for AI agents on Base: Base onchain data (wallets, tokens, DEX pools, gas, Basenames, swap quotes), web search, research, weather, AI models and real quantum hardware, all behind one free API key.
 
 It bridges any MCP client that launches servers as a command to the Tollvex MCP endpoint (`https://mcp.tollvex.com`). If your client supports remote HTTP servers, you can also connect to that URL directly.
 
@@ -30,6 +30,8 @@ claude mcp add tollvex --env TOLLVEX_API_KEY=tvx_... -- npx -y tollvex-mcp
 
 - `search_tools`: find a tool and its input schema (works without a key)
 - `run_tool`: run any Tollvex tool by slug
+- `search_services`: find people who do work on request, for jobs no tool can do
+- `request_service`: send a request to one of them (ask the user first)
 - `get_usage`: today's limits and your key's policy
 
 Every result includes an `attribution` naming the data source and its license; keep it when you show the output.
@@ -39,7 +41,7 @@ Every result includes an `attribution` naming the data source and its license; k
 | Env | Default |
 | --- | --- |
 | `TOLLVEX_API_KEY` | none (search only) |
-| `TOLLVEX_BASE_URL` | `https://tollvex.com` |
+| `TOLLVEX_BASE_URL` | unset: connects to `https://mcp.tollvex.com`. Set it (for example `http://localhost:3000`) to use `<base>/mcp` |
 | `TOLLVEX_TIMEOUT_MS` | `120000` |
 
 ## License

@@ -1,7 +1,7 @@
 {
   "name": "tollvex-mcp",
   "version": "0.1.0",
-  "description": "Local (stdio) MCP server for Tollvex: quantum-ready tools for AI agents, plus free tools, data and models. Bridges any stdio MCP client to tollvex.com.",
+  "description": "Local (stdio) MCP server for Tollvex: tools for AI agents on Base. Base onchain data, hundreds of tools, AI models and quantum hardware behind one free key. Bridges any stdio MCP client to mcp.tollvex.com.",
   "type": "module",
   "bin": {
     "tollvex-mcp": "./dist/index.js"
@@ -24,11 +24,17 @@
     "ai",
     "agents",
     "tools",
+    "base",
+    "onchain",
     "claude",
     "free"
   ],
-  "repository": { "type": "git", "url": "git+https://github.com/tollvex/tollvex.git", "directory": "packages/mcp" },
-  "homepage": "https://tollvex.com/docs#mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tollvex/tollvex.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://mcp.tollvex.com",
   "license": "Apache-2.0",
   "devDependencies": {
     "typescript": "^5.9.3",
