@@ -18,7 +18,7 @@ const OG = { url: "/og.png", width: 1200, height: 630, alt: "Tollvex: AI models,
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "https://tollvex.com"),
-  title: { default: "Tollvex: tools for AI agents, on Base", template: "%s · Tollvex" },
+  title: { default: "Tollvex: tools for AI agents on Base", template: "%s · Tollvex" },
   description:
     "Give your AI agent Base onchain data, hundreds of tools, AI models and a real quantum computer behind one free API key. MCP or REST.",
   // Each page's own title and description fill in the rest of the link preview.

@@ -152,7 +152,7 @@ export default async function BasePage() {
   return (
     <>
       <section className="mx-auto max-w-6xl px-6 pt-14 lg:pt-8">
-        <PageHead title="Your agent, on Base" scene="STEP_GLOBE">
+        <PageHead title="Your agent on Base" scene="STEP_GLOBE">
           <Lead>Wallets, tokens, DEX pools, gas, contracts, Basenames and swap quotes on Base. {tools.length} tools, read-only, on the same free key.</Lead>
           <div className="mt-8 flex flex-wrap gap-3">
             <KeyButton />

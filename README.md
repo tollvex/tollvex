@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-0b0c14?style=for-the-badge" alt="Apache 2.0 license"></a>
 </p>
 
-<h3 align="center">Tools for AI agents, on Base.<br>Base onchain data, 275 tools, 14 models and a real quantum computer. One key, free, over MCP or REST.</h3>
+<h3 align="center">Tools for AI agents on Base.<br>Base onchain data, 275 tools, 14 models and a real quantum computer. One key, free, over MCP or REST.</h3>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
