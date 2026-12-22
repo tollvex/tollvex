@@ -9,6 +9,7 @@ import { SessionSync } from "@/components/session-sync";
 import { CurrentField } from "@/components/landing/current-field";
 import { Divide, DotScene } from "@/components/landing/dot-scene";
 import { Logo } from "@/components/logo";
+import { CleanHash } from "@/components/clean-hash";
 import "./globals.css";
 
 const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <CleanHash />
         <CurrentField />
         <SessionSync />
         <SiteHeader />
