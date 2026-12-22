@@ -7,6 +7,7 @@ import { CodeBlock } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { KeyButton, Lead, PageHead, SectionTitle } from "@/components/page-head";
 import { ButtonLink } from "@/components/ui";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata: Metadata = {
   title: "Quantum",
@@ -46,6 +47,7 @@ const HONEST = [
 
 export default async function QuantumPage() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const tools = builtins().filter((t) => t.category === "quantum");
 
   return (
@@ -90,20 +92,20 @@ export default async function QuantumPage() {
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
           <CodeBlock
             title="Simulate (exact, instant)"
-            code={`curl ${base}/api/v1/tools/quantum.simulate/run \\
+            code={`curl ${apiUrl}/tools/quantum.simulate/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"qasm":"OPENQASM 2.0; include \\"qelib1.inc\\"; qreg q[2]; creg c[2]; h q[0]; cx q[0],q[1]; measure q -> c;","shots":1000}}'`}
           />
           <CodeBlock
             title="Run on IBM quantum hardware (queued)"
-            code={`curl ${base}/api/v1/tools/quantum.run/run \\
+            code={`curl ${apiUrl}/tools/quantum.run/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"qasm":"OPENQASM 2.0; include \\"qelib1.inc\\"; qreg q[2]; creg c[2]; h q[0]; cx q[0],q[1]; measure q -> c;","shots":1000}}'
 
 # then poll the job id it returns
-curl ${base}/api/v1/tools/quantum.job/run \\
+curl ${apiUrl}/tools/quantum.job/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"job_id":"..."}}'`}

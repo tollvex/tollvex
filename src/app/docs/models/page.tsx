@@ -6,6 +6,7 @@ import { baseUrl } from "@/lib/base-url";
 import { availableModels, modelRoutes, PROVIDERS } from "@/lib/models";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/models");
 
@@ -13,13 +14,14 @@ const rate = (micros: number) => `$${(micros / 1e6).toLocaleString("en-US", { mi
 
 export default async function Models() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const models = availableModels();
   const id = models[0]?.id ?? "gpt-oss-120b";
   return (
     <Doc href="/docs/models">
       <H id="chat">Chat completions</H>
       <p>
-        Set your client&apos;s base URL to <code>{base}/api/v1</code>, use your Tollvex key as the API key, and choose a model from the list below.
+        Set your client&apos;s base URL to <code>{apiUrl}</code>, use your Tollvex key as the API key, and choose a model from the list below.
       </p>
       <CodeTabs
         label="Language"
@@ -30,7 +32,7 @@ export default async function Models() {
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="${base}/api/v1",
+    base_url="${apiUrl}",
     api_key=os.environ["TOLLVEX_API_KEY"],
 )
 r = client.chat.completions.create(
@@ -44,7 +46,7 @@ print(r.choices[0].message.content)`,
             code: `import OpenAI from "openai";
 
 const client = new OpenAI({
-  baseURL: "${base}/api/v1",
+  baseURL: "${apiUrl}",
   apiKey: process.env.TOLLVEX_API_KEY,
 });
 const r = await client.chat.completions.create({
@@ -55,7 +57,7 @@ console.log(r.choices[0].message.content);`,
           },
           {
             label: "curl",
-            code: `curl ${base}/api/v1/chat/completions \\
+            code: `curl ${apiUrl}/chat/completions \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{
@@ -100,7 +102,7 @@ for chunk in stream:
 
       <H id="list">Available models</H>
       <p>
-        Rates are per million tokens and only decide how fast a call uses your allowance. The current list is always at <code>GET /api/v1/models</code>.
+        Rates are per million tokens and only decide how fast a call uses your allowance. The current list is always at <code>GET /v1/models</code>.
       </p>
       <Table
         head={["Model", "Served by", "Context", "Input", "Output"]}

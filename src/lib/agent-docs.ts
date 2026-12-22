@@ -6,6 +6,7 @@ import { formatUsd } from "./money";
 import { availableModels } from "./models";
 import { LIMITS } from "./quota";
 import { listServices, type Service } from "./services";
+import { endpoints } from "@/lib/endpoints";
 
 function catalogTables(tools: Listing[]): string {
   return KINDS.map((k) => {
@@ -24,6 +25,7 @@ const serviceLines = (list: Service[], base: string) =>
 
 /** The SKILL.md an agent reads to connect itself. Generated live so the catalog stays current. */
 export async function skillMarkdown(base: string): Promise<string> {
+  const { mcpUrl, apiUrl } = endpoints(base);
   const tools = await listListings();
   const models = availableModels();
   return `---
@@ -42,7 +44,7 @@ Tollvex is one free key for hundreds of tools, built for Base. Base: every oncha
 - If you get \`429 daily_limit_reached\` or \`429 key_limit_reached\`, stop and tell the user when the limit resets; do not retry in a loop.
 - \`403 scope_denied\` means your key is not allowed that tool (or models). Tell the user; they can widen the key in the dashboard.
 - \`"stale": true\` on a result means the source is down and this is the last good answer, \`cache_age_s\` seconds old. Say so if freshness matters.
-- Need several independent lookups? Send them in one \`POST /api/v1/batch\` instead of one by one.
+- Need several independent lookups? Send them in one \`POST /v1/batch\` instead of one by one.
 - Do not use outputs to train AI models.
 
 ## Step 1: get a key
@@ -51,59 +53,59 @@ The user signs up at ${base}/signup, verifies their email with the 6-digit code 
 
 ## Step 2: connect (pick one)
 
-**MCP (preferred).** Streamable HTTP endpoint: \`${base}/mcp\` with header \`Authorization: Bearer $TOLLVEX_API_KEY\`.
+**MCP (preferred).** Streamable HTTP endpoint: \`${mcpUrl}\` with header \`Authorization: Bearer $TOLLVEX_API_KEY\`.
 
 Claude Code:
 \`\`\`
-claude mcp add --transport http tollvex ${base}/mcp --header "Authorization: Bearer $TOLLVEX_API_KEY"
+claude mcp add --transport http tollvex ${mcpUrl} --header "Authorization: Bearer $TOLLVEX_API_KEY"
 \`\`\`
 
 Cursor / other clients (\`mcp.json\`):
 \`\`\`json
-{ "mcpServers": { "tollvex": { "url": "${base}/mcp", "headers": { "Authorization": "Bearer tvx_..." } } } }
+{ "mcpServers": { "tollvex": { "url": "${mcpUrl}", "headers": { "Authorization": "Bearer tvx_..." } } } }
 \`\`\`
 
 Clients that only launch a command (stdio):
 \`\`\`json
-{ "mcpServers": { "tollvex": { "command": "npx", "args": ["-y", "mcp-remote", "${base}/mcp", "--header", "Authorization:\${TOLLVEX_AUTH}"], "env": { "TOLLVEX_AUTH": "Bearer tvx_..." } } } }
+{ "mcpServers": { "tollvex": { "command": "npx", "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization:\${TOLLVEX_AUTH}"], "env": { "TOLLVEX_AUTH": "Bearer tvx_..." } } } }
 \`\`\`
 
 MCP tools: \`search_tools\`, \`run_tool\`, \`get_usage\`, \`search_services\`, \`request_service\`.
 
 **REST.**
 \`\`\`
-GET  ${base}/api/v1/tools                 # catalog, no key needed
-POST ${base}/api/v1/tools/{slug}/run      # body: {"input": {...}}
-POST ${base}/api/v1/batch                 # body: {"calls": [{"tool": "<slug>", "input": {...}}]}, up to 10 in parallel
-GET  ${base}/api/v1/tools/{slug}/reviews  # rating + reviews from people who ran it, no key needed
-GET  ${base}/api/v1/usage                 # today's limits + last 20 calls
-GET  ${base}/api/v1/services              # people who do work on request, ?q= and ?category=, no key needed
-POST ${base}/api/v1/services/{slug}/requests  # body: {"message": "..."}, ask the user first
+GET  ${apiUrl}/tools                 # catalog, no key needed
+POST ${apiUrl}/tools/{slug}/run      # body: {"input": {...}}
+POST ${apiUrl}/batch                 # body: {"calls": [{"tool": "<slug>", "input": {...}}]}, up to 10 in parallel
+GET  ${apiUrl}/tools/{slug}/reviews  # rating + reviews from people who ran it, no key needed
+GET  ${apiUrl}/usage                 # today's limits + last 20 calls
+GET  ${apiUrl}/services              # people who do work on request, ?q= and ?category=, no key needed
+POST ${apiUrl}/services/{slug}/requests  # body: {"message": "..."}, ask the user first
 GET  ${base}/openapi.json                 # OpenAPI 3.1, one typed operation per tool
 \`\`\`
 
 \`\`\`
-curl -X POST ${base}/api/v1/tools/weather.current/run \\
+curl -X POST ${apiUrl}/tools/weather.current/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" -H "content-type: application/json" \\
   -d '{"input":{"city":"Lisbon"}}'
 \`\`\`
 ${
   models.length
     ? `
-**Models (OpenAI-compatible).** Base URL \`${base}/api/v1\`, same key. Models: ${models.map((m) => `\`${m.id}\``).join(", ")}. Tokens count against the daily AI budget at the provider's list rate.
+**Models (OpenAI-compatible).** Base URL \`${apiUrl}\`, same key. Models: ${models.map((m) => `\`${m.id}\``).join(", ")}. Tokens count against the daily AI budget at the provider's list rate.
 `
     : ""
 }
 ## Step 3: verify
 
-Call \`get_usage\` (MCP) or \`GET /api/v1/usage\`. A JSON answer with your limits means you are connected.
+Call \`get_usage\` (MCP) or \`GET /v1/usage\`. A JSON answer with your limits means you are connected.
 
 ## Current catalog (${tools.length} resources)
 
-Kinds: **api** (one lookup or action), **data** (datasets and records), **skill** (an AI task done by Claude), **run** (a multi-step report with a table and CSV). All are called the same way, with \`run_tool\` or \`POST /api/v1/tools/{slug}/run\`.
+Kinds: **api** (one lookup or action), **data** (datasets and records), **skill** (an AI task done by Claude), **run** (a multi-step report with a table and CSV). All are called the same way, with \`run_tool\` or \`POST /v1/tools/{slug}/run\`.
 
 ${catalogTables(tools)}
-Input schemas: \`GET ${base}/api/v1/tools/{slug}\`. Sources and licenses: ${base}/legal.
+Input schemas: \`GET ${apiUrl}/tools/{slug}\`. Sources and licenses: ${base}/legal.
 
 ## Services
 
@@ -112,6 +114,7 @@ Services are jobs a person does on request, for work no tool here can do. Find t
 }
 
 export async function llmsTxt(base: string): Promise<string> {
+  const { mcpUrl, apiUrl } = endpoints(base);
   const [tools, services] = await Promise.all([listListings(), listServices()]);
   return `# Tollvex
 
@@ -121,7 +124,8 @@ export async function llmsTxt(base: string): Promise<string> {
 - [SKILL.md](${base}/SKILL.md): setup instructions written for agents
 - [Legal](${base}/legal): data sources, licenses and terms
 - [Offer a service](${base}/services): list work you do on request
-- MCP endpoint: ${base}/mcp (Streamable HTTP, Bearer auth)
+- MCP endpoint: ${mcpUrl} (Streamable HTTP, Bearer auth)
+- REST API and OpenAI-compatible models: ${apiUrl}
 
 ## Docs
 ${DOC_PAGES.map((p) => `- [${p.title}](${base}${p.href}): ${p.lead}`).join("\n")}

@@ -1,4 +1,5 @@
 import { CodeBlock } from "@/components/code";
+import { endpoints } from "@/lib/endpoints";
 
 /** A real job, kept as IBM returned it on 11 December 2026, next to quantum.simulate with the same circuit, 1,000 shots and seed 7. */
 const JOB = {
@@ -46,6 +47,7 @@ const Bar = ({ value, color }: { value: number; color: string }) => (
 );
 
 export function BellProof({ base }: { base: string }) {
+  const { apiUrl } = endpoints(base);
   return (
     <div className="mt-8 grid gap-4 lg:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
@@ -80,7 +82,7 @@ export function BellProof({ base }: { base: string }) {
       </figure>
         <CodeBlock
           title="Get this job yourself"
-          code={`curl ${base}/api/v1/tools/quantum.job/run \\
+          code={`curl ${apiUrl}/tools/quantum.job/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"job_id":"${JOB.id}"}}'`}

@@ -4,11 +4,13 @@ import { CodeTabs } from "@/components/docs/code-tabs";
 import { Cards, Doc, docMeta, H, Note, Steps } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { LIMITS } from "@/lib/quota";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/quickstart");
 
 export default async function Quickstart() {
   const base = await baseUrl();
+  const { mcpUrl, apiUrl } = endpoints(base);
   return (
     <Doc href="/docs/quickstart">
       <H id="account">Create an account</H>
@@ -50,7 +52,7 @@ export default async function Quickstart() {
         tabs={[
           {
             label: "curl",
-            code: `curl -X POST ${base}/api/v1/tools/weather.current/run \\
+            code: `curl -X POST ${apiUrl}/tools/weather.current/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"city":"Lisbon"}}'`,
@@ -58,14 +60,14 @@ export default async function Quickstart() {
           {
             label: "PowerShell",
             code: `Invoke-RestMethod -Method Post \`
-  -Uri "${base}/api/v1/tools/weather.current/run" \`
+  -Uri "${apiUrl}/tools/weather.current/run" \`
   -Headers @{ Authorization = "Bearer $env:TOLLVEX_API_KEY" } \`
   -ContentType "application/json" \`
   -Body '{"input":{"city":"Lisbon"}}' | ConvertTo-Json -Depth 8`,
           },
           {
             label: "JavaScript",
-            code: `const res = await fetch("${base}/api/v1/tools/weather.current/run", {
+            code: `const res = await fetch("${apiUrl}/tools/weather.current/run", {
   method: "POST",
   headers: {
     Authorization: \`Bearer \${process.env.TOLLVEX_API_KEY}\`,
@@ -80,7 +82,7 @@ console.log(await res.json());`,
             code: `import os, requests
 
 r = requests.post(
-    "${base}/api/v1/tools/weather.current/run",
+    "${apiUrl}/tools/weather.current/run",
     headers={"Authorization": f"Bearer {os.environ['TOLLVEX_API_KEY']}"},
     json={"input": {"city": "Lisbon"}},
 )
@@ -123,7 +125,7 @@ print(r.json())`,
       <p>For Claude Code, one command is enough:</p>
       <CodeBlock
         title="shell"
-        code={`claude mcp add --transport http tollvex ${base}/mcp \\
+        code={`claude mcp add --transport http tollvex ${mcpUrl} \\
   --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
       />
       <p>

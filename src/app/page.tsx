@@ -14,6 +14,7 @@ import { ToolField } from "@/components/landing/tool-field";
 import { KeyButton } from "@/components/page-head";
 import { ServiceCount } from "@/components/service-count";
 import { ButtonLink } from "@/components/ui";
+import { endpoints } from "@/lib/endpoints";
 
 const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 
@@ -68,6 +69,7 @@ const H2 = "text-balance text-4xl font-bold leading-[1.02] tracking-[-0.04em] sm
 
 export default async function Home() {
   const base = await baseUrl();
+  const { mcpUrl, apiUrl } = endpoints(base);
   const tools = builtins();
   const models = availableModels();
 
@@ -168,7 +170,7 @@ export default async function Home() {
         </div>
         <CodeBlock
           title="Base gas right now"
-          code={`curl ${base}/api/v1/tools/base.gas/run \\
+          code={`curl ${apiUrl}/tools/base.gas/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{}}'`}
@@ -209,14 +211,14 @@ export default async function Home() {
         <div className="mt-12 grid gap-4 lg:grid-cols-3">
           <CodeBlock
             title="Claude Code"
-            code={`claude mcp add --transport http tollvex \\\n  ${base}/mcp \\\n  --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
+            code={`claude mcp add --transport http tollvex \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer $TOLLVEX_API_KEY"`}
           />
           <CodeBlock
             title="Cursor · mcp.json"
             code={`{
   "mcpServers": {
     "tollvex": {
-      "url": "${base}/mcp",
+      "url": "${mcpUrl}",
       "headers": { "Authorization": "Bearer tvx_..." }
     }
   }
@@ -224,7 +226,7 @@ export default async function Home() {
           />
           <CodeBlock
             title="curl"
-            code={`curl ${base}/api/v1/tools/hn.search/run \\
+            code={`curl ${apiUrl}/tools/hn.search/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"query":"agents"}}'`}

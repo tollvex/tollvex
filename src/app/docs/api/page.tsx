@@ -6,6 +6,7 @@ import { CATEGORIES_CLIENT, KINDS, SERVICE_CATEGORIES } from "@/lib/categories";
 import { MAX_BATCH } from "@/lib/gateway";
 import { LIMITS } from "@/lib/quota";
 import { MESSAGE_MAX, MESSAGE_MIN } from "@/lib/services";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/api");
 
@@ -19,13 +20,13 @@ const codes = (list: readonly string[]) =>
 
 export default async function Api() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   return (
     <Doc href="/docs/api">
       <H id="conventions">Conventions</H>
       <ul>
         <li>
-          The base URL is <code>{base}</code>. All endpoints below start with <code>/api/v1</code>. The short host <code>https://api.tollvex.com/v1</code> is the same API:{" "}
-          <code>https://api.tollvex.com/v1/tools</code> answers exactly like <code>{base}/api/v1/tools</code>.
+          The host is <code>{apiUrl.replace(/\/v1$/, "")}</code> and every path starts with <code>/v1</code>, so a full address reads <code>{apiUrl}/tools</code>. The long form <code>{base}/api/v1</code> is the same API and keeps working.
         </li>
         <li>Requests and answers are JSON. Times are in UTC.</li>
         <li>
@@ -49,7 +50,7 @@ export default async function Api() {
       </p>
 
       <H id="list-tools">List tools</H>
-      <Endpoint method="GET" path="/api/v1/tools" open />
+      <Endpoint method="GET" path="/v1/tools" open />
       <p>Returns the catalog. Without parameters you get all of it.</p>
       <Table
         head={["Query parameter", "Meaning"]}
@@ -59,14 +60,14 @@ export default async function Api() {
           [<code key="p">category</code>, codes(CATEGORIES_CLIENT)],
         ]}
       />
-      <CodeBlock title="curl" code={`curl "${base}/api/v1/tools?q=earthquakes&category=geo"`} />
+      <CodeBlock title="curl" code={`curl "${apiUrl}/tools?q=earthquakes&category=geo"`} />
       <p>
         The answer is <code>{`{"data": [...]}`}</code>, a list of the objects described next.
       </p>
 
       <H id="get-tool">Get a tool</H>
-      <Endpoint method="GET" path="/api/v1/tools/{slug}" open />
-      <CodeBlock title="curl" code={`curl ${base}/api/v1/tools/earthquakes.recent`} />
+      <Endpoint method="GET" path="/v1/tools/{slug}" open />
+      <CodeBlock title="curl" code={`curl ${apiUrl}/tools/earthquakes.recent`} />
       <CodeBlock
         title="200 OK"
         code={`{
@@ -106,14 +107,14 @@ export default async function Api() {
       />
 
       <H id="run-tool">Run a tool</H>
-      <Endpoint method="POST" path="/api/v1/tools/{slug}/run" />
+      <Endpoint method="POST" path="/v1/tools/{slug}/run" />
       <Table
         head={["Body field", "Meaning"]}
         rows={[[<code key="p">input</code>, <>An object that fits the tool&apos;s <code>input_schema</code>. Defaults are filled in.</>]]}
       />
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/tools/weather.current/run \\
+        code={`curl -X POST ${apiUrl}/tools/weather.current/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"city":"Lisbon"}}'`}
@@ -133,7 +134,7 @@ export default async function Api() {
       />
 
       <H id="batch">Run a batch</H>
-      <Endpoint method="POST" path="/api/v1/batch" />
+      <Endpoint method="POST" path="/v1/batch" />
       <Table
         head={["Body field", "Meaning"]}
         rows={[[<code key="p">calls</code>, <>1 to {MAX_BATCH} objects, each with a <code>tool</code> and its <code>input</code></>]]}
@@ -143,7 +144,7 @@ export default async function Api() {
       </p>
 
       <H id="reviews">Get reviews</H>
-      <Endpoint method="GET" path="/api/v1/tools/{slug}/reviews" open />
+      <Endpoint method="GET" path="/v1/tools/{slug}/reviews" open />
       <Table head={["Query parameter", "Meaning"]} rows={[[<code key="p">limit</code>, "How many reviews, 1 to 100. The default is 20"]]} />
       <p>
         Returns the tool&apos;s <code>rating</code>, a <code>breakdown</code> per number of stars and the latest reviews in <code>data</code>. Only people who ran a tool can review it,
@@ -151,9 +152,9 @@ export default async function Api() {
       </p>
 
       <H id="usage">Get usage</H>
-      <Endpoint method="GET" path="/api/v1/usage" />
+      <Endpoint method="GET" path="/v1/usage" />
       <p>Shows today&apos;s limits, what the key you used may do, and your account&apos;s last 20 calls. It does not count as a call.</p>
-      <CodeBlock title="curl" code={`curl ${base}/api/v1/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
+      <CodeBlock title="curl" code={`curl ${apiUrl}/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
       <CodeBlock
         title="200 OK (shortened)"
         code={`{
@@ -181,21 +182,21 @@ export default async function Api() {
       />
 
       <H id="models">List models</H>
-      <Endpoint method="GET" path="/api/v1/models" open />
+      <Endpoint method="GET" path="/v1/models" open />
       <p>
         An OpenAI-style list. Each model also has its <code>context_window</code>, the providers in <code>served_by</code>, and the <code>limit_rates</code> that count against your AI
         allowance.
       </p>
 
       <H id="chat">Create a chat completion</H>
-      <Endpoint method="POST" path="/api/v1/chat/completions" />
+      <Endpoint method="POST" path="/v1/chat/completions" />
       <p>
         Takes an OpenAI chat completions request: <code>model</code>, <code>messages</code>, and optionally <code>stream</code>, <code>max_tokens</code>, <code>tools</code> and{" "}
         <code>tool_choice</code>. See <Link href="/docs/models">AI models</Link>.
       </p>
 
       <H id="services">List services</H>
-      <Endpoint method="GET" path="/api/v1/services" open />
+      <Endpoint method="GET" path="/v1/services" open />
       <Table
         head={["Query parameter", "Meaning"]}
         rows={[
@@ -204,11 +205,11 @@ export default async function Api() {
         ]}
       />
       <p>
-        Returns the newest first. <code>GET /api/v1/services/&#123;slug&#125;</code> returns one.
+        Returns the newest first. <code>GET /v1/services/&#123;slug&#125;</code> returns one.
       </p>
 
       <H id="request-service">Request a service</H>
-      <Endpoint method="POST" path="/api/v1/services/{slug}/requests" />
+      <Endpoint method="POST" path="/v1/services/{slug}/requests" />
       <Table
         head={["Body field", "Meaning"]}
         rows={[[<code key="p">message</code>, `What you need, in ${MESSAGE_MIN} to ${MESSAGE_MAX.toLocaleString("en-US")} characters`]]}
@@ -218,7 +219,7 @@ export default async function Api() {
       </p>
 
       <H id="status">Get status</H>
-      <Endpoint method="GET" path="/api/v1/status" open />
+      <Endpoint method="GET" path="/v1/status" open />
       <p>
         Says which tools are up, based on checks that run all day: <code>overall</code>, how many are <code>up</code>, and for each tool its <code>state</code>, uptime and latency. The{" "}
         <Link href="/status">status page</Link> shows the same data.

@@ -3,11 +3,13 @@ import { CodeBlock } from "@/components/code";
 import { Doc, docMeta, H, Note } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { MESSAGE_MAX, MESSAGE_MIN, SERVICE_LIMITS } from "@/lib/services";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/services");
 
 export default async function ServicesDoc() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   return (
     <Doc href="/docs/services">
       <p>
@@ -19,7 +21,7 @@ export default async function ServicesDoc() {
       <p>
         Browse them in the <Link href="/market?kind=service">market</Link>, let your agent use <code>search_services</code>, or search over REST:
       </p>
-      <CodeBlock title="curl" code={`curl "${base}/api/v1/services?q=mcp"`} />
+      <CodeBlock title="curl" code={`curl "${apiUrl}/services?q=mcp"`} />
       <p>Each has a description, a price, a delivery time and the number of requests its provider has completed. An empty list means nobody offers that yet.</p>
 
       <H id="request">Send a request</H>
@@ -28,7 +30,7 @@ export default async function ServicesDoc() {
       </p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/services/SLUG/requests \\
+        code={`curl -X POST ${apiUrl}/services/SLUG/requests \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"message":"We have a REST API with 12 endpoints and need an MCP server for it by the end of the month."}'`}

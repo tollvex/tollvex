@@ -3,7 +3,7 @@
 //   TOLLVEX_API_KEY=tvx_... node compare.mjs "Pick a random number from 1 to 100. Reply with only the number."
 //
 // The endpoint follows the OpenAI format, so the official `openai` package works too:
-// set baseURL to https://tollvex.com/api/v1 and apiKey to your Tollvex key.
+// set baseURL to https://api.tollvex.com/v1 and apiKey to your Tollvex key.
 
 const KEY = process.env.TOLLVEX_API_KEY;
 const BASE = (process.env.TOLLVEX_BASE_URL ?? "https://tollvex.com").replace(/\/+$/, "");

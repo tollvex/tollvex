@@ -50,7 +50,7 @@ export TOLLVEX_API_KEY=tvx_...
 **2. Connect your agent.** For Claude Code:
 
 ```sh
-claude mcp add --transport http tollvex https://tollvex.com/mcp \
+claude mcp add --transport http tollvex https://mcp.tollvex.com \
   --header "Authorization: Bearer $TOLLVEX_API_KEY"
 ```
 
@@ -63,7 +63,7 @@ claude mcp add --transport http tollvex https://tollvex.com/mcp \
 {
   "mcpServers": {
     "tollvex": {
-      "url": "https://tollvex.com/mcp",
+      "url": "https://mcp.tollvex.com",
       "headers": { "Authorization": "Bearer tvx_..." }
     }
   }
@@ -85,7 +85,7 @@ claude mcp add --transport http tollvex https://tollvex.com/mcp \
   "servers": {
     "tollvex": {
       "type": "http",
-      "url": "https://tollvex.com/mcp",
+      "url": "https://mcp.tollvex.com",
       "headers": { "Authorization": "Bearer ${input:tollvex-key}" }
     }
   }
@@ -101,7 +101,7 @@ claude mcp add --transport http tollvex https://tollvex.com/mcp \
 
 ```toml
 [mcp_servers.tollvex]
-url = "https://tollvex.com/mcp"
+url = "https://mcp.tollvex.com"
 bearer_token_env_var = "TOLLVEX_API_KEY"
 ```
 
@@ -117,7 +117,7 @@ bearer_token_env_var = "TOLLVEX_API_KEY"
   "mcpServers": {
     "tollvex": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://tollvex.com/mcp", "--header", "Authorization:${TOLLVEX_AUTH}"],
+      "args": ["-y", "mcp-remote", "https://mcp.tollvex.com", "--header", "Authorization:${TOLLVEX_AUTH}"],
       "env": { "TOLLVEX_AUTH": "Bearer tvx_..." }
     }
   }
@@ -135,7 +135,7 @@ Read https://tollvex.com/SKILL.md and connect Tollvex
 **3. Or call it from code.** Every tool is one POST request:
 
 ```sh
-curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
+curl -X POST https://api.tollvex.com/v1/tools/weather.current/run \
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \
   -H "content-type: application/json" \
   -d '{"input": {"city": "Lisbon"}}'
@@ -178,7 +178,7 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 
 The [market](https://tollvex.com/market) lists all of them, with inputs, examples and a box to try each one.
 
-**AI models** sit behind one endpoint that follows the OpenAI format: set `base_url` to `https://tollvex.com/api/v1` and use your Tollvex key. The list is at [`/api/v1/models`](https://tollvex.com/api/v1/models).
+**AI models** sit behind one endpoint that follows the OpenAI format: set `base_url` to `https://api.tollvex.com/v1` and use your Tollvex key. The list is at [`/v1/models`](https://api.tollvex.com/v1/models).
 
 ## Read Base onchain
 
@@ -196,7 +196,7 @@ Every onchain tool is pinned to Base (chain id 8453). They only read: Tollvex ne
 | How much is locked in Base DeFi? | `defi.chains` `defi.protocol` |
 
 ```sh
-curl -X POST https://tollvex.com/api/v1/tools/base.gas/run \
+curl -X POST https://api.tollvex.com/v1/tools/base.gas/run \
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \
   -H "content-type: application/json" -d '{"input":{}}'
 ```

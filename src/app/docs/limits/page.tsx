@@ -8,11 +8,13 @@ import { MAX_KEYS, MAX_PATTERNS } from "@/lib/keys";
 import { formatUsd } from "@/lib/money";
 import { LIMITS } from "@/lib/quota";
 import { SERVICE_LIMITS } from "@/lib/services";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/limits");
 
 export default async function Limits() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const shared = builtins().filter((t) => t.globalDailyLimit);
   return (
     <Doc href="/docs/limits">
@@ -69,7 +71,7 @@ export default async function Limits() {
         </Link>
         , or over REST:
       </p>
-      <CodeBlock title="curl" code={`curl ${base}/api/v1/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
+      <CodeBlock title="curl" code={`curl ${apiUrl}/usage -H "Authorization: Bearer $TOLLVEX_API_KEY"`} />
       <p>
         Past a limit you get <code>429 daily_limit_reached</code>, and the message says when it resets. To stop one agent from using everything, give its key{" "}
         <Link href="/docs/authentication#limit">its own daily limit</Link>.

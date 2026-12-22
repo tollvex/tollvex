@@ -2,7 +2,7 @@
 
 Local (stdio) MCP server for [Tollvex](https://tollvex.com), quantum-ready tools for AI agents: real quantum hardware, quantum randomness and a circuit simulator, plus 300+ tools, data sources and AI skills, all behind one free API key.
 
-It bridges any MCP client that launches servers as a command to the Tollvex MCP endpoint (`https://tollvex.com/mcp`). If your client supports remote HTTP servers, you can also connect to that URL directly.
+It bridges any MCP client that launches servers as a command to the Tollvex MCP endpoint (`https://mcp.tollvex.com`). If your client supports remote HTTP servers, you can also connect to that URL directly.
 
 ## Setup
 

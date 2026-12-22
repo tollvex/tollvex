@@ -14,7 +14,7 @@ import "./globals.css";
 const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-const OG = { url: "/og.png", width: 1200, height: 630, alt: "Tollvex: AI models, tools and quantum. One API." };
+const OG = { url: "/og.png?v=base", width: 1200, height: 630, alt: "Tollvex: tools for AI agents on Base. One free key, MCP or REST." };
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL ?? "https://tollvex.com"),

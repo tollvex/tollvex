@@ -7,6 +7,7 @@ import { CodeBlock } from "@/components/code";
 import { ListingCard } from "@/components/listing-card";
 import { KeyButton, Lead, PageHead, SectionTitle } from "@/components/page-head";
 import { ButtonLink } from "@/components/ui";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata: Metadata = {
   title: "On Base",
@@ -147,6 +148,7 @@ const PROMISES = [
 
 export default async function BasePage() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const tools = builtins().filter((t) => t.category === "base");
 
   return (
@@ -204,14 +206,14 @@ export default async function BasePage() {
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
           <CodeBlock
             title="Who is jesse.base.eth?"
-            code={`curl ${base}/api/v1/tools/basename.resolve/run \\
+            code={`curl ${apiUrl}/tools/basename.resolve/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"name":"jesse.base.eth"}}'`}
           />
           <CodeBlock
             title="What does a 100 USDC swap to ETH get?"
-            code={`curl ${base}/api/v1/tools/base.swap_quote/run \\
+            code={`curl ${apiUrl}/tools/base.swap_quote/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"from_token":"USDC","to_token":"ETH","amount":100}}'`}

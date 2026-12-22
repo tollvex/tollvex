@@ -7,11 +7,13 @@ import { builtins } from "@/lib/catalog";
 import { availableModels } from "@/lib/models";
 import { FINANCE } from "@/lib/features";
 import { LIMITS } from "@/lib/quota";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs");
 
 export default async function Introduction() {
   const base = await baseUrl();
+  const { mcpUrl, apiUrl } = endpoints(base);
   const tools = builtins().length;
   const models = availableModels().length;
   const modelId = availableModels()[0]?.id ?? "gpt-oss-120b";
@@ -40,9 +42,9 @@ export default async function Introduction() {
       <p>Three addresses cover everything. They take the same key and share the same limits.</p>
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { name: "MCP server", url: "https://mcp.tollvex.com", body: "For agents: Claude Code, Codex, Cursor, VS Code.", href: "/docs/mcp" },
-          { name: "REST API", url: "https://api.tollvex.com/v1", body: "For your own code. Plain HTTP and JSON.", href: "/docs/api" },
-          { name: "AI models", url: "https://api.tollvex.com/v1", body: "Works with any OpenAI client as its base URL.", href: "/docs/models" },
+          { name: "MCP server", url: mcpUrl, body: "For agents: Claude Code, Codex, Cursor, VS Code.", href: "/docs/mcp" },
+          { name: "REST API", url: apiUrl, body: "For your own code. Plain HTTP and JSON.", href: "/docs/api" },
+          { name: "AI models", url: apiUrl, body: "Works with any OpenAI client as its base URL.", href: "/docs/models" },
         ].map((e) => (
           <Link key={e.name} href={e.href} className="group flex flex-col rounded-xl border border-line bg-bg p-4 no-underline! transition-colors hover:border-toll">
             <span className="text-sm font-semibold text-fg group-hover:text-toll">{e.name}</span>
@@ -62,7 +64,7 @@ export default async function Introduction() {
           {
             label: "curl",
             title: "shell",
-            code: `curl -X POST https://api.tollvex.com/v1/tools/base.gas/run \\
+            code: `curl -X POST ${apiUrl}/tools/base.gas/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{}}'`,
@@ -71,7 +73,7 @@ export default async function Introduction() {
           {
             label: "Claude Code",
             title: "shell",
-            code: `claude mcp add --transport http tollvex https://mcp.tollvex.com \\
+            code: `claude mcp add --transport http tollvex ${mcpUrl} \\
   --header "Authorization: Bearer $TOLLVEX_API_KEY"`,
             note: "Your agent gets search_tools and run_tool, and finds the rest of the catalog by itself.",
           },
@@ -81,7 +83,7 @@ export default async function Introduction() {
             code: `import os
 from openai import OpenAI
 
-client = OpenAI(base_url="https://api.tollvex.com/v1", api_key=os.environ["TOLLVEX_API_KEY"])
+client = OpenAI(base_url="${apiUrl}", api_key=os.environ["TOLLVEX_API_KEY"])
 reply = client.chat.completions.create(
     model="${modelId}",
     messages=[{"role": "user", "content": "Explain Base in one sentence."}],

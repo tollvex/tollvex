@@ -4,11 +4,13 @@ import { CodeTabs } from "@/components/docs/code-tabs";
 import { Doc, docMeta, H, Note, Table } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { builtins } from "@/lib/catalog";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/quantum");
 
 export default async function Quantum() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const tools = builtins().filter((t) => t.category === "quantum");
   const runs = tools.find((t) => t.slug === "quantum.run")?.globalDailyLimit;
   return (
@@ -24,7 +26,7 @@ export default async function Quantum() {
       </p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/tools/quantum.simulate/run \\
+        code={`curl -X POST ${apiUrl}/tools/quantum.simulate/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{
@@ -59,7 +61,7 @@ export default async function Quantum() {
       </p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/tools/quantum.run/run \\
+        code={`curl -X POST ${apiUrl}/tools/quantum.run/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{
@@ -84,7 +86,7 @@ export default async function Quantum() {
       </p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/tools/quantum.job/run \\
+        code={`curl -X POST ${apiUrl}/tools/quantum.job/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"input":{"job_id":"dcdp510m0k8s738lfg90"}}'`}

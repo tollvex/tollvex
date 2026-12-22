@@ -86,7 +86,7 @@ export default function Errors() {
           <strong>5xx:</strong> yes, two or three times, with a longer pause each time.
         </li>
         <li>
-          <strong>429:</strong> not in a loop. Limits reset at 00:00 UTC, and <code>GET /api/v1/usage</code> gives the exact time in <code>resets_at</code>.
+          <strong>429:</strong> not in a loop. Limits reset at 00:00 UTC, and <code>GET /v1/usage</code> gives the exact time in <code>resets_at</code>.
         </li>
         <li>
           <strong>Other 4xx:</strong> no. The same request fails the same way, so fix it first.

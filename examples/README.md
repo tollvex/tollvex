@@ -19,7 +19,7 @@ node models/compare.mjs
 
 ## Other ways in
 
-- **MCP**: `https://tollvex.com/mcp` (Streamable HTTP, `Authorization: Bearer tvx_...`) or, for clients that only launch a command, the stdio bridge `npx -y mcp-remote https://tollvex.com/mcp --header "Authorization: Bearer tvx_..."`.
+- **MCP**: `https://mcp.tollvex.com` (Streamable HTTP, `Authorization: Bearer tvx_...`) or, for clients that only launch a command, the stdio bridge `npx -y mcp-remote https://mcp.tollvex.com --header "Authorization: Bearer tvx_..."`.
 - **OpenAPI**: [`/openapi.json`](https://tollvex.com/openapi.json), one typed operation per tool.
 - **List your own API**: [`templates/seller-endpoint`](../templates/seller-endpoint).
 

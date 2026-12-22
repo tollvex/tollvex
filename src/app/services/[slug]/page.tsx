@@ -7,6 +7,7 @@ import { getService, MESSAGE_MAX, MESSAGE_MIN } from "@/lib/services";
 import { CodeBlock } from "@/components/code";
 import { ServiceRequestForm } from "@/components/service-forms";
 import { ButtonLink, Card, Pill } from "@/components/ui";
+import { endpoints } from "@/lib/endpoints";
 
 const load = cache(async (slug: string) => {
   const user = await getSessionUser();
@@ -24,6 +25,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
   if (!found) notFound();
   const { service: s, own } = found;
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const next = encodeURIComponent(`/services/${s.slug}#request`);
   const box = "rounded-xl border border-dashed border-line-strong p-5 text-sm text-muted";
   const facts = [
@@ -78,7 +80,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
           <h2 className="mb-4 mt-12 text-2xl font-semibold tracking-tight">Or let your agent ask</h2>
           <CodeBlock
             title="curl"
-            code={`curl -X POST ${base}/api/v1/services/${s.slug}/requests \\
+            code={`curl -X POST ${apiUrl}/services/${s.slug}/requests \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{"message":"Describe what you need, your deadline and your budget."}'`}

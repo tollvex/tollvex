@@ -3,11 +3,13 @@ import { CodeBlock } from "@/components/code";
 import { CodeTabs } from "@/components/docs/code-tabs";
 import { Doc, docMeta, H, Note, Table } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/mcp");
 
 export default async function Mcp() {
   const base = await baseUrl();
+  const { mcpUrl } = endpoints(base);
   return (
     <Doc href="/docs/mcp">
       <p>
@@ -22,7 +24,7 @@ export default async function Mcp() {
           [
             "URL",
             <span key="v">
-              <code>https://mcp.tollvex.com</code> or <code>{base}/mcp</code>. Both reach the same server.
+              <code>{mcpUrl}</code>. The long form <code>{base}/mcp</code> reaches the same server.
             </span>,
           ],
           ["Transport", "Streamable HTTP, stateless"],
@@ -45,7 +47,7 @@ export default async function Mcp() {
           {
             label: "Claude Code",
             title: "shell",
-            code: `claude mcp add --transport http tollvex ${base}/mcp \\
+            code: `claude mcp add --transport http tollvex ${mcpUrl} \\
   --header "Authorization: Bearer $TOLLVEX_API_KEY"`,
             note: "This adds it to the current project. Add --scope user to have it everywhere. Type /mcp inside Claude Code to see the connection.",
           },
@@ -53,7 +55,7 @@ export default async function Mcp() {
             label: "Codex",
             title: "~/.codex/config.toml",
             code: `[mcp_servers.tollvex]
-url = "${base}/mcp"
+url = "${mcpUrl}"
 bearer_token_env_var = "TOLLVEX_API_KEY"`,
             note: "Codex reads the key from the environment variable, so it never sits in the file.",
           },
@@ -63,7 +65,7 @@ bearer_token_env_var = "TOLLVEX_API_KEY"`,
             code: `{
   "mcpServers": {
     "tollvex": {
-      "url": "${base}/mcp",
+      "url": "${mcpUrl}",
       "headers": { "Authorization": "Bearer tvx_..." }
     }
   }
@@ -80,7 +82,7 @@ bearer_token_env_var = "TOLLVEX_API_KEY"`,
   "servers": {
     "tollvex": {
       "type": "http",
-      "url": "${base}/mcp",
+      "url": "${mcpUrl}",
       "headers": { "Authorization": "Bearer \${input:tollvex-key}" }
     }
   }
@@ -94,7 +96,7 @@ bearer_token_env_var = "TOLLVEX_API_KEY"`,
   "mcpServers": {
     "tollvex": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "${base}/mcp", "--header", "Authorization:\${TOLLVEX_AUTH}"],
+      "args": ["-y", "mcp-remote", "${mcpUrl}", "--header", "Authorization:\${TOLLVEX_AUTH}"],
       "env": { "TOLLVEX_AUTH": "Bearer tvx_..." }
     }
   }
@@ -155,7 +157,7 @@ bearer_token_env_var = "TOLLVEX_API_KEY"`,
       </p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/mcp \\
+        code={`curl -X POST ${mcpUrl} \\
   -H "content-type: application/json" \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_tools","arguments":{"query":"weather","limit":2}}}'`}
       />

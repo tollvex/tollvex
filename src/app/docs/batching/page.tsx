@@ -3,18 +3,20 @@ import { CodeBlock } from "@/components/code";
 import { Doc, docMeta, H } from "@/components/docs/parts";
 import { baseUrl } from "@/lib/base-url";
 import { MAX_BATCH } from "@/lib/gateway";
+import { endpoints } from "@/lib/endpoints";
 
 export const metadata = docMeta("/docs/batching");
 
 export default async function Batching() {
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   return (
     <Doc href="/docs/batching">
       <H id="batch">Run a batch</H>
       <p>When an agent needs several independent answers, send them together. They run in parallel, so the batch takes about as long as its slowest call.</p>
       <CodeBlock
         title="curl"
-        code={`curl -X POST ${base}/api/v1/batch \\
+        code={`curl -X POST ${apiUrl}/batch \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '{

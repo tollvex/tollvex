@@ -9,6 +9,7 @@ import { TryIt } from "@/components/try-it";
 import { VerifiedBadge } from "@/components/stars";
 import { RatingLine, RatingText, ToolLive, ToolReviews } from "@/components/tool-live";
 import { Card, Pill } from "@/components/ui";
+import { endpoints } from "@/lib/endpoints";
 
 /** First-party tools are prerendered; community listings render on request. */
 export const generateStaticParams = () => builtins().map((l) => ({ slug: l.slug }));
@@ -24,6 +25,7 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
   const l = await getListing(slug);
   if (!l || l.status !== "live") notFound();
   const base = await baseUrl();
+  const { apiUrl } = endpoints(base);
   const vs = "sellerId" in l ? await verifiedStats(l.slug, l.sellerId) : undefined;
   const verified = !!vs?.verified;
   // Single quotes in the example must survive the shell's single-quoted -d argument.
@@ -54,7 +56,7 @@ export default async function ListingPage({ params }: PageProps<"/market/[slug]"
           <div className="space-y-4">
             <CodeBlock
               title="curl"
-              code={`curl -X POST ${base}/api/v1/tools/${l.slug}/run \\
+              code={`curl -X POST ${apiUrl}/tools/${l.slug}/run \\
   -H "Authorization: Bearer $TOLLVEX_API_KEY" \\
   -H "content-type: application/json" \\
   -d '${body}'`}
