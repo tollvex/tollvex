@@ -155,7 +155,7 @@ curl -X POST https://tollvex.com/api/v1/tools/weather.current/run \
 
 ## What your agent gets
 
-<p align="center"><a href="https://tollvex.com/market"><img src="media/catalog.png" width="100%" alt="Tools by category: 60 weather and places, 36 government, 29 utility, 20 research, 18 search, 15 developer, 14 quantum, 14 media, 13 web, 11 science, 7 food, 5 AI tasks, 4 security"></a></p>
+<p align="center"><a href="https://tollvex.com/market"><img src="media/catalog.png" width="100%" alt="275 tools by category: 60 weather and places, 36 government, 29 Base, 29 utility, 20 research, 18 search, 15 developer, 14 quantum, 14 media, 13 web, 11 science, 7 food, 5 AI tasks, 4 security"></a></p>
 
 | Area | Try asking your agent | Tools it can use |
 |---|---|---|
@@ -221,7 +221,7 @@ Real runs are limited to a few a day, shared by everyone. The simulator is open 
 
 ## How it works
 
-<p align="center"><img src="media/how-it-works.png" width="100%" alt="Your agent calls Tollvex over MCP or REST. Tollvex checks the key, finds the tool, checks the input, runs it, credits the source and counts the limit. Behind it are 246 tools, 14 AI models and quantum computers"></p>
+<p align="center"><img src="media/how-it-works.png" width="100%" alt="Your agent calls Tollvex over MCP or REST. Tollvex checks the key, finds the tool, checks the input, runs it, credits the source and counts the limit. Behind it are 275 tools, Base onchain data among them, 14 AI models and quantum computers"></p>
 
 The server is a Next.js app on Cloudflare Workers with a SQLite-compatible database. [docs/architecture.md](docs/architecture.md) walks through the code.
 

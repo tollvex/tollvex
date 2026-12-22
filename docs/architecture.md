@@ -17,7 +17,7 @@ How a call travels through the code, and where to look when you want to change s
 
 | Path | What it is |
 |---|---|
-| `/` `/market` `/market/[slug]` `/docs` `/quantum` `/sellers` | Public pages. A tool's page has a form that runs it. `/legal` lists terms, sources and licenses |
+| `/` `/market` `/market/[slug]` `/docs` `/base` `/quantum` `/sellers` | Public pages. A tool's page has a form that runs it. `/legal` lists terms, sources and licenses |
 | `/signup` `/login` `/dashboard` | Accounts, API keys, usage and listings |
 | `GET /api/v1/tools`, `POST /api/v1/tools/{slug}/run`, `POST /api/v1/batch` | Tools over REST |
 | `GET /api/v1/usage` | Today's limits and the last 20 calls |
@@ -31,6 +31,7 @@ How a call travels through the code, and where to look when you want to change s
 |---|---|
 | `src/lib/tools/` | The built-in tools, one file per area |
 | `src/lib/tools/attributions.ts` | The credit returned with every result |
+| `src/lib/tools/base-native.ts`, `base-onchain.ts` | The Base tools: Basenames, gas, contracts, swap quotes, Alchemy and Codex, all pinned to chain id 8453 |
 | `src/lib/quantum/` | Circuit simulator, OpenQASM parser, transpiler and the IBM and ANU clients |
 | `src/lib/catalog.ts` | Joins built-in tools and listings from other people |
 | `src/lib/models.ts` | The AI models, with their providers and fallbacks |
