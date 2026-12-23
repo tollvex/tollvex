@@ -16,6 +16,7 @@
   <a href="#what-your-agent-gets">What you get</a> ·
   <a href="#read-base-onchain">Base</a> ·
   <a href="#run-a-real-quantum-computer">Quantum</a> ·
+  <a href="#token">Token</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -38,6 +39,16 @@ An agent is only as useful as what it can reach. Normally every source means ano
 | AI models | `https://api.tollvex.com/v1` | Any OpenAI client, as its base URL |
 
 The long forms `https://tollvex.com/mcp` and `https://tollvex.com/api/v1` reach the same servers.
+
+## Token
+
+`$TOLLVEX` is live on Base. Contract address:
+
+```
+0xb8961004D53929E69C727e535565989dAE19ccCc
+```
+
+[Basescan](https://basescan.org/token/0xb8961004D53929E69C727e535565989dAE19ccCc) · [Clanker](https://clanker.world/clanker/0xb8961004D53929E69C727e535565989dAE19ccCc)
 
 ## Quick start
 

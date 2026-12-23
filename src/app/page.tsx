@@ -15,6 +15,8 @@ import { KeyButton } from "@/components/page-head";
 import { ServiceCount } from "@/components/service-count";
 import { ButtonLink } from "@/components/ui";
 import { endpoints } from "@/lib/endpoints";
+import { TOKEN, tokenExplorerUrl, tokenLaunchUrl } from "@/lib/token";
+import { TokenCard } from "@/components/landing/token-card";
 
 const CALLS = LIMITS.toolCallsPerDay.toLocaleString("en-US");
 
@@ -118,6 +120,11 @@ export default async function Home() {
       </section>
 
       <Divide kind={0} />
+      {TOKEN.address && (
+        <section className="mx-auto max-w-2xl px-6 pb-20 md:pb-28">
+          <TokenCard address={TOKEN.address} symbol={TOKEN.symbol} explorerUrl={tokenExplorerUrl(TOKEN.address)} launchUrl={tokenLaunchUrl(TOKEN.address)} />
+        </section>
+      )}
       <section className="mx-auto max-w-6xl px-6 pb-12 pt-4 md:pb-16">
         <p className="max-w-5xl text-balance text-4xl font-bold leading-[1.1] tracking-[-0.04em] sm:text-6xl lg:text-7xl">
           <Odometer value={tools.length} /> tools your agent can call, all behind{" "}
